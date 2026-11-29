@@ -42,6 +42,11 @@ import {
   CourseItem,
   CanonicalQuestionItem,
 } from "@/lib/api/content-generation";
+import {
+  SampleRigorBanner,
+  SampleRigorCompactBadge,
+} from "@/components/teacher/sample-rigor-banner";
+import { formatObservedMetric } from "@/lib/teacher-analytics";
 
 export default function TeacherActivitiesPage() {
   const [activities, setActivities] = useState<ActivityListItem[]>([]);
@@ -742,6 +747,12 @@ function ActivityResultsModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <SampleRigorBanner
+            sample={data}
+            contextLabel="Alcance muestral de esta actividad"
+            compact
+          />
+
           {/* Top KPI Metrics Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-slate-50/50 space-y-1">
@@ -754,7 +765,11 @@ function ActivityResultsModal({
 
             <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-slate-50/50 space-y-1">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">PUNTAJE PROMEDIO</p>
-              <p className="text-2xl font-extrabold text-teal-800">{data.average_score.toFixed(1)}/100</p>
+              <p className="text-2xl font-extrabold text-teal-800">
+                {data.completed_attempts > 0
+                  ? `${data.average_score.toFixed(1)}/100`
+                  : "Sin evidencia aún"}
+              </p>
               <p className="text-[11px] text-emerald-600 font-semibold">Calificación observada</p>
             </Card>
 
@@ -772,10 +787,10 @@ function ActivityResultsModal({
           </div>
 
           {/* Navigation Sub-Tabs */}
-          <div className="flex border-b border-slate-200 gap-6 text-xs font-semibold">
+          <div className="flex overflow-x-auto border-b border-slate-200 gap-6 text-xs font-semibold">
             <button
               onClick={() => setActiveTab("kc")}
-              className={`pb-2.5 transition-colors border-b-2 ${
+              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 ${
                 activeTab === "kc"
                   ? "border-teal-700 text-teal-800"
                   : "border-transparent text-slate-500 hover:text-slate-800"
@@ -785,7 +800,7 @@ function ActivityResultsModal({
             </button>
             <button
               onClick={() => setActiveTab("questions")}
-              className={`pb-2.5 transition-colors border-b-2 ${
+              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 ${
                 activeTab === "questions"
                   ? "border-teal-700 text-teal-800"
                   : "border-transparent text-slate-500 hover:text-slate-800"
@@ -795,7 +810,7 @@ function ActivityResultsModal({
             </button>
             <button
               onClick={() => setActiveTab("sections")}
-              className={`pb-2.5 transition-colors border-b-2 ${
+              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 ${
                 activeTab === "sections"
                   ? "border-teal-700 text-teal-800"
                   : "border-transparent text-slate-500 hover:text-slate-800"
@@ -805,7 +820,7 @@ function ActivityResultsModal({
             </button>
             <button
               onClick={() => setActiveTab("students")}
-              className={`pb-2.5 transition-colors border-b-2 ${
+              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 ${
                 activeTab === "students"
                   ? "border-teal-700 text-teal-800"
                   : "border-transparent text-slate-500 hover:text-slate-800"
@@ -819,20 +834,25 @@ function ActivityResultsModal({
           {activeTab === "kc" && (
             <div className="space-y-3">
               {data.kc_breakdown.map((kc) => (
-                <div key={kc.knowledge_component_id} className="p-4 rounded-2xl border border-slate-200 space-y-2">
-                  <div className="flex items-center justify-between text-xs">
+                <div key={kc.knowledge_component_id} className="p-4 rounded-2xl border border-slate-200 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="font-bold text-slate-900">{kc.knowledge_component_name}</span>
-                    <span className="font-extrabold text-teal-800">{kc.mastery_rate}% acierto</span>
+                    <span className="font-extrabold text-teal-800">
+                      {kc.total_answers > 0 ? `${kc.mastery_rate}% acierto` : "Sin respuestas aún"}
+                    </span>
                   </div>
                   <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                     <div
                       className="bg-teal-700 h-2 rounded-full transition-all duration-500"
-                      style={{ width: `${kc.mastery_rate}%` }}
+                      style={{ width: `${kc.total_answers > 0 ? kc.mastery_rate : 0}%` }}
                     />
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    {kc.correct_answers} respuestas correctas de {kc.total_answers} intentos registrados
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span>
+                      {kc.correct_answers} respuestas correctas de {kc.total_answers} respuestas registradas
+                    </span>
+                    <SampleRigorCompactBadge sample={kc} />
+                  </div>
                 </div>
               ))}
             </div>
@@ -841,23 +861,42 @@ function ActivityResultsModal({
           {/* Tab 2: Question Accuracy Breakdown */}
           {activeTab === "questions" && (
             <div className="space-y-2.5">
-              {data.questions_breakdown.map((q) => (
-                <div key={q.question_id} className="p-4 rounded-2xl border border-slate-200 text-xs space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-slate-500">Pregunta {q.order_index}</span>
-                    <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-700">
-                      {q.knowledge_component_name}
-                    </Badge>
+              {data.questions_breakdown.map((q) => {
+                const derivedErrorRate =
+                  typeof q.error_rate === "number"
+                    ? q.error_rate
+                    : q.total_answers > 0
+                      ? Number(
+                          (((q.total_answers - q.correct_answers) / q.total_answers) * 100).toFixed(1)
+                        )
+                      : null;
+
+                return (
+                  <div key={q.question_id} className="p-4 rounded-2xl border border-slate-200 text-xs space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-slate-500">Pregunta {q.order_index}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="outline" className="text-[10px] bg-slate-50 text-slate-700">
+                          {q.knowledge_component_name}
+                        </Badge>
+                        {derivedErrorRate !== null && (
+                          <Badge variant="warning" className="text-[10px]">
+                            {formatObservedMetric(derivedErrorRate)} error
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                    <p className="font-semibold text-slate-900">{q.question_text}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 pt-1">
+                      <span>
+                        {q.correct_answers} correctas de {q.total_answers} respuestas (
+                        {q.total_answers > 0 ? `${q.accuracy_rate}% de precisión` : "Sin respuestas"})
+                      </span>
+                      <SampleRigorCompactBadge sample={q} />
+                    </div>
                   </div>
-                  <p className="font-semibold text-slate-900">{q.question_text}</p>
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-                    <span>
-                      {q.correct_answers} correctas de {q.total_answers} respuestas
-                    </span>
-                    <span className="font-bold text-teal-800">{q.accuracy_rate}% de precisión</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -866,13 +905,20 @@ function ActivityResultsModal({
             <div className="space-y-3">
               {data.sections_breakdown.map((sec) => (
                 <div key={sec.section_id} className="p-4 rounded-2xl border border-slate-200 text-xs space-y-2">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-slate-900">{sec.section_name}</span>
-                    <span className="font-bold text-teal-800">Promedio: {sec.average_score.toFixed(1)}/100</span>
+                    <span className="font-bold text-teal-800">
+                      {sec.completed_attempts > 0
+                        ? `Promedio: ${sec.average_score.toFixed(1)}/100`
+                        : "Sin intentos cerrados"}
+                    </span>
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    {sec.participating_students} estudiantes evaluados de {sec.enrolled_count} matriculados ({sec.completed_attempts} intentos completados)
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span>
+                      {sec.participating_students} estudiantes evaluados de {sec.enrolled_count} matriculados ({sec.completed_attempts} intentos completados)
+                    </span>
+                    <SampleRigorCompactBadge sample={sec} />
+                  </div>
                 </div>
               ))}
             </div>
@@ -880,8 +926,8 @@ function ActivityResultsModal({
 
           {/* Tab 4: Student Attempts Table */}
           {activeTab === "students" && (
-            <div className="border border-slate-200 rounded-2xl overflow-hidden">
-              <table className="w-full text-left text-xs">
+            <div className="border border-slate-200 rounded-2xl overflow-x-auto">
+              <table className="w-full text-left text-xs min-w-[540px]">
                 <thead>
                   <tr className="bg-slate-50/70 border-b border-slate-200 text-slate-400 uppercase text-[10px] font-bold">
                     <th className="py-3 px-4">CÓDIGO</th>

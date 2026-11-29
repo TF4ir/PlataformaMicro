@@ -4,6 +4,41 @@
  */
 
 import { apiFetch, isBackendConfigured, isTransportError } from "./client";
+import type {
+  AdaptiveCycleSummary,
+  AdaptiveRecommendationsStatusSummary,
+  GrowthTrajectoryItem,
+  HeatmapData,
+  HeatmapKCItem,
+  HeatmapStudentRow,
+  KCPerformanceItem,
+  NoContentAvailableKCItem,
+  ProficiencyDistributionItem,
+  RetentionBandDistribution,
+  ScoreDistributionBucket,
+  SectionReportsMetric,
+  TeacherAiInsight,
+  TeacherCourseDetail,
+  TeacherDashboardResponse,
+  TeacherKCDetailItem,
+  TeacherKCObservedMetrics,
+  TeacherKCPredictiveSummary,
+  TeacherObservedSummary,
+  TeacherPredictiveSummary,
+  TeacherQuestionErrorMetric,
+  TeacherReportsResponse,
+  TeacherSectionSummary,
+  TeacherStudentActivityHistoryItem,
+  TeacherStudentDetailResponse,
+  TeacherStudentKCDetail,
+  TeacherStudentObservedSummary,
+  TeacherStudentPredictiveSnapshot,
+  TeacherStudentQuickItem,
+  TeacherStudentRecommendationItem,
+  TeacherStudentRecord,
+  TeacherUnitItem,
+  TopRecommendedKCItem,
+} from "./contracts";
 import {
   buildProficiencyDistribution,
   classifyMastery,
@@ -12,158 +47,47 @@ import {
   resolveKnowledgeComponentName,
 } from "@/lib/data-provenance";
 
-export interface ProficiencyDistributionItem {
-  requiring_reinforcement: number;
-  in_progress: number;
-  consolidated: number;
-  /** Students without enough answer events to be classified. */
-  insufficient_evidence?: number;
-}
-
-export interface TeacherStudentQuickItem {
-  id: string;
-  name: string;
-  code: string | null;
-  section_name: string;
-  /** Null when the student has no observed answers. */
-  accuracy: number | null;
-  weak_kc_name: string | null;
-  sample_size: number;
-}
-
-export interface TeacherSectionSummary {
-  id: string;
-  name: string;
-  course_id: string;
-  course_name: string;
-  students_count: number;
-}
-
-export interface TeacherDashboardResponse {
-  teacher_name: string;
-  total_students: number;
-  total_courses: number;
-  total_sections: number;
-  published_activities: number;
-  total_attempts: number;
-  /** Null when no answer events exist for the selected roster. */
-  average_accuracy: number | null;
-  /** Denominator backing `average_accuracy` when available. */
-  total_answers?: number;
-  active_recommendations_count: number;
-  completed_reviews_count: number;
-  proficiency_distribution: ProficiencyDistributionItem;
-  students_requiring_reinforcement: TeacherStudentQuickItem[];
-  students_on_track: TeacherStudentQuickItem[];
-  sections: TeacherSectionSummary[];
-}
-
-export interface TeacherKCDetailItem {
-  id: string;
-  name: string;
-  difficulty_prior: number;
-  microcontents_count: number;
-  questions_count: number;
-}
-
-export interface TeacherUnitItem {
-  id: string;
-  title: string;
-  order_index: number;
-  kcs: TeacherKCDetailItem[];
-}
-
-export interface TeacherCourseDetail {
-  course_id: string;
-  code: string;
-  name: string;
-  description: string | null;
-  is_active: boolean;
-  sections: TeacherSectionSummary[];
-  units: TeacherUnitItem[];
-  published_activities_count: number;
-  microcontents_count: number;
-}
+export type {
+  AdaptiveCycleSummary,
+  AdaptiveRecommendationsStatusSummary,
+  GrowthTrajectoryItem,
+  HeatmapData,
+  HeatmapKCItem,
+  HeatmapStudentRow,
+  KCPerformanceItem,
+  NoContentAvailableKCItem,
+  ProficiencyDistributionItem,
+  RetentionBandDistribution,
+  ScoreDistributionBucket,
+  SectionReportsMetric,
+  TeacherAiInsight,
+  TeacherCourseDetail,
+  TeacherDashboardResponse,
+  TeacherKCDetailItem,
+  TeacherKCObservedMetrics,
+  TeacherKCPredictiveSummary,
+  TeacherObservedSummary,
+  TeacherPredictiveSummary,
+  TeacherQuestionErrorMetric,
+  TeacherReportsResponse,
+  TeacherSectionSummary,
+  TeacherStudentActivityHistoryItem,
+  TeacherStudentDetailResponse,
+  TeacherStudentKCDetail,
+  TeacherStudentObservedSummary,
+  TeacherStudentPredictiveSnapshot,
+  TeacherStudentQuickItem,
+  TeacherStudentRecommendationItem,
+  TeacherStudentRecord,
+  TeacherUnitItem,
+  TopRecommendedKCItem,
+};
 
 export type TeacherStudentStatus =
   | "Consolidado"
   | "En proceso"
   | "Refuerzo sugerido"
   | "Sin evidencia suficiente";
-
-export interface TeacherStudentRecord {
-  student_id: string;
-  student_code: string | null;
-  full_name: string;
-  section_id: string;
-  section_name: string;
-  completed_activities: number;
-  total_answers: number;
-  /** Null when the student has no observed answers. */
-  observed_accuracy: number | null;
-  status: TeacherStudentStatus;
-  active_recommendations_count: number;
-  last_active_at: string | null;
-}
-
-export interface TeacherAiInsight {
-  title: string;
-  message: string;
-  recommended_focus_kc: string | null;
-}
-
-export interface SectionReportsMetric {
-  section_id: string;
-  section_name: string;
-  students_count: number;
-  completed_attempts: number;
-  /** Null when no completed attempts with a score exist for the section. */
-  average_score: number | null;
-  reviews_completed: number;
-}
-
-export interface HeatmapKCItem {
-  id: string;
-  name: string;
-}
-
-export interface HeatmapStudentRow {
-  student_id: string;
-  student_name: string;
-  student_code: string | null;
-  section_name: string;
-  kcs: Record<string, { accuracy: number; status: string }>;
-}
-
-export interface HeatmapData {
-  kcs: HeatmapKCItem[];
-  rows: HeatmapStudentRow[];
-}
-
-export interface KCPerformanceItem {
-  kc_id: string;
-  kc_name: string;
-  /** Null when no student answered this KC. */
-  average_accuracy: number | null;
-  students_evaluated: number;
-}
-
-export interface GrowthTrajectoryItem {
-  period: string;
-  /** Observed weekly accuracy (0-100). Null when the week has no answers. */
-  historical_observed: number | null;
-  /** Number of answer_events backing the observation. */
-  sample_size: number;
-}
-
-export interface TeacherReportsResponse {
-  /** Null when no validated model produced an insight. */
-  ai_insight: TeacherAiInsight | null;
-  sections_summary: SectionReportsMetric[];
-  mastery_heatmap: HeatmapData;
-  kc_performance_overview: KCPerformanceItem[];
-  retention_growth_trajectory: GrowthTrajectoryItem[];
-}
 
 export async function getTeacherDashboard(
   sectionId?: string
@@ -232,6 +156,21 @@ export async function getTeacherStudents(
     }
   }
   return await getTeacherStudentsFromSupabase(sectionId, search);
+}
+
+export async function getTeacherStudentDetail(
+  studentId: string,
+  sectionId?: string
+): Promise<TeacherStudentDetailResponse> {
+  // Strictly authoritative FastAPI endpoint — never bypass backend section authorization
+  const query = new URLSearchParams();
+  if (sectionId) query.set("section_id", sectionId);
+  const qs = query.toString();
+  return await apiFetch<TeacherStudentDetailResponse>(
+    `/api/v1/teacher/students/${encodeURIComponent(studentId)}${qs ? `?${qs}` : ""}`,
+    { method: "GET", cache: "no-store" },
+    "teacher"
+  );
 }
 
 export async function getTeacherReports(
@@ -594,6 +533,24 @@ async function getTeacherDashboardFromSupabase(
     (answer: any) => answer.is_correct === true
   ).length;
   const accuracyDisplay = observedPercentage(correctAnswers, totalAnswers);
+  const participatingStudents = new Set([
+    ...answers.map((a: any) => a.student_id).filter(Boolean),
+    ...completedAttempts.map((a: any) => a.student_id).filter(Boolean),
+  ]).size;
+  const sampleEvents = totalAnswers > 0 ? totalAnswers : completedAttempts.length;
+  const lowSampleWarning = participatingStudents < 5 || sampleEvents < 15;
+  const pendingRecsCount = recommendations.filter(
+    (r: any) => r.status === "pending" || r.status === "delivered"
+  ).length;
+  const inProgressRecsCount = recommendations.filter(
+    (r: any) => r.status === "in_progress"
+  ).length;
+  const completedRecsCount = recommendations.filter(
+    (r: any) => r.status === "completed"
+  ).length;
+  const expiredRecsCount = recommendations.filter(
+    (r: any) => r.status === "expired"
+  ).length;
 
   return {
     teacher_name: teacherDisplayName(context),
@@ -604,15 +561,49 @@ async function getTeacherDashboardFromSupabase(
     total_attempts: completedAttempts.length,
     average_accuracy: accuracyDisplay.value,
     total_answers: totalAnswers,
-    active_recommendations_count: recommendations.filter(
-      (recommendation: any) => recommendation.status === "pending"
-    ).length,
-    completed_reviews_count: recommendations.filter(
-      (recommendation: any) => recommendation.status === "completed"
-    ).length,
+    active_recommendations_count: pendingRecsCount + inProgressRecsCount,
+    completed_reviews_count: completedRecsCount,
     proficiency_distribution,
     students_requiring_reinforcement: studentsRequiringReinforcement,
     students_on_track: studentsOnTrack,
+    sample_size_students: participatingStudents,
+    sample_size_events: sampleEvents,
+    period_start: null,
+    period_end: null,
+    low_sample_warning: lowSampleWarning,
+    observed_summary: {
+      participating_students: participatingStudents,
+      total_attempts: attempts.length,
+      completed_attempts: completedAttempts.length,
+      total_answers: totalAnswers,
+      correct_answers: correctAnswers,
+      average_accuracy: accuracyDisplay.value,
+      average_score: null,
+      period_start: null,
+      period_end: null,
+    },
+    predictive_summary: {
+      students_with_estimates: 0,
+      kcs_with_estimates: 0,
+      average_p_mastery: null,
+      average_estimated_retention: null,
+      latest_model_version: null,
+      last_estimated_at: null,
+      disclaimer_code: "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+    },
+    adaptive_cycle: {
+      recommendations_by_status: {
+        pending: pendingRecsCount,
+        delivered: recommendations.filter((r: any) => r.status === "delivered").length,
+        in_progress: inProgressRecsCount,
+        completed: completedRecsCount,
+        expired: expiredRecsCount,
+        dismissed: recommendations.filter((r: any) => r.status === "dismissed").length,
+        total: recommendations.length,
+      },
+      top_recommended_kcs: [],
+      no_content_available_kcs: [],
+    },
     sections: allSections.map((section: any) => {
       const course = firstRelation<any>(section.courses);
       return {
@@ -950,6 +941,7 @@ async function getTeacherStudentsFromSupabase(
     return {
       student_id: profile.id,
       student_code: profile.student_code || null,
+      student_id_pseudo: null,
       full_name: profile.full_name || "Estudiante",
       section_id: section?.id || "",
       section_name: section?.name || "Sección sin nombre",
@@ -958,9 +950,26 @@ async function getTeacherStudentsFromSupabase(
       observed_accuracy: accuracy,
       status: statusLabel(mastery),
       active_recommendations_count: studentRecommendations.filter(
-        (recommendation: any) => recommendation.status === "pending"
+        (recommendation: any) =>
+          recommendation.status === "pending" ||
+          recommendation.status === "delivered" ||
+          recommendation.status === "in_progress"
       ).length,
+      completed_reviews_count: studentRecommendations.filter(
+        (recommendation: any) => recommendation.status === "completed"
+      ).length,
+      sample_size_events: total > 0 ? total : completedActivityIds.size,
+      low_sample_warning: total < 15,
       last_active_at: lastCandidate || null,
+      predictive_summary: {
+        average_p_mastery: null,
+        average_estimated_retention: null,
+        retention_band: "exploring",
+        kcs_with_estimates: 0,
+        latest_model_version: null,
+        last_estimated_at: null,
+        disclaimer_code: "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+      },
     };
   });
 
@@ -1148,13 +1157,33 @@ async function getTeacherReportsFromSupabase(
     ).length;
     const evaluation = observedPercentage(correct, matching.length);
 
+    const matchingStu = new Set(matching.map((answer: any) => answer.student_id)).size;
     return {
       kc_id: kc.id,
       kc_name: kc.name,
       average_accuracy: evaluation.value,
-      students_evaluated: new Set(
-        matching.map((answer: any) => answer.student_id)
-      ).size,
+      students_evaluated: matchingStu,
+      sample_size_students: matchingStu,
+      sample_size_events: matching.length,
+      period_start: null,
+      period_end: null,
+      low_sample_warning: matchingStu < 5 || matching.length < 15,
+      observed_metrics: {
+        students_evaluated: matchingStu,
+        total_answers: matching.length,
+        correct_answers: correct,
+        observed_accuracy: evaluation.value,
+        completed_reviews: 0,
+      },
+      predictive_estimate: {
+        students_with_estimates: 0,
+        average_p_mastery: null,
+        average_estimated_retention: null,
+        retention_band: "exploring",
+        model_version: null,
+        last_estimated_at: null,
+        disclaimer_code: "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+      },
     };
   });
 
@@ -1265,6 +1294,14 @@ async function getTeacherReportsFromSupabase(
     sample_size: bucket.total,
   }));
 
+  const totalReportStudents = new Set([
+    ...answers.map((a: any) => a.student_id).filter(Boolean),
+    ...attempts.map((a: any) => a.student_id).filter(Boolean),
+  ]).size;
+  const totalReportEvents = answers.length > 0 ? answers.length : attempts.length;
+  const totalReportCorrect = answers.filter((a: any) => a.is_correct === true).length;
+  const reportAcc = observedPercentage(totalReportCorrect, answers.length);
+
   return {
     ai_insight: null,
     sections_summary,
@@ -1274,5 +1311,47 @@ async function getTeacherReportsFromSupabase(
     },
     kc_performance_overview: kcOverview,
     retention_growth_trajectory: trajectory,
+    top_error_questions: [],
+    score_distribution: [],
+    sample_size_students: totalReportStudents,
+    sample_size_events: totalReportEvents,
+    period_start: null,
+    period_end: null,
+    low_sample_warning: totalReportStudents < 5 || totalReportEvents < 15,
+    observed_summary: {
+      participating_students: totalReportStudents,
+      total_attempts: attempts.length,
+      completed_attempts: attempts.length,
+      total_answers: answers.length,
+      correct_answers: totalReportCorrect,
+      average_accuracy: reportAcc.value,
+      average_score: null,
+      period_start: null,
+      period_end: null,
+    },
+    predictive_summary: {
+      students_with_estimates: 0,
+      kcs_with_estimates: 0,
+      average_p_mastery: null,
+      average_estimated_retention: null,
+      latest_model_version: null,
+      last_estimated_at: null,
+      disclaimer_code: "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+    },
+    adaptive_cycle: {
+      recommendations_by_status: {
+        pending: recommendations.filter(
+          (r: any) => r.status === "pending" || r.status === "delivered"
+        ).length,
+        delivered: recommendations.filter((r: any) => r.status === "delivered").length,
+        in_progress: recommendations.filter((r: any) => r.status === "in_progress").length,
+        completed: recommendations.filter((r: any) => r.status === "completed").length,
+        expired: recommendations.filter((r: any) => r.status === "expired").length,
+        dismissed: recommendations.filter((r: any) => r.status === "dismissed").length,
+        total: recommendations.length,
+      },
+      top_recommended_kcs: [],
+      no_content_available_kcs: [],
+    },
   };
 }

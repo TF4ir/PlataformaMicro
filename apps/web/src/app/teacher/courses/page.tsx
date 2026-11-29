@@ -59,8 +59,10 @@ export default function TeacherCoursesPage() {
       ]);
       setCourses(crs);
       setMicrocontents(mcs);
-      if (crs.length > 0 && crs[0].units.length > 0 && crs[0].units[0].kcs.length > 0) {
-        setSelectedKCId(crs[0].units[0].kcs[0].id);
+      const firstUnits = crs[0]?.units ?? [];
+      const firstKcs = firstUnits[0]?.kcs ?? [];
+      if (firstKcs.length > 0) {
+        setSelectedKCId(firstKcs[0].id);
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al cargar cursos";
@@ -131,8 +133,8 @@ export default function TeacherCoursesPage() {
 
   // Flatten all available KCs for dropdowns
   const allKCs = courses.flatMap((c) =>
-    c.units.flatMap((u) =>
-      u.kcs.map((kc) => ({
+    (c.units ?? []).flatMap((u) =>
+      (u.kcs ?? []).map((kc) => ({
         id: kc.id,
         name: `${kc.name} (${c.name} - ${u.title})`,
       }))
@@ -247,7 +249,7 @@ export default function TeacherCoursesPage() {
                         {c.code}
                       </Badge>
                       <Badge variant="outline" className="text-[10px]">
-                        {c.sections.length} secciones asignadas
+                        {(c.sections ?? []).length} secciones asignadas
                       </Badge>
                     </div>
                     <h2 className="text-2xl font-bold text-slate-900">{c.name}</h2>
@@ -270,19 +272,19 @@ export default function TeacherCoursesPage() {
                   </h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {c.units.map((unit) => (
+                    {(c.units ?? []).map((unit) => (
                       <div key={unit.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-3">
                         <div className="flex items-center justify-between">
                           <h4 className="text-sm font-bold text-slate-900">
                             Unidad {unit.order_index}: {unit.title}
                           </h4>
                           <span className="text-[11px] text-slate-400 font-medium">
-                            {unit.kcs.length} KCs
+                            {(unit.kcs ?? []).length} KCs
                           </span>
                         </div>
 
                         <div className="space-y-2 pt-1">
-                          {unit.kcs.map((kc) => (
+                          {(unit.kcs ?? []).map((kc) => (
                             <div
                               key={kc.id}
                               className="p-2.5 rounded-xl bg-white border border-slate-200/60 flex items-center justify-between text-xs"
