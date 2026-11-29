@@ -130,7 +130,7 @@ Resources:
           # Supabase Shared Pooler, Transaction Mode (port 6543)
           DB_POOL_MODE: transaction
           DB_POOL_MIN_SIZE: "1"
-          DB_POOL_MAX_SIZE: "1"
+          DB_POOL_MAX_SIZE: "5"
           DB_STATEMENT_CACHE_SIZE: "0"
           DB_SSL_MODE: require
           DB_COMMAND_TIMEOUT: "30"

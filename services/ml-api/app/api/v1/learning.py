@@ -1,6 +1,8 @@
 """FastAPI Router for Student Learning Flow, Attempts, and Answer Events (Milestone M4)."""
 
+import asyncio
 import logging
+from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
@@ -12,8 +14,12 @@ from app.core.auth import AuthenticatedUser, require_role
 from app.core.config import settings
 from app.prediction.inference_service import RetentionInferenceService
 from app.repositories.learning_repository import LearningRepository
+from app.schemas.activities import AttemptStatus
 from app.schemas.learning import (
+    AdaptationProcessSummary,
+    AttemptEvaluationSummary,
     AttemptResultsResponse,
+    RecoverAdaptationResponse,
     StartAttemptRequest,
     StartAttemptResponse,
     StudentActivityDetail,
@@ -218,13 +224,28 @@ async def start_attempt(
         tenant_uuid = UUID(current_user.tenant_id)
         student_uuid = UUID(current_user.user_id)
         idempotency_uuid = x_idempotency_key or (payload.idempotency_key if payload else None)
+        origin_val = payload.origin if payload else None
+        rec_uuid = payload.recommendation_id if payload else None
 
         return await repo.start_attempt(
             tenant_id=tenant_uuid,
             student_id=student_uuid,
             activity_id=activity_id,
             idempotency_key=idempotency_uuid,
+            origin=origin_val,
+            recommendation_id=rec_uuid,
         )
+    except KeyError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+                "title": "Recurso no encontrado",
+                "status": 404,
+                "detail": str(e),
+                "code": "RESOURCE_NOT_FOUND",
+            },
+        ) from e
     except PermissionError as e:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -241,7 +262,7 @@ async def start_attempt(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={
                 "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
-                "title": "Error de disponibilidad",
+                "title": "Error de disponibilidad o validación",
                 "status": 422,
                 "detail": str(e),
                 "code": "ACTIVITY_SCHEDULE_ERROR",
@@ -324,40 +345,46 @@ async def submit_attempt(
     inference_service: Annotated[RetentionInferenceService, Depends(get_inference_service)],
     adaptation_engine: Annotated[AdaptationEngine, Depends(get_adaptation_engine)],
 ) -> SubmitAttemptResponse:
-    """Finalize the attempt, evaluate total score based on answer_events, lock session,
-    update predictive retention knowledge states, and schedule adaptive recommendations."""
+    """Finalize the attempt (Phase A commit), evaluate total score, seal session,
+    and trigger Phase B adaptive processing under student transaction serialization."""
     try:
         tenant_uuid = UUID(current_user.tenant_id)
         student_uuid = UUID(current_user.user_id)
+
+        # Phase A (critical commit in repository)
         result = await repo.submit_attempt(
             tenant_id=tenant_uuid,
             student_id=student_uuid,
             attempt_id=attempt_id,
         )
 
-        # Trigger predictive retention update and adaptive recommendation evaluation
-        try:
-            profile = await inference_service.get_student_retention_profile(
-                pool=pool,
-                student_id=student_uuid,
-                tenant_id=tenant_uuid,
-                tau=settings.DEFAULT_TAU_THRESHOLD,
-                persist_predictions=True,
-            )
-            if profile.kcs:
-                await adaptation_engine.evaluate_and_generate_recommendations(
-                    pool=pool,
-                    student_id=student_uuid,
-                    tenant_id=tenant_uuid,
-                    retention_predictions=profile.kcs,
-                    tau=settings.DEFAULT_TAU_THRESHOLD,
+        # Phase B: run adaptation if adaptation is pending
+        if result.adaptation and result.adaptation.status == "pending":
+            async with pool.acquire() as lock_conn, lock_conn.transaction():
+                await lock_conn.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext($1))",
+                    f"adaptation_recovery_{student_uuid}",
                 )
-        except (asyncpg.PostgresError, ValueError, KeyError, OSError, RuntimeError) as exc:
-            logger.warning(
-                "Predictive retention update / adaptation deferred on attempt %s submit: %s",
-                attempt_id,
-                exc,
-            )
+                fresh = await lock_conn.fetchrow(
+                    "SELECT adaptation_status::text, adaptation_updated_at FROM quiz_attempts WHERE id = $1",
+                    attempt_id,
+                )
+                if fresh and fresh["adaptation_status"] == "completed":
+                    result.adaptation = AdaptationProcessSummary(
+                        status="completed",
+                        recoverable=False,
+                        updated_at=fresh["adaptation_updated_at"],
+                    )
+                else:
+                    adapt_res = await _execute_phase_b_adaptation(
+                        pool=pool,
+                        tenant_id=tenant_uuid,
+                        student_id=student_uuid,
+                        attempt_id=attempt_id,
+                        inference_service=inference_service,
+                        adaptation_engine=adaptation_engine,
+                    )
+                    result.adaptation = adapt_res
 
         return result
     except KeyError as e:
@@ -371,6 +398,248 @@ async def submit_attempt(
                 "code": "ATTEMPT_NOT_FOUND",
             },
         ) from e
+
+
+async def _execute_phase_b_adaptation(
+    pool: asyncpg.Pool,
+    tenant_id: UUID,
+    student_id: UUID,
+    attempt_id: UUID,
+    inference_service: RetentionInferenceService,
+    adaptation_engine: AdaptationEngine,
+    timeout_seconds: float = 5.0,
+) -> AdaptationProcessSummary:
+    """Execute predictive inference, knowledge state updates, and adaptive recommendations under timeout.
+
+    Guarantees that failures in Phase B never rollback Phase A (the attempt completion and answer events).
+    """
+    try:
+        async with asyncio.timeout(timeout_seconds):
+            profile = await inference_service.get_student_retention_profile(
+                pool=pool,
+                student_id=student_id,
+                tenant_id=tenant_id,
+                tau=settings.DEFAULT_TAU_THRESHOLD,
+                persist_predictions=True,
+            )
+            new_recs_count = 0
+            if profile.kcs:
+                eval_resp = await adaptation_engine.evaluate_and_generate_recommendations(
+                    pool=pool,
+                    student_id=student_id,
+                    tenant_id=tenant_id,
+                    retention_predictions=profile.kcs,
+                    tau=settings.DEFAULT_TAU_THRESHOLD,
+                )
+                new_recs_count = eval_resp.recommendations_created
+
+            now = datetime.now(UTC)
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    """
+                    UPDATE quiz_attempts
+                    SET adaptation_status = 'completed'::adaptation_status_enum,
+                        adaptation_error_code = NULL,
+                        adaptation_updated_at = $1
+                    WHERE id = $2;
+                    """,
+                    now,
+                    attempt_id,
+                )
+
+            return AdaptationProcessSummary(
+                status="completed",
+                recoverable=False,
+                error_code=None,
+                new_recommendations_count=new_recs_count,
+                updated_at=now,
+            )
+
+    except TimeoutError:
+        logger.warning("Adaptation Phase B timed out (%.1fs) for attempt %s", timeout_seconds, attempt_id)
+        now = datetime.now(UTC)
+        error_code = "INFERENCE_TIMEOUT"
+        try:
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    """
+                    UPDATE quiz_attempts
+                    SET adaptation_status = 'failed'::adaptation_status_enum,
+                        adaptation_error_code = $1,
+                        adaptation_updated_at = $2
+                    WHERE id = $3;
+                    """,
+                    error_code,
+                    now,
+                    attempt_id,
+                )
+        except Exception as exc:  # noqa: BLE001
+            logger.error("Failed to persist adaptation failure state: %s", exc)
+
+        return AdaptationProcessSummary(
+            status="failed",
+            recoverable=True,
+            error_code=error_code,
+            new_recommendations_count=0,
+            updated_at=now,
+        )
+
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Adaptation Phase B failed for attempt %s: %s", attempt_id, exc)
+        now = datetime.now(UTC)
+        error_code = "ADAPTATION_ERROR"
+        try:
+            async with pool.acquire() as conn:
+                await conn.execute(
+                    """
+                    UPDATE quiz_attempts
+                    SET adaptation_status = 'failed'::adaptation_status_enum,
+                        adaptation_error_code = $1,
+                        adaptation_updated_at = $2
+                    WHERE id = $3;
+                    """,
+                    error_code,
+                    now,
+                    attempt_id,
+                )
+        except Exception as e:  # noqa: BLE001
+            logger.error("Failed to persist adaptation failure state: %s", e)
+
+        return AdaptationProcessSummary(
+            status="failed",
+            recoverable=True,
+            error_code=error_code,
+            new_recommendations_count=0,
+            updated_at=now,
+        )
+
+
+@router.post(
+    "/students/me/attempts/{attempt_id}/recover-adaptation",
+    response_model=RecoverAdaptationResponse,
+    summary="Recuperar procesamiento adaptativo de un intento completado",
+)
+async def recover_attempt_adaptation(
+    attempt_id: UUID,
+    current_user: Annotated[AuthenticatedUser, Depends(require_role("student"))],
+    repo: Annotated[LearningRepository, Depends(get_learning_repo)],
+    pool: Annotated[asyncpg.Pool, Depends(get_db_pool)],
+    inference_service: Annotated[RetentionInferenceService, Depends(get_inference_service)],
+    adaptation_engine: Annotated[AdaptationEngine, Depends(get_adaptation_engine)],
+) -> RecoverAdaptationResponse:
+    """Recover adaptive processing for a completed quiz attempt whose Phase B was pending or failed."""
+    tenant_uuid = UUID(current_user.tenant_id)
+    student_uuid = UUID(current_user.user_id)
+
+    async with pool.acquire() as conn:
+        attempt = await conn.fetchrow(
+            """
+            SELECT id, activity_id, status::text, score, total_questions, correct_answers,
+                   started_at, completed_at, adaptation_status::text, adaptation_error_code,
+                   adaptation_updated_at, recommendation_id
+            FROM quiz_attempts
+            WHERE id = $1 AND student_id = $2 AND tenant_id = $3;
+            """,
+            attempt_id,
+            student_uuid,
+            tenant_uuid,
+        )
+
+    if not attempt:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+                "title": "Intento no encontrado",
+                "status": 404,
+                "detail": f"Attempt {attempt_id} not found or not owned by student.",
+                "code": "ATTEMPT_NOT_FOUND",
+            },
+        )
+
+    if attempt["status"] != "completed":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/conflict",
+                "title": "Intento no completado",
+                "status": 409,
+                "detail": "Solo intentos completados pueden recuperar su procesamiento adaptativo.",
+                "code": "ATTEMPT_NOT_COMPLETED",
+            },
+        )
+
+    dur = None
+    if attempt["started_at"] and attempt["completed_at"]:
+        dur = max(0, int((attempt["completed_at"] - attempt["started_at"]).total_seconds()))
+    eval_summary = AttemptEvaluationSummary(
+        score=float(attempt["score"] or 0.0),
+        correct_answers=attempt["correct_answers"] or 0,
+        total_questions=attempt["total_questions"] or 0,
+        duration_seconds=dur,
+        completed_at=attempt["completed_at"] or datetime.now(UTC),
+    )
+
+    # Check if already completed
+    if attempt["adaptation_status"] == "completed":
+        return RecoverAdaptationResponse(
+            attempt_id=attempt["id"],
+            status=AttemptStatus.COMPLETED,
+            evaluation=eval_summary,
+            recommendation_transition=None,
+            adaptation=AdaptationProcessSummary(
+                status="completed",
+                recoverable=False,
+                error_code=None,
+                new_recommendations_count=0,
+                updated_at=attempt["adaptation_updated_at"],
+            ),
+            already_completed=True,
+        )
+
+    # Double-checked locking with student transaction advisory lock
+    async with pool.acquire() as lock_conn, lock_conn.transaction():
+        await lock_conn.execute(
+            "SELECT pg_advisory_xact_lock(hashtext($1))",
+            f"adaptation_recovery_{student_uuid}",
+        )
+        fresh = await lock_conn.fetchrow(
+            "SELECT adaptation_status::text, adaptation_updated_at FROM quiz_attempts WHERE id = $1;",
+            attempt_id,
+        )
+        if fresh and fresh["adaptation_status"] == "completed":
+            return RecoverAdaptationResponse(
+                attempt_id=attempt["id"],
+                status=AttemptStatus.COMPLETED,
+                evaluation=eval_summary,
+                recommendation_transition=None,
+                adaptation=AdaptationProcessSummary(
+                    status="completed",
+                    recoverable=False,
+                    error_code=None,
+                    new_recommendations_count=0,
+                    updated_at=fresh["adaptation_updated_at"],
+                ),
+                already_completed=True,
+            )
+
+        adapt_proc = await _execute_phase_b_adaptation(
+            pool=pool,
+            tenant_id=tenant_uuid,
+            student_id=student_uuid,
+            attempt_id=attempt_id,
+            inference_service=inference_service,
+            adaptation_engine=adaptation_engine,
+        )
+
+        return RecoverAdaptationResponse(
+            attempt_id=attempt["id"],
+            status=AttemptStatus.COMPLETED,
+            evaluation=eval_summary,
+            recommendation_transition=None,
+            adaptation=adapt_proc,
+            already_completed=False,
+        )
 
 
 @router.get(

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.adaptation import LearningOriginEnum
 
 
 class MicrocontentSectionItem(BaseModel):
@@ -67,14 +69,15 @@ class RecordExposureRequest(BaseModel):
     """Payload to record a completed reading or review session in content_exposure_events."""
     model_config = ConfigDict(extra="forbid")
 
-    started_at: datetime
+    started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = None
     duration_seconds: float = Field(ge=0.0)
     active_reading_seconds: float | None = Field(default=None, ge=0.0)
     completion_status: str = Field(default="completed", pattern="^(completed|abandoned)$")
     exposure_type: str = Field(default="initial_study", pattern="^(initial_study|review_study)$")
-    session_id: uuid.UUID
-    idempotency_key: uuid.UUID
+    origin: LearningOriginEnum | None = None
+    session_id: uuid.UUID = Field(default_factory=uuid.uuid4)
+    idempotency_key: uuid.UUID = Field(default_factory=uuid.uuid4)
     recommendation_id: uuid.UUID | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
@@ -87,6 +90,8 @@ class RecordExposureResponse(BaseModel):
     microcontent_id: uuid.UUID
     knowledge_component_id: uuid.UUID
     exposure_type: str
+    origin: LearningOriginEnum | None = None
+    recommendation_id: uuid.UUID | None = None
     recorded_at: datetime
     recommendation_completed: bool = False
 

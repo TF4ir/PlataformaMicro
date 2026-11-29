@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import {
   Users,
@@ -9,56 +9,65 @@ import {
   TrendingUp,
   AlertCircle,
   ChevronRight,
-  ShieldCheck,
-  Sparkles,
   ClipboardCheck,
   FileQuestion,
   ChevronDown,
   ArrowUpRight,
+  RefreshCw,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import {
   getTeacherDashboard,
-  TeacherDashboardResponse,
+  type TeacherDashboardResponse,
 } from "@/lib/api/teacher";
 import {
   INSUFFICIENT_TEXT,
   MASTERY_THRESHOLDS,
-  UNAVAILABLE_TEXT,
-  formatMetricValue,
 } from "@/lib/data-provenance";
+import {
+  formatObservedMetric,
+  formatTeacherErrorGuidance,
+} from "@/lib/teacher-analytics";
+import { SampleRigorBanner, SampleRigorCompactBadge } from "@/components/teacher/sample-rigor-banner";
+import { PredictiveSummaryPanel } from "@/components/teacher/predictive-disclaimer-card";
+import { AdaptiveCyclePanel } from "@/components/teacher/adaptive-cycle-panel";
 
 export default function TeacherDashboardPage() {
   const [data, setData] = useState<TeacherDashboardResponse | null>(null);
   const [selectedSectionId, setSelectedSectionId] = useState<string>("all");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errorInfo, setErrorInfo] = useState<ReturnType<
+    typeof formatTeacherErrorGuidance
+  > | null>(null);
 
-  const loadDashboard = async (sectionId?: string) => {
+  const loadDashboard = useCallback(async (sectionId?: string) => {
     try {
       setLoading(true);
-      setError(null);
-      const res = await getTeacherDashboard(sectionId === "all" ? undefined : sectionId);
+      setErrorInfo(null);
+      const res = await getTeacherDashboard(
+        sectionId === "all" ? undefined : sectionId
+      );
       setData(res);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error al cargar datos del panel docente";
-      setError(msg);
+      setErrorInfo(
+        formatTeacherErrorGuidance(err, "el panel de métricas docentes")
+      );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadDashboard(selectedSectionId);
-  }, [selectedSectionId]);
+  }, [selectedSectionId, loadDashboard]);
 
   if (loading && !data) {
     return (
       <div className="space-y-8 pb-12 animate-pulse">
         <div className="h-8 w-64 bg-slate-200 rounded" />
+        <div className="h-16 bg-slate-100 rounded-2xl" />
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           <div className="h-32 bg-slate-100 rounded-2xl" />
           <div className="h-32 bg-slate-100 rounded-2xl" />
@@ -72,11 +81,12 @@ export default function TeacherDashboardPage() {
 
   const teacherName = data?.teacher_name || "Docente";
   const dist = {
-    requiring_reinforcement: data?.proficiency_distribution.requiring_reinforcement ?? 0,
-    in_progress: data?.proficiency_distribution.in_progress ?? 0,
-    consolidated: data?.proficiency_distribution.consolidated ?? 0,
+    requiring_reinforcement:
+      data?.proficiency_distribution?.requiring_reinforcement ?? 0,
+    in_progress: data?.proficiency_distribution?.in_progress ?? 0,
+    consolidated: data?.proficiency_distribution?.consolidated ?? 0,
     insufficient_evidence:
-      data?.proficiency_distribution.insufficient_evidence ?? 0,
+      data?.proficiency_distribution?.insufficient_evidence ?? 0,
   };
   const totalStudentsInDist =
     dist.requiring_reinforcement +
@@ -85,30 +95,30 @@ export default function TeacherDashboardPage() {
     dist.insufficient_evidence;
 
   const percentageOf = (count: number) =>
-    totalStudentsInDist > 0 ? Math.round((count / totalStudentsInDist) * 100) : 0;
+    totalStudentsInDist > 0
+      ? Math.round((count / totalStudentsInDist) * 100)
+      : 0;
 
   const pctConsolidated = percentageOf(dist.consolidated);
   const pctInProgress = percentageOf(dist.in_progress);
   const pctRequiring = percentageOf(dist.requiring_reinforcement);
   const pctInsufficient = percentageOf(dist.insufficient_evidence);
-  // With no loaded dashboard the distribution is unknown, not a row of zeros.
+
   const distText = (count: number) => (data ? String(count) : "—");
   const pctText = (pct: number) => (data ? `${pct}%` : "—");
 
+  const observedAccuracyValue =
+    data?.observed_summary?.average_accuracy ?? data?.average_accuracy ?? null;
   const averageAccuracyText = data
-    ? formatMetricValue(data.average_accuracy, {
+    ? formatObservedMetric(observedAccuracyValue, {
         unit: "%",
         decimals: 1,
-        insufficient: data.average_accuracy === null,
+        emptyText: "Sin evidencia aún",
       })
-    : UNAVAILABLE_TEXT;
+    : "No disponible";
 
-  const formatStudentAccuracy = (accuracy: number | null) =>
-    formatMetricValue(accuracy, {
-      unit: "%",
-      decimals: 1,
-      insufficient: accuracy === null,
-    });
+  const observedAnswersCount =
+    data?.observed_summary?.total_answers ?? data?.total_answers ?? 0;
 
   return (
     <div className="space-y-8 pb-12">
@@ -122,17 +132,16 @@ export default function TeacherDashboardPage() {
             Hola, {teacherName}
           </h1>
           <p className="text-slate-500 text-sm mt-1">
-            Supervisa la precisión observada y el estado de consolidación de tus
-            secciones de secundaria.
+            Supervisa el rendimiento observado, la muestra real y el ciclo adaptativo de tus secciones.
           </p>
         </div>
 
-        {/* Section Filter Dropdown */}
-        <div className="relative inline-block">
+        <div className="relative inline-block w-full sm:w-auto">
           <select
+            aria-label="Filtrar por sección asignada"
             value={selectedSectionId}
             onChange={(e) => setSelectedSectionId(e.target.value)}
-            className="appearance-none bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl pl-4 pr-10 py-2.5 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+            className="w-full sm:w-auto appearance-none bg-white border border-slate-200 text-slate-700 text-xs font-semibold rounded-xl pl-4 pr-10 py-2.5 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-600/30 min-h-[44px]"
           >
             <option value="all">Todas las secciones asignadas</option>
             {data?.sections.map((sec) => (
@@ -145,97 +154,167 @@ export default function TeacherDashboardPage() {
         </div>
       </div>
 
-      {error && (
-        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-800 flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
-          <span>{error}</span>
+      {errorInfo && (
+        <div
+          className={
+            errorInfo.isAccessDenied
+              ? "rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              : "rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          }
+          role="alert"
+        >
+          <div className="flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">{errorInfo.title}</p>
+              <p className="mt-0.5">{errorInfo.message}</p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => loadDashboard(selectedSectionId)}
+            className="rounded-xl text-xs gap-1.5 bg-white w-fit"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Reintentar
+          </Button>
         </div>
       )}
 
-      {/* 4 Top-level KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500">Estudiantes matriculados</p>
-            <div className="h-8 w-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
-              <Users className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-3xl font-extrabold text-slate-900">
-            {data ? data.total_students : UNAVAILABLE_TEXT}
-          </p>
-          <p className="text-xs text-slate-500">
-            {data ? `${data.total_sections} secciones asignadas` : UNAVAILABLE_TEXT}
+      {/* Sample-Size Rigor Banner */}
+      {data && (
+        <SampleRigorBanner
+          sample={{
+            sample_size_students: data.sample_size_students,
+            sample_size_events: data.sample_size_events,
+            period_start: data.period_start,
+            period_end: data.period_end,
+            low_sample_warning: data.low_sample_warning,
+          }}
+          contextLabel="Rigor muestral del panel observado"
+        />
+      )}
+
+      {/* Honest empty state when teacher has 0 assigned sections */}
+      {data && data.sections.length === 0 && !errorInfo && (
+        <Card className="rounded-3xl border-dashed border-slate-200 bg-white p-8 text-center space-y-3">
+          <Users className="w-9 h-9 text-slate-300 mx-auto" />
+          <h2 className="text-base font-bold text-slate-800">
+            Aún no tienes secciones asignadas con actividad
+          </h2>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            Cuando te asignen secciones con estudiantes matriculados, verás aquí el progreso observado y el seguimiento del ciclo adaptativo.
           </p>
         </Card>
+      )}
 
-        <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500">Cursos asignados</p>
-            <div className="h-8 w-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
-              <BookOpen className="w-4 h-4" />
+      {/* Observed Summary KPI Cards */}
+      <section className="space-y-3" aria-label="Resumen observado">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            1. Resumen de rendimiento observado (datos empíricos)
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-500">
+                Estudiantes asociados
+              </p>
+              <div className="h-8 w-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
+                <Users className="w-4 h-4" />
+              </div>
             </div>
-          </div>
-          <p className="text-3xl font-extrabold text-slate-900">
-            {data ? data.total_courses : UNAVAILABLE_TEXT}
-          </p>
-          <p className="text-xs text-slate-500">
-            {data ? `${data.published_activities} actividades publicadas` : UNAVAILABLE_TEXT}
-          </p>
-        </Card>
+            <p className="text-3xl font-extrabold text-slate-900">
+              {data ? data.total_students : "—"}
+            </p>
+            <p className="text-xs text-slate-500">
+              {data
+                ? `${data.total_sections} sección(es) · ${data.observed_summary?.participating_students ?? 0} con evidencia`
+                : "No disponible"}
+            </p>
+          </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500">Precisión observada</p>
-            <div className="h-8 w-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <Award className="w-4 h-4" />
+          <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-500">
+                Cursos y cuestionarios
+              </p>
+              <div className="h-8 w-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
+                <BookOpen className="w-4 h-4" />
+              </div>
             </div>
-          </div>
-          <p className="text-3xl font-extrabold text-slate-900">{averageAccuracyText}</p>
-          <p className="text-xs text-emerald-600 font-semibold">
-            {data ? `${data.total_attempts} intentos completados` : UNAVAILABLE_TEXT}
-          </p>
-        </Card>
+            <p className="text-3xl font-extrabold text-slate-900">
+              {data ? data.published_activities : "—"}
+            </p>
+            <p className="text-xs text-slate-500">
+              {data
+                ? `Publicados en ${data.total_courses} curso(s)`
+                : "No disponible"}
+            </p>
+          </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-2">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500">Repasos adaptativos</p>
-            <div className="h-8 w-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4" />
+          <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-500">
+                Precisión observada
+              </p>
+              <div className="h-8 w-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                <Award className="w-4 h-4" />
+              </div>
             </div>
-          </div>
-          <p className="text-3xl font-extrabold text-slate-900">
-            {data ? data.completed_reviews_count : UNAVAILABLE_TEXT}
-          </p>
-          <p className="text-xs text-slate-500">
-            {data
-              ? `${data.active_recommendations_count} recomendaciones activas`
-              : UNAVAILABLE_TEXT}
-          </p>
-        </Card>
-      </div>
+            <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+              {averageAccuracyText}
+            </p>
+            <p className="text-xs text-emerald-700 font-semibold">
+              {data
+                ? `${data.total_attempts} intentos · ${observedAnswersCount} respuestas`
+                : "No disponible"}
+            </p>
+          </Card>
 
-      {/* Proficiency Distribution Overview (Captura 20) */}
+          <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-2">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-slate-500">
+                Repasos adaptativos
+              </p>
+              <div className="h-8 w-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                <TrendingUp className="w-4 h-4" />
+              </div>
+            </div>
+            <p className="text-3xl font-extrabold text-slate-900">
+              {data ? data.completed_reviews_count : "—"}
+            </p>
+            <p className="text-xs text-slate-500">
+              {data
+                ? `${data.active_recommendations_count} activo(s) o pendiente(s)`
+                : "No disponible"}
+            </p>
+          </Card>
+        </div>
+      </section>
+
+      {/* Proficiency Distribution Overview (Observed) */}
       <Card className="rounded-3xl border-slate-200/80 p-6 md:p-8 bg-white shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-slate-900">
-              Distribución de nivel de consolidación
+              Distribución observada de consolidación
             </h2>
             <p className="text-xs text-slate-500">
-              Clasificación de estudiantes según su precisión observada en eventos
-              de respuesta. Cada estudiante aparece en una sola categoría.
+              Clasificación basada únicamente en respuestas registradas. Estudiantes sin respuestas figuran en &quot;Sin evidencia suficiente&quot;.
             </p>
           </div>
           <Link href="/teacher/students">
-            <Button variant="outline" size="sm" className="rounded-xl text-xs gap-1.5">
+            <Button variant="outline" size="sm" className="rounded-xl text-xs gap-1.5 min-h-[40px]">
               Ver directorio de alumnos
               <ChevronRight className="w-3.5 h-3.5" />
             </Button>
           </Link>
         </div>
 
-        {/* Multi-segmented Progress Bar */}
         <div className="space-y-3">
           <div className="h-4 w-full bg-slate-100 rounded-full overflow-hidden flex">
             <div
@@ -313,15 +392,14 @@ export default function TeacherDashboardPage() {
         </div>
       </Card>
 
-      {/* Two Column Grid: Students Needing Reinforcement vs Students on Track (Capturas 20 & 21) */}
+      {/* Two Column Grid: Students Needing Reinforcement vs Students on Track */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Left Column: Requiring Reinforcement */}
         <Card className="rounded-3xl border-slate-200/80 p-6 bg-white shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-rose-500" />
               <h3 className="text-lg font-bold text-slate-900">
-                Estudiantes con necesidad de refuerzo
+                Estudiantes con refuerzo sugerido
               </h3>
             </div>
             <Badge variant="warning" className="text-xs">
@@ -334,30 +412,51 @@ export default function TeacherDashboardPage() {
               No se pudo consultar la lista: la solicitud falló.
             </div>
           ) : data.students_requiring_reinforcement.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">
-              No hay estudiantes que requieran refuerzo urgente en este filtro.
+            <div className="py-8 text-center text-xs text-slate-500">
+              No hay estudiantes con refuerzo sugerido en este filtro.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
               {data.students_requiring_reinforcement.map((st) => (
-                <div key={st.id} className="py-3.5 flex items-center justify-between gap-3">
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-slate-900 truncate">{st.name}</span>
-                      <span className="text-[10px] text-slate-400 font-mono">({st.code || "EST"})</span>
+                <div
+                  key={st.id}
+                  className="py-3.5 flex items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-xs text-slate-900 truncate">
+                        {st.name}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        ({st.code || "EST"})
+                      </span>
                     </div>
                     <p className="text-[11px] text-slate-500">
-                      {st.section_name} · Concepto vulnerable:{" "}
-                      <span className="text-rose-700 font-medium">{st.weak_kc_name || "En evaluación"}</span>
+                      {st.section_name}
+                      {st.weak_kc_name ? ` · Concepto: ${st.weak_kc_name}` : ""}
                     </p>
+                    <SampleRigorCompactBadge
+                      sample={{
+                        sample_size_students: 1,
+                        sample_size_events: st.sample_size,
+                        low_sample_warning: st.low_sample_warning,
+                      }}
+                    />
                   </div>
 
-                  <div className="flex items-center gap-3 flex-shrink-0">
+                  <div className="flex items-center gap-2 flex-shrink-0">
                     <span className="text-xs font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-md">
-                      {formatStudentAccuracy(st.accuracy)}
+                      {formatObservedMetric(st.accuracy)}
                     </span>
-                    <Link href={`/teacher/students?search=${encodeURIComponent(st.name)}`}>
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700">
+                    <Link
+                      href={`/teacher/students/${encodeURIComponent(st.id)}`}
+                      aria-label={`Ver seguimiento de ${st.name}`}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-9 w-9 p-0 text-slate-500 hover:text-teal-700"
+                      >
                         <ArrowUpRight className="w-4 h-4" />
                       </Button>
                     </Link>
@@ -368,9 +467,8 @@ export default function TeacherDashboardPage() {
           )}
         </Card>
 
-        {/* Right Column: Students on Track */}
         <Card className="rounded-3xl border-slate-200/80 p-6 bg-white shadow-xs space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
               <h3 className="text-lg font-bold text-slate-900">
@@ -387,27 +485,50 @@ export default function TeacherDashboardPage() {
               No se pudo consultar la lista: la solicitud falló.
             </div>
           ) : data.students_on_track.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-400">
+            <div className="py-8 text-center text-xs text-slate-500">
               Aún no hay estudiantes en categoría consolidada para este filtro.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
               {data.students_on_track.map((st) => (
-                <div key={st.id} className="py-3.5 flex items-center justify-between gap-3">
-                  <div className="space-y-0.5 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-xs text-slate-900 truncate">{st.name}</span>
-                      <span className="text-[10px] text-slate-400 font-mono">({st.code || "EST"})</span>
+                <div
+                  key={st.id}
+                  className="py-3.5 flex items-center justify-between gap-3"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-xs text-slate-900 truncate">
+                        {st.name}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-mono">
+                        ({st.code || "EST"})
+                      </span>
                     </div>
-                    <p className="text-[11px] text-slate-500">{st.section_name} · Precisión consolidada</p>
+                    <p className="text-[11px] text-slate-500">
+                      {st.section_name} · Precisión consolidada
+                    </p>
+                    <SampleRigorCompactBadge
+                      sample={{
+                        sample_size_students: 1,
+                        sample_size_events: st.sample_size,
+                        low_sample_warning: st.low_sample_warning,
+                      }}
+                    />
                   </div>
 
-                  <div className="flex items-center gap-3 flex-shrink-0">
+                  <div className="flex items-center gap-2 flex-shrink-0">
                     <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                      {formatStudentAccuracy(st.accuracy)}
+                      {formatObservedMetric(st.accuracy)}
                     </span>
-                    <Link href={`/teacher/students?search=${encodeURIComponent(st.name)}`}>
-                      <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-slate-400 hover:text-slate-700">
+                    <Link
+                      href={`/teacher/students/${encodeURIComponent(st.id)}`}
+                      aria-label={`Ver seguimiento de ${st.name}`}
+                    >
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-9 w-9 p-0 text-slate-500 hover:text-teal-700"
+                      >
                         <ArrowUpRight className="w-4 h-4" />
                       </Button>
                     </Link>
@@ -418,6 +539,26 @@ export default function TeacherDashboardPage() {
           )}
         </Card>
       </div>
+
+      {/* Separated Read-Only Predictive Block */}
+      {data && (
+        <section className="space-y-3" aria-label="Bloque predictivo solo lectura">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-indigo-700">
+            2. Estimaciones predictivas del modelo (solo lectura)
+          </h2>
+          <PredictiveSummaryPanel predictive={data.predictive_summary} />
+        </section>
+      )}
+
+      {/* Adaptive Cycle Tracking */}
+      {data && (
+        <section className="space-y-3" aria-label="Seguimiento del ciclo adaptativo">
+          <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+            3. Ciclo adaptativo y cobertura de contenidos
+          </h2>
+          <AdaptiveCyclePanel cycle={data.adaptive_cycle} />
+        </section>
+      )}
 
       {/* Quick Navigation Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5 pt-2">
@@ -432,7 +573,9 @@ export default function TeacherDashboardPage() {
                   <h4 className="text-sm font-bold text-slate-900 group-hover:text-teal-700 transition-colors">
                     Cuestionarios
                   </h4>
-                  <p className="text-[11px] text-slate-500">Crear y publicar actividades</p>
+                  <p className="text-[11px] text-slate-500">
+                    Crear y analizar resultados
+                  </p>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700" />
@@ -451,7 +594,9 @@ export default function TeacherDashboardPage() {
                   <h4 className="text-sm font-bold text-slate-900 group-hover:text-teal-700 transition-colors">
                     Banco de preguntas
                   </h4>
-                  <p className="text-[11px] text-slate-500">Generación y aprobación M3</p>
+                  <p className="text-[11px] text-slate-500">
+                    Revisión y aprobación institucional
+                  </p>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700" />
@@ -468,9 +613,11 @@ export default function TeacherDashboardPage() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 group-hover:text-teal-700 transition-colors">
-                    Reportes de aprendizaje
+                    Reportes por tema
                   </h4>
-                  <p className="text-[11px] text-slate-500">Precisión y mapa de calor</p>
+                  <p className="text-[11px] text-slate-500">
+                    Mapa de calor, errores y muestra
+                  </p>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-teal-700" />

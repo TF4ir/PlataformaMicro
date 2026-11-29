@@ -1,26 +1,150 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { X, HelpCircle, CheckCircle2, AlertCircle, ArrowRight, Loader2, Sparkles, BookOpen } from "lucide-react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import {
+  AlertCircle,
+  ArrowRight,
+  Compass,
+  Loader2,
+  RefreshCw,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
+  extractErrorMessage,
   learningApi,
-  StudentActivityDetail,
-  StudentQuestionItem,
-  StartAttemptResponse,
-  SubmitAnswerResponse,
+  type StartAttemptResponse,
+  type StudentActivityDetail,
+  type StudentQuestionItem,
 } from "@/lib/api/learning";
 import { EmpatheticCallout } from "@/components/student/empathetic-callout";
+import {
+  buildQuizResultsUrl,
+  buildStartAttemptPayload,
+  computeBoundedResponseTimeSeconds,
+  resolveQuizFlowContext,
+  saveQuizSubmitContext,
+} from "@/lib/student-flow";
+
+function getStartKeyStorageName(
+  activityId: string,
+  origin: string,
+  recommendationId: string | null
+): string {
+  return `plataforma_micro:quiz_start_key:${activityId}:${
+    recommendationId ? `rec:${recommendationId}` : `origin:${origin}`
+  }`;
+}
+
+function getPendingFinalizeStorageName(attemptId: string): string {
+  return `plataforma_micro:quiz_pending_finalize:${attemptId}`;
+}
+
+function getAnswerKeysStorageName(attemptId: string): string {
+  return `plataforma_micro:quiz_answer_keys:${attemptId}`;
+}
+
+function readStoredJsonRecord(storageName: string): Record<string, string> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.sessionStorage.getItem(storageName);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, string>;
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return {};
+}
+
+function writeStoredJsonRecord(
+  storageName: string,
+  record: Record<string, string>
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(storageName, JSON.stringify(record));
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+function getOrCreateStartIdempotencyKey(storageName: string): string {
+  if (typeof window !== "undefined") {
+    try {
+      const existing = window.sessionStorage.getItem(storageName);
+      if (existing && existing.trim()) {
+        return existing.trim();
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+  const generated =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage.setItem(storageName, generated);
+    } catch {
+      // Ignore storage write errors
+    }
+  }
+  return generated;
+}
+
+function clearStoredKey(storageName: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(storageName);
+  } catch {
+    // Ignore
+  }
+}
+
+function readReferrerPathnameOnce(): string | null {
+  if (typeof document === "undefined" || !document.referrer) return null;
+  try {
+    return new URL(document.referrer).pathname;
+  } catch {
+    return null;
+  }
+}
 
 export default function QuizActivePage() {
   const router = useRouter();
   const params = useParams();
-  const activityId = Array.isArray(params?.id) ? params.id[0] : (params?.id as string);
+  const searchParams = useSearchParams();
+  const activityId = Array.isArray(params?.id)
+    ? params.id[0]
+    : (params?.id as string);
+
+  const [referrerPathname, setReferrerPathname] = useState<string | null>(null);
+  const [referrerReady, setReferrerReady] = useState<boolean>(false);
+  useEffect(() => {
+    setReferrerPathname(readReferrerPathnameOnce());
+    setReferrerReady(true);
+  }, []);
+
+  const flowContext = useMemo(
+    () =>
+      resolveQuizFlowContext({
+        searchParams,
+        referrerPathname,
+      }),
+    [searchParams, referrerPathname]
+  );
+
+  const { origin, recommendationId } = flowContext;
 
   // Loading & Error States
   const [loading, setLoading] = useState<boolean>(true);
@@ -34,100 +158,246 @@ export default function QuizActivePage() {
   // Quiz Interaction State
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [currentFeedback, setCurrentFeedback] = useState<SubmitAnswerResponse | null>(null);
+  const [isSubmittingAnswer, setIsSubmittingAnswer] = useState<boolean>(false);
+  const [isFinalizing, setIsFinalizing] = useState<boolean>(false);
+  const [pendingFinalize, setPendingFinalize] = useState<boolean>(false);
 
-  // Timing
+  // Persistent Idempotency & Timing Refs
+  const startInFlightRef = useRef<boolean>(false);
+  const answerInFlightRef = useRef<boolean>(false);
+  const submitInFlightRef = useRef<boolean>(false);
+  const answerKeysRef = useRef<Record<string, string>>({});
   const questionStartTimeRef = useRef<number>(Date.now());
 
-  // Load activity details on mount
-  useEffect(() => {
-    let isMounted = true;
-    async function loadData() {
-      if (!activityId) return;
-      try {
-        setLoading(true);
-        setError(null);
+  const startKeyStorageName = useMemo(
+    () => getStartKeyStorageName(activityId || "unknown", origin, recommendationId),
+    [activityId, origin, recommendationId]
+  );
 
-        // Fetch activity details
-        const act = await learningApi.getStudentActivity(activityId);
-        if (!isMounted) return;
-        setActivity(act);
-
-        // If there is already an active attempt, fetch or initialize it
-        if (act.active_attempt_id) {
-          // Attempt already started
-          setAttempt({
-            attempt_id: act.active_attempt_id,
-            activity_id: act.activity_id,
-            attempt_number: 1,
-            status: "in_progress",
-            started_at: new Date().toISOString(),
-            questions: act.questions,
-          });
-          setHasStarted(true);
-          questionStartTimeRef.current = Date.now();
-        }
-      } catch (err: unknown) {
-        if (!isMounted) return;
-        const msg = err instanceof Error ? err.message : "No se pudo cargar la actividad";
-        setError(msg);
-      } finally {
-        if (isMounted) setLoading(false);
-      }
-    }
-    loadData();
-    return () => {
-      isMounted = false;
-    };
-  }, [activityId]);
-
-  // Handle starting a fresh attempt
-  const handleStartAttempt = async () => {
-    if (!activity) return;
+  const loadQuizAndResumeIfActive = useCallback(async () => {
+    if (!activityId) return;
     try {
-      setIsSubmitting(true);
+      setLoading(true);
       setError(null);
-      const idempotencyKey = crypto.randomUUID();
-      const newAttempt = await learningApi.startAttempt(activity.activity_id, idempotencyKey);
-      setAttempt(newAttempt);
+
+      const act = await learningApi.getStudentActivity(activityId);
+      setActivity(act);
+
+      // Cleanly resume existing in_progress attempt without duplicating or fabricating state
+      if (act.active_attempt_id) {
+        const resumeKey = getOrCreateStartIdempotencyKey(startKeyStorageName);
+        const startPayload = buildStartAttemptPayload({
+          idempotencyKey: resumeKey,
+          origin,
+          recommendationId,
+        });
+        const resumedAttempt = await learningApi.startAttemptWithContext(
+          act.activity_id,
+          startPayload
+        );
+        setAttempt(resumedAttempt);
+        setHasStarted(true);
+        answerKeysRef.current = readStoredJsonRecord(
+          getAnswerKeysStorageName(resumedAttempt.attempt_id)
+        );
+
+        // Restore non-sensitive question index and pendingFinalize flag if refreshed mid-attempt
+        let restoredIndex = 0;
+        let restoredPendingFinalize = false;
+        if (typeof window !== "undefined") {
+          try {
+            const rawIdx = window.sessionStorage.getItem(
+              `plataforma_micro:quiz_index:${resumedAttempt.attempt_id}`
+            );
+            const parsedIdx = rawIdx !== null ? Number.parseInt(rawIdx, 10) : 0;
+            const totalQ = resumedAttempt.questions?.length ?? act.questions.length;
+            if (
+              Number.isFinite(parsedIdx) &&
+              parsedIdx >= 0 &&
+              totalQ > 0 &&
+              parsedIdx < totalQ
+            ) {
+              restoredIndex = parsedIdx;
+            }
+            restoredPendingFinalize =
+              window.sessionStorage.getItem(
+                getPendingFinalizeStorageName(resumedAttempt.attempt_id)
+              ) === "true";
+          } catch {
+            // Ignore storage errors
+          }
+        }
+        setCurrentIndex(restoredIndex);
+        setPendingFinalize(restoredPendingFinalize);
+        questionStartTimeRef.current = Date.now();
+      }
+    } catch (err: unknown) {
+      setError(
+        extractErrorMessage(
+          err,
+          "No se pudo cargar la actividad de aprendizaje."
+        )
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [activityId, origin, recommendationId, startKeyStorageName]);
+
+  useEffect(() => {
+    if (referrerReady) {
+      void loadQuizAndResumeIfActive();
+    }
+  }, [referrerReady, loadQuizAndResumeIfActive]);
+
+  // Keep current question index synced in sessionStorage during active attempt
+  useEffect(() => {
+    if (!attempt?.attempt_id || typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(
+        `plataforma_micro:quiz_index:${attempt.attempt_id}`,
+        String(currentIndex)
+      );
+    } catch {
+      // Ignore
+    }
+  }, [attempt?.attempt_id, currentIndex]);
+
+  const handleStartAttempt = async () => {
+    if (!activity || startInFlightRef.current) return;
+    startInFlightRef.current = true;
+    setIsSubmittingAnswer(true);
+    setError(null);
+
+    try {
+      const idempotencyKey = getOrCreateStartIdempotencyKey(startKeyStorageName);
+      const startPayload = buildStartAttemptPayload({
+        idempotencyKey,
+        origin,
+        recommendationId,
+      });
+
+      const started = await learningApi.startAttemptWithContext(
+        activity.activity_id,
+        startPayload
+      );
+      setAttempt(started);
       setHasStarted(true);
+      answerKeysRef.current = readStoredJsonRecord(
+        getAnswerKeysStorageName(started.attempt_id)
+      );
       setCurrentIndex(0);
       setSelectedOptionId(null);
-      setCurrentFeedback(null);
+      setPendingFinalize(false);
+      clearStoredKey(getPendingFinalizeStorageName(started.attempt_id));
       questionStartTimeRef.current = Date.now();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error al iniciar el cuestionario";
-      setError(msg);
+      setError(
+        extractErrorMessage(err, "No pudimos iniciar el cuestionario. Intenta nuevamente.")
+      );
     } finally {
-      setIsSubmitting(false);
+      setIsSubmittingAnswer(false);
+      startInFlightRef.current = false;
     }
   };
 
-  // Questions from attempt or activity
-  const questions: StudentQuestionItem[] = attempt?.questions || activity?.questions || [];
+  const questions: StudentQuestionItem[] =
+    attempt?.questions || activity?.questions || [];
   const currentQuestion = questions[currentIndex];
   const totalQuestions = questions.length;
-  const isLastQuestion = currentIndex >= totalQuestions - 1;
+  const isLastQuestion = totalQuestions > 0 && currentIndex >= totalQuestions - 1;
 
-  // Handle Option selection
   const handleSelectOption = (optionId: string) => {
-    if (currentFeedback) return; // Prevent changing if feedback is showing
+    if (isSubmittingAnswer || isFinalizing || pendingFinalize) return;
     setSelectedOptionId(optionId);
   };
 
-  // Submit Answer for current question
-  const handleSubmitAnswer = async () => {
-    if (!attempt || !currentQuestion || !selectedOptionId || isSubmitting) return;
-
-    const responseTimeSec = Math.max(1, Math.round((Date.now() - questionStartTimeRef.current) / 1000));
-    const idempotencyKey = crypto.randomUUID();
+  const finalizeAttempt = async (attemptToSubmit: StartAttemptResponse) => {
+    if (submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
+    setIsFinalizing(true);
+    setError(null);
 
     try {
-      setIsSubmitting(true);
-      setError(null);
+      const submitRes = await learningApi.submitAttempt(
+        attemptToSubmit.attempt_id
+      );
 
-      const resp = await learningApi.submitAnswer(
+      // Preserve evaluation, adaptation, and recommendation_transition for /results
+      saveQuizSubmitContext(submitRes);
+      clearStoredKey(startKeyStorageName);
+      clearStoredKey(
+        `plataforma_micro:quiz_index:${attemptToSubmit.attempt_id}`
+      );
+      clearStoredKey(
+        getPendingFinalizeStorageName(attemptToSubmit.attempt_id)
+      );
+      clearStoredKey(getAnswerKeysStorageName(attemptToSubmit.attempt_id));
+
+      router.push(
+        buildQuizResultsUrl(activityId, attemptToSubmit.attempt_id)
+      );
+    } catch (err: unknown) {
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(
+            getPendingFinalizeStorageName(attemptToSubmit.attempt_id),
+            "true"
+          );
+        } catch {
+          // Ignore storage write errors
+        }
+      }
+      setPendingFinalize(true);
+      setError(
+        extractErrorMessage(
+          err,
+          "Ocurrió un problema de conexión al enviar tu evaluación. Tus respuestas están guardadas; presiona Reintentar para finalizar sin duplicar tu intento."
+        )
+      );
+      setIsFinalizing(false);
+      submitInFlightRef.current = false;
+    }
+  };
+
+  const handleSubmitAnswer = async () => {
+    if (!attempt || !currentQuestion) return;
+
+    // If the final answer was already persisted and only /submit failed, retry /submit directly
+    if (pendingFinalize) {
+      await finalizeAttempt(attempt);
+      return;
+    }
+
+    if (
+      !selectedOptionId ||
+      answerInFlightRef.current ||
+      submitInFlightRef.current
+    ) {
+      return;
+    }
+
+    answerInFlightRef.current = true;
+    setIsSubmittingAnswer(true);
+    setError(null);
+
+    const responseTimeSec = computeBoundedResponseTimeSeconds(
+      questionStartTimeRef.current
+    );
+    const answerCacheKey = `${attempt.attempt_id}:${currentQuestion.id}:${selectedOptionId}`;
+    if (!answerKeysRef.current[answerCacheKey]) {
+      answerKeysRef.current[answerCacheKey] =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      writeStoredJsonRecord(
+        getAnswerKeysStorageName(attempt.attempt_id),
+        answerKeysRef.current
+      );
+    }
+    const idempotencyKey = answerKeysRef.current[answerCacheKey];
+
+    try {
+      await learningApi.submitAnswer(
         attempt.attempt_id,
         {
           question_id: currentQuestion.id,
@@ -138,60 +408,71 @@ export default function QuizActivePage() {
         idempotencyKey
       );
 
-      // Check feedback policy
-      if (activity?.feedback_policy === "immediate_with_explanation" && resp.feedback) {
-        // Show immediate feedback to student
-        setCurrentFeedback(resp);
-      } else {
-        // Move directly to next question or finalize
-        if (isLastQuestion) {
-          await finalizeAttempt();
-        } else {
-          moveToNextQuestion();
+      if (isLastQuestion) {
+        if (typeof window !== "undefined") {
+          try {
+            window.sessionStorage.setItem(
+              getPendingFinalizeStorageName(attempt.attempt_id),
+              "true"
+            );
+          } catch {
+            // Ignore
+          }
         }
+        setPendingFinalize(true);
+        setIsSubmittingAnswer(false);
+        answerInFlightRef.current = false;
+        await finalizeAttempt(attempt);
+      } else {
+        setSelectedOptionId(null);
+        setCurrentIndex((prev) => prev + 1);
+        questionStartTimeRef.current = Date.now();
+        setIsSubmittingAnswer(false);
+        answerInFlightRef.current = false;
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error al enviar la respuesta";
-      setError(msg);
-    } finally {
-      setIsSubmitting(false);
+      setError(
+        extractErrorMessage(
+          err,
+          "No pudimos registrar tu respuesta por un error de conexión. Intenta nuevamente."
+        )
+      );
+      setIsSubmittingAnswer(false);
+      answerInFlightRef.current = false;
     }
   };
 
-  // Transition to next question
-  const moveToNextQuestion = () => {
-    setCurrentFeedback(null);
-    setSelectedOptionId(null);
-    setCurrentIndex((prev) => prev + 1);
-    questionStartTimeRef.current = Date.now();
-  };
+  const effectiveOrigin =
+    attempt?.origin && attempt.origin !== "legacy_unknown"
+      ? attempt.origin
+      : origin;
+  const exitHref = effectiveOrigin === "catalog" ? "/courses" : "/dashboard";
+  const exitLabel =
+    effectiveOrigin === "catalog" ? "Volver a cursos" : "Volver a Mi plan";
 
-  // Finalize attempt
-  const finalizeAttempt = async () => {
-    if (!attempt) return;
-    try {
-      setIsSubmitting(true);
-      await learningApi.submitAttempt(attempt.attempt_id);
-      router.push(`/quiz/${activityId}/results?attempt_id=${attempt.attempt_id}`);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error al finalizar el intento";
-      setError(msg);
-      setIsSubmitting(false);
-    }
-  };
+  const originBadgeLabel =
+    effectiveOrigin === "recommendation"
+      ? "REPASO ADAPTATIVO"
+      : effectiveOrigin === "diagnostic"
+      ? "DIAGNÓSTICO INICIAL"
+      : effectiveOrigin === "catalog"
+      ? "EXPLORACIÓN DE CATÁLOGO"
+      : "ACTIVIDAD FORMATIVA";
 
   // 1. Loading State
   if (loading) {
     return (
-      <div className="min-h-screen bg-white flex flex-col items-center justify-center space-y-4">
+      <div className="min-h-screen bg-white flex flex-col items-center justify-center space-y-4 px-6">
         <Loader2 className="w-10 h-10 text-[#0A635F] animate-spin" />
-        <p className="text-sm font-medium text-slate-600">Cargando actividad de aprendizaje...</p>
+        <p className="text-sm font-medium text-slate-600">
+          Cargando actividad de aprendizaje...
+        </p>
       </div>
     );
   }
 
   // 2. Error State (Not Found / Unassigned / Limit Exceeded)
-  if (error && !hasStarted) {
+  if (error && !hasStarted && !activity) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6">
         <Card className="max-w-md w-full p-8 text-center space-y-5 rounded-3xl border-slate-200 shadow-sm bg-white">
@@ -199,14 +480,29 @@ export default function QuizActivePage() {
             <AlertCircle className="w-6 h-6" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-bold text-slate-900">Actividad no disponible</h2>
-            <p className="text-xs text-slate-600 leading-relaxed">{error}</p>
+            <h2 className="text-xl font-bold text-slate-900">
+              Actividad no disponible
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+              {error}
+            </p>
           </div>
-          <Link href="/courses">
-            <Button className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl mt-2">
-              Volver a mis cursos
+          <div className="flex flex-col sm:flex-row gap-3 pt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void loadQuizAndResumeIfActive()}
+              className="flex-1 rounded-xl gap-2 min-h-[44px]"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Reintentar
             </Button>
-          </Link>
+            <Link href={exitHref} className="flex-1">
+              <Button className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl min-h-[44px]">
+                {exitLabel}
+              </Button>
+            </Link>
+          </div>
         </Card>
       </div>
     );
@@ -218,13 +514,16 @@ export default function QuizActivePage() {
       <div className="min-h-screen bg-slate-50/50 flex flex-col justify-between py-12 px-6">
         <header className="max-w-2xl mx-auto w-full flex items-center justify-between pb-6">
           <Link
-            href="/courses"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+            href={exitHref}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors py-2"
           >
             <X className="w-4 h-4" />
-            Volver a cursos
+            {exitLabel}
           </Link>
-          <Badge variant="outline" className="text-xs text-teal-800 border-teal-200 bg-teal-50">
+          <Badge
+            variant="outline"
+            className="text-xs text-teal-800 border-teal-200 bg-teal-50"
+          >
             {activity.course_name}
           </Badge>
         </header>
@@ -232,8 +531,11 @@ export default function QuizActivePage() {
         <main className="max-w-2xl mx-auto w-full my-auto">
           <Card className="p-8 md:p-10 rounded-3xl border-slate-200/80 shadow-xs space-y-6 bg-white">
             <div className="space-y-2">
-              <Badge variant="lavender" className="text-[10px] font-bold uppercase tracking-wider px-3 py-1">
-                ACTIVIDAD FORMATIVA
+              <Badge
+                variant={effectiveOrigin === "recommendation" ? "info" : "secondary"}
+                className="text-[10px] font-bold uppercase tracking-wider px-3 py-1"
+              >
+                {originBadgeLabel}
               </Badge>
               <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
                 {activity.title}
@@ -245,44 +547,71 @@ export default function QuizActivePage() {
               )}
             </div>
 
+            {effectiveOrigin === "catalog" && (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 flex items-center gap-2.5">
+                <Compass className="w-4 h-4 text-teal-700 flex-shrink-0" />
+                <span>
+                  Práctica voluntaria desde el catálogo de cursos.
+                </span>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-center space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Preguntas</p>
-                <p className="text-xl font-extrabold text-slate-900">{totalQuestions}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Preguntas
+                </p>
+                <p className="text-xl font-extrabold text-slate-900">
+                  {totalQuestions}
+                </p>
               </div>
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-center space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Intentos permitidos</p>
-                <p className="text-xl font-extrabold text-slate-900">{activity.max_attempts}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Intentos permitidos
+                </p>
+                <p className="text-xl font-extrabold text-slate-900">
+                  {activity.max_attempts}
+                </p>
               </div>
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-center space-y-1 col-span-2 sm:col-span-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Retroalimentación</p>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Retroalimentación
+                </p>
                 <p className="text-xs font-bold text-teal-800 pt-1">
-                  {activity.feedback_policy === "immediate_with_explanation"
-                    ? "Inmediata paso a paso"
-                    : "Al finalizar intento"}
+                  {activity.feedback_policy === "after_deadline"
+                    ? "Al cierre del plazo"
+                    : "Al finalizar el intento"}
                 </p>
               </div>
             </div>
 
             <EmpatheticCallout title="Aprende a tu propio ritmo">
-              Esta sesión te ayuda a identificar fortalezas y reforzar conceptos clave. Tus respuestas nos permiten adaptar
-              tus futuros repasos de manera óptima.
+              Esta sesión te ayuda a identificar fortalezas y consolidar conceptos clave. Al enviar tus respuestas actualizaremos tu plan de repaso.
             </EmpatheticCallout>
 
             {error && (
-              <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
-                {error}
+              <div
+                role="alert"
+                className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <span>{error}</span>
               </div>
             )}
 
             <div className="pt-2">
               <Button
-                onClick={handleStartAttempt}
-                disabled={isSubmitting || !activity.questions || activity.questions.length === 0}
+                type="button"
+                onClick={() => void handleStartAttempt()}
+                disabled={
+                  isSubmittingAnswer ||
+                  !activity.questions ||
+                  activity.questions.length === 0
+                }
                 size="lg"
-                className="w-full h-12 bg-[#0A635F] hover:bg-[#0B2D34] text-white font-bold rounded-xl shadow-sm text-sm flex items-center justify-center gap-2"
+                className="w-full h-12 bg-[#0A635F] hover:bg-[#0B2D34] text-white font-bold rounded-xl shadow-sm text-sm flex items-center justify-center gap-2 min-h-[48px]"
               >
-                {isSubmitting ? (
+                {isSubmittingAnswer ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
                     Iniciando intento...
@@ -306,11 +635,14 @@ export default function QuizActivePage() {
   }
 
   // 4. Active Quiz Interface
-  const progressPercent = totalQuestions > 0 ? Math.round(((currentIndex + 1) / totalQuestions) * 100) : 0;
+  const progressPercent =
+    totalQuestions > 0
+      ? Math.round(((currentIndex + 1) / totalQuestions) * 100)
+      : 0;
 
   return (
     <div className="min-h-screen bg-white flex flex-col justify-between">
-      {/* Top Green Accent Progress Bar */}
+      {/* Top Progress Bar */}
       <div className="w-full bg-slate-100 h-1.5">
         <div
           className="bg-[#0A635F] h-1.5 transition-all duration-500 ease-out"
@@ -319,45 +651,64 @@ export default function QuizActivePage() {
       </div>
 
       {/* Top Header */}
-      <header className="px-8 py-5 flex items-center justify-between border-b border-slate-100 max-w-5xl mx-auto w-full">
+      <header className="px-4 sm:px-8 py-4 sm:py-5 flex items-center justify-between border-b border-slate-100 max-w-5xl mx-auto w-full gap-3">
         <Link
-          href="/courses"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+          href={exitHref}
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors py-2"
         >
           <X className="w-4 h-4" />
           Salir
         </Link>
 
-        <div className="text-center">
-          <h2 className="text-xs font-bold text-slate-900">
+        <div className="text-center min-w-0">
+          <h2 className="text-xs font-bold text-slate-900 truncate">
             {activity?.title || "Cuestionario de aprendizaje"}
           </h2>
-          <p className="text-[11px] text-slate-500 font-medium">
-            {activity?.course_name || "Curso no especificado"}
+          <p className="text-[11px] text-slate-500 font-medium truncate">
+            {activity?.course_name || "Curso"} · Intento #{attempt?.attempt_number ?? 1}
           </p>
         </div>
 
-        <div className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+        <div className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full flex-shrink-0">
           Pregunta {currentIndex + 1} de {totalQuestions}
         </div>
       </header>
 
       {/* Main Question Area */}
-      <main className="flex-1 max-w-3xl mx-auto w-full px-6 py-10 flex flex-col justify-center">
-        {currentQuestion ? (
+      <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-10 flex flex-col justify-center">
+        {isFinalizing ? (
+          <Card
+            role="status"
+            aria-live="polite"
+            className="p-8 sm:p-10 rounded-3xl border-teal-200 bg-gradient-to-br from-teal-50/80 to-sky-50/50 text-center space-y-5 shadow-xs"
+          >
+            <div className="mx-auto h-14 w-14 rounded-2xl bg-white border border-teal-200 text-[#0A635F] flex items-center justify-center shadow-xs">
+              <Loader2 className="w-7 h-7 animate-spin" />
+            </div>
+            <div className="space-y-2 max-w-md mx-auto">
+              <h2 className="text-xl font-bold text-slate-900">
+                Enviando y evaluando tus respuestas...
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                Estamos calificando tu intento y actualizando tu plan de aprendizaje. Esto tomará solo unos instantes.
+              </p>
+            </div>
+          </Card>
+        ) : currentQuestion ? (
           <div className="space-y-6">
-            {/* Badge & Points */}
-            <div className="flex items-center justify-between">
+            {/* Badge & Origin */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <Badge
-                variant="lavender"
+                variant="secondary"
                 className="text-[10px] font-bold uppercase tracking-wider px-3 py-1"
               >
                 {currentQuestion.question_type === "multiple_choice"
                   ? "SELECCIÓN MÚLTIPLE"
                   : "SELECCIÓN ÚNICA"}
               </Badge>
-              <span className="text-xs font-semibold text-slate-400">
-                1 punto
+              <span className="text-xs font-medium text-slate-500 inline-flex items-center gap-1">
+                <Sparkles className="w-3.5 h-3.5 text-teal-700" />
+                {originBadgeLabel}
               </span>
             </div>
 
@@ -367,27 +718,27 @@ export default function QuizActivePage() {
                 {currentQuestion.question_text}
               </h1>
               <p className="text-xs text-slate-500 font-medium">
-                Selecciona la alternativa que consideres correcta:
+                Selecciona la alternativa que consideres correcta. Verás la retroalimentación completa al finalizar el intento.
               </p>
             </div>
 
-            {/* Options Cards List */}
+            {/* Sanitized options list provided by backend without correctness flags or solutions */}
             <div className="space-y-3 pt-2">
               {currentQuestion.options.map((opt, optIdx) => {
                 const isSelected = selectedOptionId === opt.id;
-                const letter = String.fromCharCode(65 + optIdx); // A, B, C, D...
+                const letter = String.fromCharCode(65 + optIdx);
 
                 return (
                   <button
                     key={opt.id}
-                    disabled={!!currentFeedback || isSubmitting}
+                    type="button"
+                    disabled={isSubmittingAnswer || isFinalizing || pendingFinalize}
                     onClick={() => handleSelectOption(opt.id)}
                     className={cn(
-                      "w-full flex items-center justify-between p-4 md:p-5 rounded-2xl border text-left transition-all",
+                      "w-full flex items-center justify-between p-4 md:p-5 rounded-2xl border text-left transition-all min-h-[56px]",
                       isSelected
                         ? "border-[#0A635F] bg-[#f0fdfa] shadow-xs ring-1 ring-[#0A635F]"
-                        : "border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50/50",
-                      currentFeedback && !isSelected && "opacity-60"
+                        : "border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50/50"
                     )}
                   >
                     <div className="flex items-center gap-4">
@@ -406,7 +757,6 @@ export default function QuizActivePage() {
                       </span>
                     </div>
 
-                    {/* Radio Indicator */}
                     <div
                       className={cn(
                         "h-5 w-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors",
@@ -424,124 +774,79 @@ export default function QuizActivePage() {
               })}
             </div>
 
-            {/* Step-by-Step Immediate Feedback Card (When Policy Allows) */}
-            {currentFeedback && (
-              <div
-                className={cn(
-                  "p-5 rounded-2xl border transition-all space-y-3 animate-in fade-in slide-in-from-top-2",
-                  currentFeedback.is_correct
-                    ? "bg-[#f0fdf4] border-[#bbf7d0] text-emerald-900"
-                    : "bg-[#f5f3ff] border-[#ddd6fe] text-purple-900"
-                )}
-              >
-                <div className="flex items-center gap-2 font-bold text-sm">
-                  {currentFeedback.is_correct ? (
-                    <>
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                      <span>¡Excelente respuesta!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="w-5 h-5 text-purple-600" />
-                      <span>Concepto por consolidar</span>
-                    </>
-                  )}
-                </div>
-
-                {currentFeedback.feedback?.explanation && (
-                  <p className="text-xs leading-relaxed opacity-90">
-                    {currentFeedback.feedback.explanation}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {/* Error banner if network fails */}
+            {/* Network / Submit error banner with safe retry */}
             {error && (
-              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium">
-                {error}
+              <div
+                role="alert"
+                className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-start gap-2.5"
+              >
+                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <span>{error}</span>
               </div>
             )}
           </div>
         ) : (
-          <div className="text-center py-12 text-slate-500">
-            No hay más preguntas en esta actividad.
+          <div className="text-center py-12 text-slate-500 text-sm">
+            No hay preguntas disponibles en esta actividad.
           </div>
         )}
       </main>
 
       {/* Bottom Action Footer */}
-      <footer className="border-t border-slate-100 px-8 py-5 bg-white">
-        <div className="max-w-3xl mx-auto w-full flex items-center justify-between">
-          <p className="text-xs text-slate-400">
-            {currentFeedback
-              ? "Revisa la retroalimentación y continúa cuando estés listo."
-              : selectedOptionId
-              ? "Opción seleccionada. Puedes confirmar tu respuesta."
-              : "Selecciona una opción para continuar"}
-          </p>
+      {!isFinalizing && (
+        <footer className="border-t border-slate-100 px-4 sm:px-8 py-5 bg-white">
+          <div className="max-w-3xl mx-auto w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <p className="text-xs text-slate-500">
+              {pendingFinalize
+                ? "Tus respuestas ya están registradas. Presiona el botón para finalizar y calificar."
+                : selectedOptionId
+                ? "Opción seleccionada. Puedes confirmar tu respuesta."
+                : "Selecciona una opción para continuar"}
+            </p>
 
-          {currentFeedback ? (
             <Button
+              type="button"
               size="lg"
-              disabled={isSubmitting}
-              onClick={isLastQuestion ? finalizeAttempt : moveToNextQuestion}
-              className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl px-6 h-11 gap-2 shadow-sm transition-all"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  Finalizando...
-                </>
-              ) : isLastQuestion ? (
-                <>
-                  Finalizar y ver resultados
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              ) : (
-                <>
-                  Siguiente pregunta
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </Button>
-          ) : (
-            <Button
-              size="lg"
-              disabled={!selectedOptionId || isSubmitting}
-              onClick={handleSubmitAnswer}
+              disabled={
+                (!selectedOptionId && !pendingFinalize) ||
+                isSubmittingAnswer ||
+                isFinalizing
+              }
+              onClick={() => void handleSubmitAnswer()}
               className={cn(
-                "font-semibold rounded-xl px-6 h-11 transition-all gap-2",
-                selectedOptionId && !isSubmitting
+                "font-semibold rounded-xl px-6 min-h-[44px] transition-all gap-2 w-full sm:w-auto",
+                (selectedOptionId || pendingFinalize) &&
+                  !isSubmittingAnswer &&
+                  !isFinalizing
                   ? "bg-[#0A635F] hover:bg-[#0B2D34] text-white shadow-sm"
                   : "bg-slate-200 text-slate-400 cursor-not-allowed"
               )}
             >
-              {isSubmitting ? (
+              {isSubmittingAnswer ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Registrando respuesta...
+                  Guardando respuesta...
                 </>
-              ) : isLastQuestion && activity?.feedback_policy !== "immediate_with_explanation" ? (
+              ) : pendingFinalize ? (
+                <>
+                  <RefreshCw className="w-4 h-4" />
+                  Reintentar finalizar y ver resultados
+                </>
+              ) : isLastQuestion ? (
                 <>
                   Enviar y finalizar intento
                   <ArrowRight className="w-4 h-4" />
                 </>
               ) : (
-                "Confirmar respuesta"
+                <>
+                  Confirmar respuesta
+                  <ArrowRight className="w-4 h-4" />
+                </>
               )}
             </Button>
-          )}
-        </div>
-      </footer>
-
-      {/* Floating help button */}
-      <button
-        aria-label="Ayuda"
-        className="fixed bottom-6 right-6 h-10 w-10 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-lg hover:bg-slate-800 transition-colors z-30"
-      >
-        <HelpCircle className="w-5 h-5" />
-      </button>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }

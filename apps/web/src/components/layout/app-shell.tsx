@@ -55,12 +55,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc]">
+    <div className="min-h-screen bg-[#f8fafc] overflow-x-hidden">
       <Sidebar />
       <div className="lg:pl-64 flex flex-col min-h-screen min-w-0 w-full">
         <Header />
         <DemoBanner />
-        <main className="flex-1 p-4 sm:p-6 md:p-8 lg:p-10 max-w-7xl mx-auto w-full">
+        <main className="flex-1 p-4 sm:p-6 md:p-8 lg:p-10 max-w-7xl mx-auto w-full min-w-0">
           {children}
         </main>
       </div>

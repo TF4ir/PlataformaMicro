@@ -1,6 +1,7 @@
 """Pydantic v2 schemas for Student Learning Flow, Attempts, and Answer Events (Milestone M4)."""
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -10,6 +11,12 @@ from app.schemas.activities import (
     AttemptStatus,
     FeedbackPolicy,
     QuestionOptionPublic,
+)
+from app.schemas.adaptation import (
+    ColdStartContext,
+    LearningOriginEnum,
+    PlanStateEnum,
+    RecommendationItemResponse,
 )
 
 
@@ -68,9 +75,11 @@ class StudentActivityDetail(BaseModel):
 
 
 class StartAttemptRequest(BaseModel):
-    """Optional payload to start an attempt with an idempotency key."""
+    """Optional payload to start an attempt with an idempotency key and provenance origin."""
 
     idempotency_key: UUID | None = Field(default=None, description="UUID de idempotencia para creación de intento")
+    origin: LearningOriginEnum | None = Field(default=None, description="Origen de navegación del intento")
+    recommendation_id: UUID | None = Field(default=None, description="UUID de recomendación si el origen es recommendation")
 
 
 class StartAttemptResponse(BaseModel):
@@ -82,6 +91,8 @@ class StartAttemptResponse(BaseModel):
     status: AttemptStatus
     started_at: datetime
     questions: list[StudentQuestionItem]
+    origin: LearningOriginEnum | None = None
+    recommendation_id: UUID | None = None
 
 
 class SubmitAnswerRequest(BaseModel):
@@ -121,16 +132,58 @@ class SubmitAnswerResponse(BaseModel):
     current_score: float | None = None
 
 
+class AttemptEvaluationSummary(BaseModel):
+    """Calificación y métricas observadas del intento completado."""
+
+    score: float
+    correct_answers: int
+    total_questions: int
+    duration_seconds: int | None = None
+    completed_at: datetime
+
+
+class RecommendationTransitionSummary(BaseModel):
+    """Transición de estado de la recomendación asociada."""
+
+    recommendation_id: UUID
+    previous_status: str
+    current_status: str
+
+
+class AdaptationProcessSummary(BaseModel):
+    """Estado y diagnóstico del procesamiento adaptativo de Fase B."""
+
+    status: str
+    recoverable: bool = False
+    error_code: str | None = None
+    new_recommendations_count: int = 0
+    updated_at: datetime | None = None
+
+
 class SubmitAttemptResponse(BaseModel):
     """Confirmation when an attempt is finalized and scored."""
 
     attempt_id: UUID
-    activity_id: UUID
+    activity_id: UUID | None = None
     status: AttemptStatus
-    score: float
-    total_questions: int
-    correct_answers: int
-    completed_at: datetime
+    score: float | None = None
+    total_questions: int | None = None
+    correct_answers: int | None = None
+    completed_at: datetime | None = None
+    evaluation: AttemptEvaluationSummary | None = None
+    recommendation_transition: RecommendationTransitionSummary | None = None
+    adaptation: AdaptationProcessSummary | None = None
+
+
+class RecoverAdaptationResponse(BaseModel):
+    """Response returned when recovering adaptive processing for a completed attempt."""
+
+    attempt_id: UUID
+    status: AttemptStatus
+    evaluation: AttemptEvaluationSummary | None = None
+    recommendation_transition: RecommendationTransitionSummary | None = None
+    adaptation: AdaptationProcessSummary
+    already_completed: bool = False
 
 
 class AttemptQuestionReview(BaseModel):
@@ -233,10 +286,17 @@ class StudentDashboardResponse(BaseModel):
     """Consolidated payload for student dashboard."""
     student_name: str
     student_code: str | None = None
-    enrolled_courses: list[StudentCourseCard]
-    analytics: StudentAnalyticsSummary
-    upcoming_reviews: list[UpcomingReviewItem]
-    recent_activities: list[StudentActivityListItem]
+    enrolled_courses: list[StudentCourseCard] = Field(default_factory=list)
+    analytics: StudentAnalyticsSummary = Field(default_factory=StudentAnalyticsSummary)
+    upcoming_reviews: list[UpcomingReviewItem] = Field(default_factory=list)
+    recent_activities: list[StudentActivityListItem] = Field(default_factory=list)
+    plan_state: PlanStateEnum = PlanStateEnum.NO_CONTENT_AVAILABLE
+    next_review_available_at: datetime | None = None
+    pending_adaptation_attempt_id: UUID | None = None
+    cold_start_context: ColdStartContext = Field(default_factory=ColdStartContext)
+    learning_plan: list[RecommendationItemResponse] = Field(default_factory=list)
+    summary: dict[str, int] | None = None
+    last_activity: dict[str, Any] | None = None
 
 
 class ScoreEvolutionItem(BaseModel):
@@ -244,6 +304,27 @@ class ScoreEvolutionItem(BaseModel):
     date: str
     accuracy: float
     activity_title: str
+
+
+class KCObservedMetrics(BaseModel):
+    """Métricas empíricas observadas del estudiante en un componente de conocimiento."""
+    attempts_count: int = 0
+    total_answers: int = 0
+    correct_answers: int = 0
+    observed_accuracy: float = 0.0
+    completed_reviews: int = 0
+    last_activity_at: datetime | None = None
+
+
+class KCPredictiveEstimate(BaseModel):
+    """Estimaciones predictivas del modelo de retención con metadatos y disclaimer ético."""
+    p_mastery: float | None = None
+    estimated_retention: float | None = None
+    confidence: float | None = None
+    retention_band: str = "exploring"
+    model_version: str | None = None
+    estimated_at: datetime | None = None
+    disclaimer_code: str = "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE"
 
 
 class StudentKCMasteryProgress(BaseModel):
@@ -256,6 +337,14 @@ class StudentKCMasteryProgress(BaseModel):
     status: str
     estimated_retention: float | None = None
     is_cold_start: bool = True
+    knowledge_component_id: UUID | None = None
+    knowledge_component_name: str | None = None
+    course_name: str | None = None
+    retention_band: str | None = None
+    model_version: str | None = None
+    disclaimer_code: str | None = None
+    observed_metrics: KCObservedMetrics | None = None
+    predictive_estimate: KCPredictiveEstimate | None = None
 
 
 class StudentProgressActivityHistory(BaseModel):

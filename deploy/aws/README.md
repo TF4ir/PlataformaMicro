@@ -662,7 +662,7 @@ curl -i -X OPTIONS "${FUNCTION_URL}api/v1/students/me/retention" \
 | `DATABASE_SECRET_ARN` | `!Ref DatabaseSecretArn` | ARN en Secrets Manager para recuperación segura de DSN sin contraseñas en texto plano. |
 | `DB_POOL_MODE` | `transaction` | Optimizado para el Transaction Pooler de Supavisor (puerto 6543). |
 | `DB_POOL_MIN_SIZE` | `1` | Conexión mínima por instancia Lambda. |
-| `DB_POOL_MAX_SIZE` | `1` | Conexión máxima por instancia para no agotar el pool de Supabase. |
+| `DB_POOL_MAX_SIZE` | `5` | Conexiones máximas por instancia (`>= 2` requerido por `pg_advisory_xact_lock` + Fase B concurrente en `submit`/`recover-adaptation`). |
 | `DB_STATEMENT_CACHE_SIZE` | `0` | Obligatorio en Transaction Mode para prevenir colisiones de sentencias preparadas. |
 | `DB_SSL_MODE` | `require` | Cifrado TLS obligatorio para conexiones remotas hacia Supabase. |
 | `DB_COMMAND_TIMEOUT` | `30` | Timeout de ejecución de consultas en segundos. |

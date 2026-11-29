@@ -54,14 +54,37 @@ async def list_course_sections(
     repo: Annotated[ActivityRepository, Depends(get_activity_repo)],
 ) -> list[CourseSectionItem]:
     """List sections of a course in the tenant for assignment by teachers."""
-    tenant_uuid = UUID(current_user.tenant_id)
-    user_uuid = UUID(current_user.user_id)
-    return await repo.list_course_sections(
-        tenant_id=tenant_uuid,
-        course_id=course_id,
-        teacher_id=user_uuid,
-        role=current_user.role,
-    )
+    try:
+        tenant_uuid = UUID(current_user.tenant_id)
+        user_uuid = UUID(current_user.user_id)
+        return await repo.list_course_sections(
+            tenant_id=tenant_uuid,
+            course_id=course_id,
+            teacher_id=user_uuid,
+            role=current_user.role,
+        )
+    except KeyError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+                "title": "Curso no encontrado",
+                "status": 404,
+                "detail": str(e),
+                "code": "COURSE_NOT_FOUND",
+            },
+        ) from e
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no autorizado",
+                "status": 403,
+                "detail": str(e),
+                "code": "COURSE_NOT_AUTHORIZED",
+            },
+        ) from e
 
 
 @router.post(
