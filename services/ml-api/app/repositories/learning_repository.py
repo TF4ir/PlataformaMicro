@@ -36,8 +36,6 @@ from app.schemas.learning import (
     AttemptEvaluationSummary,
     AttemptQuestionReview,
     AttemptResultsResponse,
-    KCObservedMetrics,
-    KCPredictiveEstimate,
     KCResultSummary,
     RecommendationTransitionSummary,
     ScoreEvolutionItem,
@@ -48,7 +46,6 @@ from app.schemas.learning import (
     StudentCourseCard,
     StudentCourseItem,
     StudentDashboardResponse,
-    StudentKCMasteryProgress,
     StudentProgressActivityHistory,
     StudentProgressDetailResponse,
     StudentQuestionItem,
@@ -1654,56 +1651,67 @@ class LearningRepository:
             # 3. KC Mastery breakdown (observational metrics vs predictive estimates)
             kc_rows = await active_conn.fetch(
                 """
+                WITH enrolled_courses AS (
+                    SELECT DISTINCT c.id AS course_id, c.name AS course_name
+                    FROM enrollments e
+                    JOIN sections s ON s.id = e.section_id
+                    JOIN courses c ON c.id = s.course_id
+                    WHERE e.student_id = $1 AND e.tenant_id = $2
+                ),
+                ae_agg AS (
+                    SELECT
+                        knowledge_component_id,
+                        COUNT(id)::int AS total_ans,
+                        COUNT(id) FILTER (WHERE is_correct = true)::int AS correct_ans,
+                        COUNT(DISTINCT attempt_id)::int AS attempts_count,
+                        MAX(event_timestamp) AS last_activity_at
+                    FROM answer_events
+                    WHERE student_id = $1 AND tenant_id = $2
+                    GROUP BY knowledge_component_id
+                ),
+                rec_comp AS (
+                    SELECT knowledge_component_id, COUNT(*)::int AS completed_reviews
+                    FROM recommendations
+                    WHERE student_id = $1 AND status = 'completed'
+                    GROUP BY knowledge_component_id
+                )
                 SELECT
                     kc.id AS kc_id,
                     kc.name AS kc_name,
                     u.title AS unit_title,
-                    c.name AS course_name,
-                    COUNT(ae.id)::int AS total_ans,
-                    COUNT(ae.id) FILTER (WHERE ae.is_correct = true)::int AS correct_ans,
-                    COUNT(DISTINCT ae.attempt_id)::int AS attempts_count,
-                    MAX(ae.event_timestamp) AS last_activity_at,
-                    (
-                        SELECT COUNT(*)::int
-                        FROM recommendations r
-                        WHERE r.student_id = $1 AND r.knowledge_component_id = kc.id AND r.status = 'completed'
-                    ) AS completed_reviews,
-                    (
-                        SELECT sks.p_mastery::float
-                        FROM student_knowledge_states sks
-                        WHERE sks.student_id = $1 AND sks.knowledge_component_id = kc.id
-                    ) AS p_mastery,
-                    (
-                        SELECT sks.confidence::float
-                        FROM student_knowledge_states sks
-                        WHERE sks.student_id = $1 AND sks.knowledge_component_id = kc.id
-                    ) AS confidence,
+                    ec.course_name,
+                    COALESCE(ae_agg.total_ans, 0)::int AS total_ans,
+                    COALESCE(ae_agg.correct_ans, 0)::int AS correct_ans,
+                    COALESCE(ae_agg.attempts_count, 0)::int AS attempts_count,
+                    ae_agg.last_activity_at,
+                    COALESCE(rec_comp.completed_reviews, 0)::int AS completed_reviews,
+                    sks.p_mastery::float AS p_mastery,
+                    sks.confidence::float AS confidence,
                     pred_lat.predicted_recall_probability::float AS latest_prediction,
-                    pred_lat.model_version,
+                    mv.version AS model_version,
                     pred_lat.created_at AS prediction_estimated_at
-                FROM knowledge_components kc
-                JOIN units u ON kc.unit_id = u.id
-                JOIN courses c ON u.course_id = c.id
-                JOIN sections s ON u.course_id = s.course_id
-                JOIN enrollments e ON s.id = e.section_id
-                LEFT JOIN answer_events ae ON ae.knowledge_component_id = kc.id AND ae.student_id = $1 AND ae.tenant_id = $2
+                FROM enrolled_courses ec
+                JOIN units u ON u.course_id = ec.course_id
+                JOIN knowledge_components kc ON kc.unit_id = u.id
+                LEFT JOIN ae_agg ON ae_agg.knowledge_component_id = kc.id
+                LEFT JOIN rec_comp ON rec_comp.knowledge_component_id = kc.id
+                LEFT JOIN student_knowledge_states sks
+                    ON sks.student_id = $1 AND sks.knowledge_component_id = kc.id
                 LEFT JOIN LATERAL (
-                    SELECT p.predicted_recall_probability, mv.version AS model_version, p.created_at
+                    SELECT p.predicted_recall_probability, p.model_version_id, p.created_at
                     FROM predictions p
-                    LEFT JOIN model_versions mv ON mv.id = p.model_version_id
                     WHERE p.student_id = $1 AND p.knowledge_component_id = kc.id
                     ORDER BY p.created_at DESC
                     LIMIT 1
                 ) pred_lat ON true
-                WHERE e.student_id = $1 AND e.tenant_id = $2
-                GROUP BY kc.id, kc.name, u.title, c.name, pred_lat.predicted_recall_probability, pred_lat.model_version, pred_lat.created_at
+                LEFT JOIN model_versions mv ON mv.id = pred_lat.model_version_id
                 ORDER BY u.title, kc.name;
                 """,
                 student_id,
                 tenant_id,
             )
 
-            kc_breakdown: list[StudentKCMasteryProgress] = []
+            kc_dicts: list[dict[str, Any]] = []
             for kr in kc_rows:
                 tot = kr["total_ans"]
                 cor = kr["correct_ans"]
@@ -1715,46 +1723,45 @@ class LearningRepository:
 
                 ret_val = kr["latest_prediction"]
                 ret_percent = round(float(ret_val) * 100.0, 1) if ret_val is not None else None
-
-                obs_metrics = KCObservedMetrics(
-                    attempts_count=kr["attempts_count"] or 0,
-                    total_answers=tot,
-                    correct_answers=cor,
-                    observed_accuracy=obs_acc_ratio,
-                    completed_reviews=kr["completed_reviews"] or 0,
-                    last_activity_at=kr["last_activity_at"],
-                )
-
                 band = map_retention_band(ret_val, tot)
-                pred_est = KCPredictiveEstimate(
-                    p_mastery=kr["p_mastery"],
-                    estimated_retention=ret_val,
-                    confidence=kr["confidence"],
-                    retention_band=band,
-                    model_version=kr["model_version"],
-                    estimated_at=kr["prediction_estimated_at"],
-                    disclaimer_code="ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
-                )
+                kc_id = kr["kc_id"]
+                kc_name = kr["kc_name"]
+                mv = kr["model_version"]
 
-                kc_breakdown.append(
-                    StudentKCMasteryProgress(
-                        kc_id=kr["kc_id"],
-                        kc_name=kr["kc_name"],
-                        knowledge_component_id=kr["kc_id"],
-                        knowledge_component_name=kr["kc_name"],
-                        course_name=kr["course_name"],
-                        unit_title=kr["unit_title"],
-                        observed_accuracy=acc,
-                        total_answers=tot,
-                        status=status_str,
-                        estimated_retention=ret_percent,
-                        is_cold_start=tot < 3,
-                        retention_band=band,
-                        model_version=kr["model_version"],
-                        disclaimer_code="ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
-                        observed_metrics=obs_metrics,
-                        predictive_estimate=pred_est,
-                    )
+                kc_dicts.append(
+                    {
+                        "kc_id": kc_id,
+                        "kc_name": kc_name,
+                        "knowledge_component_id": kc_id,
+                        "knowledge_component_name": kc_name,
+                        "course_name": kr["course_name"],
+                        "unit_title": kr["unit_title"],
+                        "observed_accuracy": acc,
+                        "total_answers": tot,
+                        "status": status_str,
+                        "estimated_retention": ret_percent,
+                        "is_cold_start": tot < 3,
+                        "retention_band": band,
+                        "model_version": mv,
+                        "disclaimer_code": "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+                        "observed_metrics": {
+                            "attempts_count": kr["attempts_count"] or 0,
+                            "total_answers": tot,
+                            "correct_answers": cor,
+                            "observed_accuracy": obs_acc_ratio,
+                            "completed_reviews": kr["completed_reviews"] or 0,
+                            "last_activity_at": kr["last_activity_at"],
+                        },
+                        "predictive_estimate": {
+                            "p_mastery": kr["p_mastery"],
+                            "estimated_retention": ret_val,
+                            "confidence": kr["confidence"],
+                            "retention_band": band,
+                            "model_version": mv,
+                            "estimated_at": kr["prediction_estimated_at"],
+                            "disclaimer_code": "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+                        },
+                    }
                 )
 
             # 4. Completed activity history
@@ -1792,9 +1799,11 @@ class LearningRepository:
                 for r in hist_rows
             ]
 
-            return StudentProgressDetailResponse(
-                analytics=analytics,
-                evolution=evolution,
-                kc_breakdown=kc_breakdown,
-                activity_history=activity_history,
+            return StudentProgressDetailResponse.model_validate(
+                {
+                    "analytics": analytics,
+                    "evolution": evolution,
+                    "kc_breakdown": kc_dicts,
+                    "activity_history": activity_history,
+                }
             )
