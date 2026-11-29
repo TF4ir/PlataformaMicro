@@ -4404,6 +4404,130 @@
         }
       }
     },
+    "/api/v1/students/me/attempts/{attempt_id}/recover-adaptation": {
+      "post": {
+        "tags": [
+          "Flujo de Aprendizaje del Estudiante"
+        ],
+        "summary": "Recuperar procesamiento adaptativo de un intento completado",
+        "description": "Recover adaptive processing for a completed quiz attempt whose Phase B was pending or failed.",
+        "operationId": "recover_attempt_adaptation_api_v1_students_me_attempts__attempt_id__recover_adaptation_post",
+        "parameters": [
+          {
+            "name": "attempt_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Attempt Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecoverAdaptationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/students/me/attempts/{attempt_id}/results": {
       "get": {
         "tags": [
@@ -4534,7 +4658,7 @@
           "Flujo de Aprendizaje del Estudiante"
         ],
         "summary": "Finalizar y calificar intento de actividad",
-        "description": "Finalize the attempt, evaluate total score based on answer_events, lock session,\nupdate predictive retention knowledge states, and schedule adaptive recommendations.",
+        "description": "Finalize the attempt (Phase A commit), evaluate total score, seal session,\nand trigger Phase B adaptive processing under student transaction serialization.",
         "operationId": "submit_attempt_api_v1_students_me_attempts__attempt_id__submit_post",
         "parameters": [
           {
@@ -5154,6 +5278,18 @@
             "description": "Incluir recomendaciones ya completadas"
           },
           {
+            "name": "include_expired",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Incluir recomendaciones expiradas",
+              "default": false,
+              "title": "Include Expired"
+            },
+            "description": "Incluir recomendaciones expiradas"
+          },
+          {
             "name": "Authorization",
             "in": "header",
             "required": false,
@@ -5396,7 +5532,7 @@
           "Recomendaciones y Retención Adaptativa"
         ],
         "summary": "Registrar cumplimiento de una recomendación de repaso",
-        "description": "Marca una recomendación como completada tras verificar propiedad y tenant isolation.",
+        "description": "Marca una recomendación como completada tras verificar propiedad, estado in_progress y requires_quiz == false.",
         "operationId": "complete_my_recommendation_api_v1_students_me_recommendations__recommendation_id__complete_post",
         "parameters": [
           {
@@ -5497,6 +5633,147 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CompleteRecommendationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/students/me/recommendations/{recommendation_id}/start": {
+      "post": {
+        "tags": [
+          "Recomendaciones y Retención Adaptativa"
+        ],
+        "summary": "Iniciar una recomendación de repaso espaciado",
+        "description": "Valida requisitos, disponibilidad de contenido/actividad y pasa la recomendación a in_progress.",
+        "operationId": "start_my_recommendation_api_v1_students_me_recommendations__recommendation_id__start_post",
+        "parameters": [
+          {
+            "name": "recommendation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Recommendation Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RecommendationStartRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecommendationStartResponse"
                 }
               }
             }
@@ -5785,7 +6062,7 @@
           "Analítica y Gestión Docente"
         ],
         "summary": "Consultar métricas agregadas del panel docente",
-        "description": "Retrieve KPIs, proficiency distribution, and section statistics for teacher.",
+        "description": "Retrieve KPIs, proficiency distribution, adaptive cycle telemetry, and section statistics for teacher.",
         "operationId": "get_teacher_dashboard_api_v1_teacher_dashboard_get",
         "parameters": [
           {
@@ -5917,8 +6194,8 @@
         "tags": [
           "Analítica y Gestión Docente"
         ],
-        "summary": "Reportes avanzados de retención, mapa de calor y trayectoria",
-        "description": "Retrieve telemetry report, mastery heatmap, and forgetting trajectory.",
+        "summary": "Reportes avanzados de retención, mapa de calor, muestra y ciclo adaptativo",
+        "description": "Retrieve telemetry report, sample-size metadata, observed vs predictive breakdown, and adaptive tracking.",
         "operationId": "get_teacher_reports_api_v1_teacher_reports_get",
         "parameters": [
           {
@@ -6070,7 +6347,7 @@
           "Analítica y Gestión Docente"
         ],
         "summary": "Directorio de estudiantes de las secciones asignadas al docente",
-        "description": "Retrieve student roster for teacher's sections.",
+        "description": "Retrieve student roster for teacher's sections without exposing PII.",
         "operationId": "get_teacher_students_api_v1_teacher_students_get",
         "parameters": [
           {
@@ -6202,6 +6479,149 @@
                     "$ref": "#/components/schemas/TeacherStudentRecord"
                   },
                   "title": "Response Get Teacher Students Api V1 Teacher Students Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/teacher/students/{student_id}": {
+      "get": {
+        "tags": [
+          "Analítica y Gestión Docente"
+        ],
+        "summary": "Seguimiento detallado de un estudiante autorizado por sección docente",
+        "description": "Retrieve authorized student's observed performance, attempts, KCs, reviews, and predictive estimates.",
+        "operationId": "get_teacher_student_detail_api_v1_teacher_students__student_id__get",
+        "parameters": [
+          {
+            "name": "student_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Student Id"
+            }
+          },
+          {
+            "name": "section_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por sección asignada",
+              "title": "Section Id"
+            },
+            "description": "Filtrar por sección asignada"
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeacherStudentDetailResponse"
                 }
               }
             }
@@ -6767,6 +7187,45 @@
             "type": "number",
             "title": "Average Score"
           },
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
           "sections_breakdown": {
             "items": {
               "$ref": "#/components/schemas/SectionResultMetric"
@@ -7027,6 +7486,119 @@
         "title": "AdaptationEvaluationResponse",
         "description": "Summary of adaptation evaluation across all student KCs."
       },
+      "AdaptationProcessSummary": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "recoverable": {
+            "type": "boolean",
+            "title": "Recoverable",
+            "default": false
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "new_recommendations_count": {
+            "type": "integer",
+            "title": "New Recommendations Count",
+            "default": 0
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "AdaptationProcessSummary",
+        "description": "Estado y diagnóstico del procesamiento adaptativo de Fase B."
+      },
+      "AdaptiveCycleSummary": {
+        "properties": {
+          "recommendations_by_status": {
+            "$ref": "#/components/schemas/AdaptiveRecommendationsStatusSummary"
+          },
+          "top_recommended_kcs": {
+            "items": {
+              "$ref": "#/components/schemas/TopRecommendedKCItem"
+            },
+            "type": "array",
+            "title": "Top Recommended Kcs"
+          },
+          "no_content_available_kcs": {
+            "items": {
+              "$ref": "#/components/schemas/NoContentAvailableKCItem"
+            },
+            "type": "array",
+            "title": "No Content Available Kcs"
+          }
+        },
+        "type": "object",
+        "title": "AdaptiveCycleSummary",
+        "description": "Operational telemetry of the adaptive spaced-review loop for teacher oversight."
+      },
+      "AdaptiveRecommendationsStatusSummary": {
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "title": "Pending",
+            "default": 0
+          },
+          "delivered": {
+            "type": "integer",
+            "title": "Delivered",
+            "default": 0
+          },
+          "in_progress": {
+            "type": "integer",
+            "title": "In Progress",
+            "default": 0
+          },
+          "completed": {
+            "type": "integer",
+            "title": "Completed",
+            "default": 0
+          },
+          "expired": {
+            "type": "integer",
+            "title": "Expired",
+            "default": 0
+          },
+          "dismissed": {
+            "type": "integer",
+            "title": "Dismissed",
+            "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "AdaptiveRecommendationsStatusSummary",
+        "description": "Exact counts of adaptive recommendations across real PostgreSQL lifecycle states."
+      },
       "AnswerFeedback": {
         "properties": {
           "title": {
@@ -7112,6 +7684,47 @@
         ],
         "title": "ApproveDraftResponse",
         "description": "Result of draft approval and canonical publication."
+      },
+      "AttemptEvaluationSummary": {
+        "properties": {
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "correct_answers": {
+            "type": "integer",
+            "title": "Correct Answers"
+          },
+          "total_questions": {
+            "type": "integer",
+            "title": "Total Questions"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "completed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Completed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "score",
+          "correct_answers",
+          "total_questions",
+          "completed_at"
+        ],
+        "title": "AttemptEvaluationSummary",
+        "description": "Calificación y métricas observadas del intento completado."
       },
       "AttemptQuestionReview": {
         "properties": {
@@ -7566,6 +8179,59 @@
         "title": "CanonicalQuestionItem",
         "description": "Published canonical question from the questions table."
       },
+      "ColdStartContext": {
+        "properties": {
+          "diagnostic_activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostic Activity Id"
+          },
+          "diagnostic_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostic Title"
+          },
+          "initial_microcontent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Microcontent Id"
+          },
+          "initial_microcontent_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Microcontent Title"
+          }
+        },
+        "type": "object",
+        "title": "ColdStartContext",
+        "description": "Guidance context when student is in cold-start or onboarding state."
+      },
       "CompleteRecommendationResponse": {
         "properties": {
           "id": {
@@ -7959,6 +8625,45 @@
       },
       "GrowthTrajectoryItem": {
         "properties": {
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
           "period": {
             "type": "string",
             "title": "Period"
@@ -7985,7 +8690,7 @@
           "period"
         ],
         "title": "GrowthTrajectoryItem",
-        "description": "Weekly observed accuracy from immutable answer_events.\n\nProjected curves are intentionally absent until a validated predictive\nmodel exists. This prevents fabricated retention numbers in teacher reports."
+        "description": "Weekly observed accuracy from immutable answer_events."
       },
       "HTTPValidationError": {
         "properties": {
@@ -8121,8 +8826,91 @@
         "title": "HorizonPrediction",
         "description": "Retention probability at a specific projection horizon."
       },
+      "KCObservedMetrics": {
+        "properties": {
+          "attempts_count": {
+            "type": "integer",
+            "title": "Attempts Count",
+            "default": 0
+          },
+          "total_answers": {
+            "type": "integer",
+            "title": "Total Answers",
+            "default": 0
+          },
+          "correct_answers": {
+            "type": "integer",
+            "title": "Correct Answers",
+            "default": 0
+          },
+          "observed_accuracy": {
+            "type": "number",
+            "title": "Observed Accuracy",
+            "default": 0.0
+          },
+          "completed_reviews": {
+            "type": "integer",
+            "title": "Completed Reviews",
+            "default": 0
+          },
+          "last_activity_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity At"
+          }
+        },
+        "type": "object",
+        "title": "KCObservedMetrics",
+        "description": "Métricas empíricas observadas del estudiante en un componente de conocimiento."
+      },
       "KCPerformanceItem": {
         "properties": {
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
           "kc_id": {
             "type": "string",
             "format": "uuid",
@@ -8132,23 +8920,130 @@
             "type": "string",
             "title": "Kc Name"
           },
+          "course_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Name"
+          },
+          "unit_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Title"
+          },
           "average_accuracy": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Average Accuracy"
           },
           "students_evaluated": {
             "type": "integer",
             "title": "Students Evaluated"
+          },
+          "observed_metrics": {
+            "$ref": "#/components/schemas/TeacherKCObservedMetrics"
+          },
+          "predictive_estimate": {
+            "$ref": "#/components/schemas/TeacherKCPredictiveSummary"
           }
         },
         "type": "object",
         "required": [
           "kc_id",
           "kc_name",
-          "average_accuracy",
           "students_evaluated"
         ],
         "title": "KCPerformanceItem"
+      },
+      "KCPredictiveEstimate": {
+        "properties": {
+          "p_mastery": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Mastery"
+          },
+          "estimated_retention": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Retention"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "retention_band": {
+            "type": "string",
+            "title": "Retention Band",
+            "default": "exploring"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "estimated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated At"
+          },
+          "disclaimer_code": {
+            "type": "string",
+            "title": "Disclaimer Code",
+            "default": "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE"
+          }
+        },
+        "type": "object",
+        "title": "KCPredictiveEstimate",
+        "description": "Estimaciones predictivas del modelo de retención con metadatos y disclaimer ético."
       },
       "KCResultMetric": {
         "properties": {
@@ -8172,6 +9067,45 @@
           "mastery_rate": {
             "type": "number",
             "title": "Mastery Rate"
+          },
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
           }
         },
         "type": "object",
@@ -8401,6 +9335,18 @@
         ],
         "title": "KnowledgeComponentItem",
         "description": "Institutional Knowledge Component available for question mapping."
+      },
+      "LearningOriginEnum": {
+        "type": "string",
+        "enum": [
+          "recommendation",
+          "catalog",
+          "diagnostic",
+          "direct",
+          "legacy_unknown"
+        ],
+        "title": "LearningOriginEnum",
+        "description": "Origin context of student interaction with content or quizzes."
       },
       "MicrocontentCreateRequest": {
         "properties": {
@@ -8756,6 +9702,73 @@
         "title": "ModelAvailabilityStatus",
         "description": "Lifecycle status of the retention prediction model."
       },
+      "NoContentAvailableKCItem": {
+        "properties": {
+          "knowledge_component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Component Id"
+          },
+          "knowledge_component_name": {
+            "type": "string",
+            "title": "Knowledge Component Name"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "course_name": {
+            "type": "string",
+            "title": "Course Name"
+          },
+          "unit_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Title"
+          },
+          "affected_students_count": {
+            "type": "integer",
+            "title": "Affected Students Count",
+            "default": 0
+          },
+          "published_microcontents_count": {
+            "type": "integer",
+            "title": "Published Microcontents Count",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "knowledge_component_id",
+          "knowledge_component_name",
+          "course_id",
+          "course_name"
+        ],
+        "title": "NoContentAvailableKCItem",
+        "description": "Active KC in teacher sections without any published microcontent in catalog."
+      },
+      "PlanStateEnum": {
+        "type": "string",
+        "enum": [
+          "active_in_progress",
+          "active_recommendations",
+          "cooldown_all_active",
+          "all_up_to_date",
+          "cold_start_diagnostic",
+          "cold_start_teacher_path",
+          "cold_start_catalog",
+          "no_content_available"
+        ],
+        "title": "PlanStateEnum",
+        "description": "Deterministic states of the student's learning and review plan."
+      },
       "ProficiencyDistributionItem": {
         "properties": {
           "requiring_reinforcement": {
@@ -8771,6 +9784,11 @@
           "consolidated": {
             "type": "integer",
             "title": "Consolidated",
+            "default": 0
+          },
+          "insufficient_evidence": {
+            "type": "integer",
+            "title": "Insufficient Evidence",
             "default": 0
           }
         },
@@ -9103,9 +10121,59 @@
             "type": "number",
             "title": "Accuracy Rate"
           },
+          "error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate"
+          },
           "order_index": {
             "type": "integer",
             "title": "Order Index"
+          },
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
           }
         },
         "type": "object",
@@ -9138,6 +10206,17 @@
             "type": "string",
             "title": "Knowledge Component Name"
           },
+          "course_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Name"
+          },
           "microcontent": {
             "$ref": "#/components/schemas/MicrocontentSummary"
           },
@@ -9146,15 +10225,95 @@
           },
           "decision_reason": {
             "type": "string",
-            "title": "Decision Reason"
+            "title": "Decision Reason",
+            "default": ""
           },
           "status": {
             "$ref": "#/components/schemas/RecommendationStatusEnum"
+          },
+          "priority_rank": {
+            "type": "integer",
+            "title": "Priority Rank",
+            "default": 1
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "retention_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Band"
+          },
+          "requires_quiz": {
+            "type": "boolean",
+            "title": "Requires Quiz",
+            "default": false
+          },
+          "linked_activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Activity Id"
+          },
+          "policy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version",
+            "default": "1.0.0"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
           },
           "created_at": {
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
           },
           "scheduled_for": {
             "anyOf": [
@@ -9217,7 +10376,6 @@
           "knowledge_component_name",
           "microcontent",
           "selection_method",
-          "decision_reason",
           "status",
           "created_at"
         ],
@@ -9234,17 +10392,115 @@
         "title": "RecommendationMethodEnum",
         "description": "Algorithmic rationale for recommendation generation."
       },
+      "RecommendationStartRequest": {
+        "properties": {
+          "idempotency_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idempotency Key"
+          }
+        },
+        "type": "object",
+        "title": "RecommendationStartRequest",
+        "description": "Optional payload to start a recommendation with an idempotency key."
+      },
+      "RecommendationStartResponse": {
+        "properties": {
+          "recommendation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recommendation Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RecommendationStatusEnum"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "microcontent_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Microcontent Id"
+          },
+          "requires_quiz": {
+            "type": "boolean",
+            "title": "Requires Quiz"
+          },
+          "linked_activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Activity Id"
+          },
+          "already_started": {
+            "type": "boolean",
+            "title": "Already Started",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommendation_id",
+          "status",
+          "started_at",
+          "microcontent_id",
+          "requires_quiz"
+        ],
+        "title": "RecommendationStartResponse",
+        "description": "Response returned upon starting a learning recommendation."
+      },
       "RecommendationStatusEnum": {
         "type": "string",
         "enum": [
           "pending",
           "delivered",
+          "in_progress",
           "completed",
           "dismissed",
           "expired"
         ],
         "title": "RecommendationStatusEnum",
         "description": "Lifecycle status of a learning recommendation."
+      },
+      "RecommendationTransitionSummary": {
+        "properties": {
+          "recommendation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recommendation Id"
+          },
+          "previous_status": {
+            "type": "string",
+            "title": "Previous Status"
+          },
+          "current_status": {
+            "type": "string",
+            "title": "Current Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommendation_id",
+          "previous_status",
+          "current_status"
+        ],
+        "title": "RecommendationTransitionSummary",
+        "description": "Transición de estado de la recomendación asociada."
       },
       "RecordExposureRequest": {
         "properties": {
@@ -9294,6 +10550,16 @@
             "title": "Exposure Type",
             "default": "initial_study"
           },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearningOriginEnum"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "session_id": {
             "type": "string",
             "format": "uuid",
@@ -9325,10 +10591,7 @@
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "started_at",
-          "duration_seconds",
-          "session_id",
-          "idempotency_key"
+          "duration_seconds"
         ],
         "title": "RecordExposureRequest",
         "description": "Payload to record a completed reading or review session in content_exposure_events."
@@ -9354,6 +10617,28 @@
             "type": "string",
             "title": "Exposure Type"
           },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearningOriginEnum"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
           "recorded_at": {
             "type": "string",
             "format": "date-time",
@@ -9375,6 +10660,54 @@
         ],
         "title": "RecordExposureResponse",
         "description": "Confirmation of recorded exposure in append-only event store."
+      },
+      "RecoverAdaptationResponse": {
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Attempt Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AttemptStatus"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptEvaluationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendation_transition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecommendationTransitionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "adaptation": {
+            "$ref": "#/components/schemas/AdaptationProcessSummary"
+          },
+          "already_completed": {
+            "type": "boolean",
+            "title": "Already Completed",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "status",
+          "adaptation"
+        ],
+        "title": "RecoverAdaptationResponse",
+        "description": "Response returned when recovering adaptive processing for a completed attempt."
       },
       "RejectDraftRequest": {
         "properties": {
@@ -9408,6 +10741,33 @@
         "title": "RejectDraftRequest",
         "description": "Payload when discarding a question draft."
       },
+      "RetentionBandDistribution": {
+        "properties": {
+          "consolidated": {
+            "type": "integer",
+            "title": "Consolidated",
+            "default": 0
+          },
+          "ideal_review": {
+            "type": "integer",
+            "title": "Ideal Review",
+            "default": 0
+          },
+          "suggested_reinforcement": {
+            "type": "integer",
+            "title": "Suggested Reinforcement",
+            "default": 0
+          },
+          "exploring": {
+            "type": "integer",
+            "title": "Exploring",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "RetentionBandDistribution",
+        "description": "Distribution of empathetic retention bands estimated by the predictive model."
+      },
       "RiskLevelEnum": {
         "type": "string",
         "enum": [
@@ -9418,6 +10778,45 @@
         ],
         "title": "RiskLevelEnum",
         "description": "Categorical forgetting risk level."
+      },
+      "ScoreDistributionBucket": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "min_score": {
+            "type": "number",
+            "title": "Min Score"
+          },
+          "max_score": {
+            "type": "number",
+            "title": "Max Score"
+          },
+          "attempts_count": {
+            "type": "integer",
+            "title": "Attempts Count",
+            "default": 0
+          },
+          "students_count": {
+            "type": "integer",
+            "title": "Students Count",
+            "default": 0
+          },
+          "percentage": {
+            "type": "number",
+            "title": "Percentage",
+            "default": 0.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "min_score",
+          "max_score"
+        ],
+        "title": "ScoreDistributionBucket",
+        "description": "Observed quiz score distribution bucket across completed attempts."
       },
       "ScoreEvolutionItem": {
         "properties": {
@@ -9445,6 +10844,45 @@
       },
       "SectionReportsMetric": {
         "properties": {
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
           "section_id": {
             "type": "string",
             "format": "uuid",
@@ -9454,6 +10892,29 @@
             "type": "string",
             "title": "Section Name"
           },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "course_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Name"
+          },
           "students_count": {
             "type": "integer",
             "title": "Students Count"
@@ -9462,9 +10923,32 @@
             "type": "integer",
             "title": "Completed Attempts"
           },
+          "total_answers": {
+            "type": "integer",
+            "title": "Total Answers",
+            "default": 0
+          },
           "average_score": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Average Score"
+          },
+          "average_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Accuracy"
           },
           "reviews_completed": {
             "type": "integer",
@@ -9477,7 +10961,6 @@
           "section_name",
           "students_count",
           "completed_attempts",
-          "average_score",
           "reviews_completed"
         ],
         "title": "SectionReportsMetric"
@@ -9508,6 +10991,45 @@
           "average_score": {
             "type": "number",
             "title": "Average Score"
+          },
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
           }
         },
         "type": "object",
@@ -9536,11 +11058,35 @@
             ],
             "title": "Idempotency Key",
             "description": "UUID de idempotencia para creación de intento"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearningOriginEnum"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Origen de navegación del intento"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id",
+            "description": "UUID de recomendación si el origen es recommendation"
           }
         },
         "type": "object",
         "title": "StartAttemptRequest",
-        "description": "Optional payload to start an attempt with an idempotency key."
+        "description": "Optional payload to start an attempt with an idempotency key and provenance origin."
       },
       "StartAttemptResponse": {
         "properties": {
@@ -9572,6 +11118,28 @@
             },
             "type": "array",
             "title": "Questions"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LearningOriginEnum"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
           }
         },
         "type": "object",
@@ -10129,15 +11697,75 @@
             },
             "type": "array",
             "title": "Recent Activities"
+          },
+          "plan_state": {
+            "$ref": "#/components/schemas/PlanStateEnum",
+            "default": "no_content_available"
+          },
+          "next_review_available_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Review Available At"
+          },
+          "pending_adaptation_attempt_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pending Adaptation Attempt Id"
+          },
+          "cold_start_context": {
+            "$ref": "#/components/schemas/ColdStartContext"
+          },
+          "learning_plan": {
+            "items": {
+              "$ref": "#/components/schemas/RecommendationItemResponse"
+            },
+            "type": "array",
+            "title": "Learning Plan"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "last_activity": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Activity"
           }
         },
         "type": "object",
         "required": [
-          "student_name",
-          "enrolled_courses",
-          "analytics",
-          "upcoming_reviews",
-          "recent_activities"
+          "student_name"
         ],
         "title": "StudentDashboardResponse",
         "description": "Consolidated payload for student dashboard."
@@ -10184,6 +11812,93 @@
             "type": "boolean",
             "title": "Is Cold Start",
             "default": true
+          },
+          "knowledge_component_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Component Id"
+          },
+          "knowledge_component_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Component Name"
+          },
+          "course_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Name"
+          },
+          "retention_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Band"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "disclaimer_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Disclaimer Code"
+          },
+          "observed_metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KCObservedMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "predictive_estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KCPredictiveEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -10484,40 +12199,100 @@
             "title": "Attempt Id"
           },
           "activity_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Activity Id"
           },
           "status": {
             "$ref": "#/components/schemas/AttemptStatus"
           },
           "score": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Score"
           },
           "total_questions": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Total Questions"
           },
           "correct_answers": {
-            "type": "integer",
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Correct Answers"
           },
           "completed_at": {
-            "type": "string",
-            "format": "date-time",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Completed At"
+          },
+          "evaluation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AttemptEvaluationSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendation_transition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecommendationTransitionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "adaptation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdaptationProcessSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
         "required": [
           "attempt_id",
-          "activity_id",
-          "status",
-          "score",
-          "total_questions",
-          "correct_answers",
-          "completed_at"
+          "status"
         ],
         "title": "SubmitAttemptResponse",
         "description": "Confirmation when an attempt is finalized and scored."
@@ -10618,6 +12393,45 @@
       },
       "TeacherDashboardResponse": {
         "properties": {
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
           "teacher_name": {
             "type": "string",
             "title": "Teacher Name"
@@ -10642,8 +12456,20 @@
             "type": "integer",
             "title": "Total Attempts"
           },
+          "total_answers": {
+            "type": "integer",
+            "title": "Total Answers",
+            "default": 0
+          },
           "average_accuracy": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Average Accuracy"
           },
           "active_recommendations_count": {
@@ -10677,6 +12503,15 @@
             },
             "type": "array",
             "title": "Sections"
+          },
+          "observed_summary": {
+            "$ref": "#/components/schemas/TeacherObservedSummary"
+          },
+          "predictive_summary": {
+            "$ref": "#/components/schemas/TeacherPredictiveSummary"
+          },
+          "adaptive_cycle": {
+            "$ref": "#/components/schemas/AdaptiveCycleSummary"
           }
         },
         "type": "object",
@@ -10687,7 +12522,6 @@
           "total_sections",
           "published_activities",
           "total_attempts",
-          "average_accuracy",
           "active_recommendations_count",
           "completed_reviews_count",
           "proficiency_distribution",
@@ -10696,7 +12530,7 @@
           "sections"
         ],
         "title": "TeacherDashboardResponse",
-        "description": "Aggregate KPIs and section distribution for teacher dashboard."
+        "description": "Aggregate KPIs, observed/predictive summaries, and adaptive cycle for teacher dashboard."
       },
       "TeacherKCDetailItem": {
         "properties": {
@@ -10732,10 +12566,439 @@
         ],
         "title": "TeacherKCDetailItem"
       },
+      "TeacherKCObservedMetrics": {
+        "properties": {
+          "students_evaluated": {
+            "type": "integer",
+            "title": "Students Evaluated",
+            "default": 0
+          },
+          "total_answers": {
+            "type": "integer",
+            "title": "Total Answers",
+            "default": 0
+          },
+          "correct_answers": {
+            "type": "integer",
+            "title": "Correct Answers",
+            "default": 0
+          },
+          "observed_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Accuracy"
+          },
+          "completed_reviews": {
+            "type": "integer",
+            "title": "Completed Reviews",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "TeacherKCObservedMetrics",
+        "description": "Cohort-level observed performance for one Knowledge Component."
+      },
+      "TeacherKCPredictiveSummary": {
+        "properties": {
+          "students_with_estimates": {
+            "type": "integer",
+            "title": "Students With Estimates",
+            "default": 0
+          },
+          "average_p_mastery": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average P Mastery"
+          },
+          "average_estimated_retention": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Estimated Retention"
+          },
+          "retention_band": {
+            "type": "string",
+            "title": "Retention Band",
+            "default": "exploring"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "last_estimated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Estimated At"
+          },
+          "disclaimer_code": {
+            "type": "string",
+            "title": "Disclaimer Code",
+            "default": "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE"
+          }
+        },
+        "type": "object",
+        "title": "TeacherKCPredictiveSummary",
+        "description": "Cohort-level read-only predictive estimate for one Knowledge Component."
+      },
+      "TeacherObservedSummary": {
+        "properties": {
+          "participating_students": {
+            "type": "integer",
+            "title": "Participating Students",
+            "default": 0
+          },
+          "total_attempts": {
+            "type": "integer",
+            "title": "Total Attempts",
+            "default": 0
+          },
+          "completed_attempts": {
+            "type": "integer",
+            "title": "Completed Attempts",
+            "default": 0
+          },
+          "total_answers": {
+            "type": "integer",
+            "title": "Total Answers",
+            "default": 0
+          },
+          "correct_answers": {
+            "type": "integer",
+            "title": "Correct Answers",
+            "default": 0
+          },
+          "average_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Accuracy"
+          },
+          "average_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Score"
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          }
+        },
+        "type": "object",
+        "title": "TeacherObservedSummary",
+        "description": "Strictly empirical observed learning metrics without predictive extrapolation."
+      },
+      "TeacherPredictiveSummary": {
+        "properties": {
+          "students_with_estimates": {
+            "type": "integer",
+            "title": "Students With Estimates",
+            "default": 0
+          },
+          "kcs_with_estimates": {
+            "type": "integer",
+            "title": "Kcs With Estimates",
+            "default": 0
+          },
+          "average_p_mastery": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average P Mastery"
+          },
+          "average_estimated_retention": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Estimated Retention"
+          },
+          "retention_band_distribution": {
+            "$ref": "#/components/schemas/RetentionBandDistribution"
+          },
+          "latest_model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Model Version"
+          },
+          "last_estimated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Estimated At"
+          },
+          "disclaimer_code": {
+            "type": "string",
+            "title": "Disclaimer Code",
+            "default": "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE"
+          }
+        },
+        "type": "object",
+        "title": "TeacherPredictiveSummary",
+        "description": "Read-only predictive consolidation summary separated from direct observations."
+      },
+      "TeacherQuestionErrorMetric": {
+        "properties": {
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "question_text": {
+            "type": "string",
+            "title": "Question Text"
+          },
+          "knowledge_component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Component Id"
+          },
+          "knowledge_component_name": {
+            "type": "string",
+            "title": "Knowledge Component Name"
+          },
+          "activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Id"
+          },
+          "activity_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Title"
+          },
+          "total_answers": {
+            "type": "integer",
+            "title": "Total Answers",
+            "default": 0
+          },
+          "incorrect_answers": {
+            "type": "integer",
+            "title": "Incorrect Answers",
+            "default": 0
+          },
+          "correct_answers": {
+            "type": "integer",
+            "title": "Correct Answers",
+            "default": 0
+          },
+          "error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate"
+          },
+          "accuracy_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question_id",
+          "question_text",
+          "knowledge_component_id",
+          "knowledge_component_name"
+        ],
+        "title": "TeacherQuestionErrorMetric",
+        "description": "Question ranked by observed error rate alongside explicit sample size."
+      },
       "TeacherReportsResponse": {
         "properties": {
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
           "ai_insight": {
-            "$ref": "#/components/schemas/TeacherAiInsight"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TeacherAiInsight"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "sections_summary": {
             "items": {
@@ -10760,11 +13023,33 @@
             },
             "type": "array",
             "title": "Retention Growth Trajectory"
+          },
+          "top_error_questions": {
+            "items": {
+              "$ref": "#/components/schemas/TeacherQuestionErrorMetric"
+            },
+            "type": "array",
+            "title": "Top Error Questions"
+          },
+          "score_distribution": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreDistributionBucket"
+            },
+            "type": "array",
+            "title": "Score Distribution"
+          },
+          "observed_summary": {
+            "$ref": "#/components/schemas/TeacherObservedSummary"
+          },
+          "predictive_summary": {
+            "$ref": "#/components/schemas/TeacherPredictiveSummary"
+          },
+          "adaptive_cycle": {
+            "$ref": "#/components/schemas/AdaptiveCycleSummary"
           }
         },
         "type": "object",
         "required": [
-          "ai_insight",
           "sections_summary",
           "mastery_heatmap",
           "kc_performance_overview",
@@ -10808,6 +13093,460 @@
         ],
         "title": "TeacherSectionSummary"
       },
+      "TeacherStudentActivityHistoryItem": {
+        "properties": {
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Attempt Id"
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "activity_title": {
+            "type": "string",
+            "title": "Activity Title"
+          },
+          "activity_type": {
+            "type": "string",
+            "title": "Activity Type"
+          },
+          "course_name": {
+            "type": "string",
+            "title": "Course Name"
+          },
+          "section_name": {
+            "type": "string",
+            "title": "Section Name"
+          },
+          "attempt_number": {
+            "type": "integer",
+            "title": "Attempt Number"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "origin": {
+            "type": "string",
+            "title": "Origin"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "correct_answers": {
+            "type": "integer",
+            "title": "Correct Answers",
+            "default": 0
+          },
+          "total_questions": {
+            "type": "integer",
+            "title": "Total Questions",
+            "default": 0
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "adaptation_status": {
+            "type": "string",
+            "title": "Adaptation Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempt_id",
+          "activity_id",
+          "activity_title",
+          "activity_type",
+          "course_name",
+          "section_name",
+          "attempt_number",
+          "status",
+          "origin",
+          "started_at",
+          "adaptation_status"
+        ],
+        "title": "TeacherStudentActivityHistoryItem",
+        "description": "Observed quiz attempt record for an authorized student within teacher sections."
+      },
+      "TeacherStudentDetailResponse": {
+        "properties": {
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
+          "student_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id"
+          },
+          "student_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Code"
+          },
+          "student_id_pseudo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Id Pseudo"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/TeacherSectionSummary"
+            },
+            "type": "array",
+            "title": "Sections"
+          },
+          "observed_summary": {
+            "$ref": "#/components/schemas/TeacherStudentObservedSummary"
+          },
+          "predictive_summary": {
+            "$ref": "#/components/schemas/TeacherStudentPredictiveSnapshot"
+          },
+          "kc_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/TeacherStudentKCDetail"
+            },
+            "type": "array",
+            "title": "Kc Breakdown"
+          },
+          "activity_history": {
+            "items": {
+              "$ref": "#/components/schemas/TeacherStudentActivityHistoryItem"
+            },
+            "type": "array",
+            "title": "Activity History"
+          },
+          "score_evolution": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreEvolutionItem"
+            },
+            "type": "array",
+            "title": "Score Evolution"
+          },
+          "recommendations": {
+            "items": {
+              "$ref": "#/components/schemas/TeacherStudentRecommendationItem"
+            },
+            "type": "array",
+            "title": "Recommendations"
+          }
+        },
+        "type": "object",
+        "required": [
+          "student_id",
+          "full_name"
+        ],
+        "title": "TeacherStudentDetailResponse",
+        "description": "Detailed authorized student follow-up view for assigned teachers (no PII exposed)."
+      },
+      "TeacherStudentKCDetail": {
+        "properties": {
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
+          "knowledge_component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Component Id"
+          },
+          "knowledge_component_name": {
+            "type": "string",
+            "title": "Knowledge Component Name"
+          },
+          "course_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Name"
+          },
+          "unit_title": {
+            "type": "string",
+            "title": "Unit Title"
+          },
+          "observed_metrics": {
+            "$ref": "#/components/schemas/KCObservedMetrics"
+          },
+          "predictive_estimate": {
+            "$ref": "#/components/schemas/KCPredictiveEstimate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "knowledge_component_id",
+          "knowledge_component_name",
+          "unit_title",
+          "observed_metrics",
+          "predictive_estimate"
+        ],
+        "title": "TeacherStudentKCDetail",
+        "description": "Per-KC breakdown for an authorized student separating observed vs predictive blocks."
+      },
+      "TeacherStudentObservedSummary": {
+        "properties": {
+          "completed_activities": {
+            "type": "integer",
+            "title": "Completed Activities",
+            "default": 0
+          },
+          "total_attempts": {
+            "type": "integer",
+            "title": "Total Attempts",
+            "default": 0
+          },
+          "total_answers": {
+            "type": "integer",
+            "title": "Total Answers",
+            "default": 0
+          },
+          "correct_answers": {
+            "type": "integer",
+            "title": "Correct Answers",
+            "default": 0
+          },
+          "observed_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Accuracy"
+          },
+          "average_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Score"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "default": "Sin evidencia suficiente"
+          },
+          "completed_reviews_count": {
+            "type": "integer",
+            "title": "Completed Reviews Count",
+            "default": 0
+          },
+          "active_recommendations_count": {
+            "type": "integer",
+            "title": "Active Recommendations Count",
+            "default": 0
+          },
+          "total_study_minutes": {
+            "type": "integer",
+            "title": "Total Study Minutes",
+            "default": 0
+          },
+          "last_active_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Active At"
+          }
+        },
+        "type": "object",
+        "title": "TeacherStudentObservedSummary",
+        "description": "Aggregate observed telemetry for an individual student."
+      },
+      "TeacherStudentPredictiveSnapshot": {
+        "properties": {
+          "average_p_mastery": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average P Mastery"
+          },
+          "average_estimated_retention": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Estimated Retention"
+          },
+          "retention_band": {
+            "type": "string",
+            "title": "Retention Band",
+            "default": "exploring"
+          },
+          "kcs_with_estimates": {
+            "type": "integer",
+            "title": "Kcs With Estimates",
+            "default": 0
+          },
+          "latest_model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Model Version"
+          },
+          "last_estimated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Estimated At"
+          },
+          "disclaimer_code": {
+            "type": "string",
+            "title": "Disclaimer Code",
+            "default": "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE"
+          }
+        },
+        "type": "object",
+        "title": "TeacherStudentPredictiveSnapshot",
+        "description": "Read-only predictive mastery/retention snapshot for one student."
+      },
       "TeacherStudentQuickItem": {
         "properties": {
           "id": {
@@ -10835,7 +13574,14 @@
             "title": "Section Name"
           },
           "accuracy": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Accuracy"
           },
           "weak_kc_name": {
@@ -10848,16 +13594,169 @@
               }
             ],
             "title": "Weak Kc Name"
+          },
+          "sample_size": {
+            "type": "integer",
+            "title": "Sample Size",
+            "default": 0
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
           }
         },
         "type": "object",
         "required": [
           "id",
           "name",
-          "section_name",
-          "accuracy"
+          "section_name"
         ],
         "title": "TeacherStudentQuickItem"
+      },
+      "TeacherStudentRecommendationItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "knowledge_component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Component Id"
+          },
+          "knowledge_component_name": {
+            "type": "string",
+            "title": "Knowledge Component Name"
+          },
+          "microcontent_title": {
+            "type": "string",
+            "title": "Microcontent Title"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "selection_method": {
+            "type": "string",
+            "title": "Selection Method"
+          },
+          "reason_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason Code"
+          },
+          "retention_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Band"
+          },
+          "requires_quiz": {
+            "type": "boolean",
+            "title": "Requires Quiz",
+            "default": false
+          },
+          "linked_activity_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Activity Id"
+          },
+          "policy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "knowledge_component_id",
+          "knowledge_component_name",
+          "microcontent_title",
+          "status",
+          "selection_method",
+          "created_at"
+        ],
+        "title": "TeacherStudentRecommendationItem",
+        "description": "Recommendation history entry for an authorized student."
       },
       "TeacherStudentRecord": {
         "properties": {
@@ -10877,6 +13776,18 @@
             ],
             "title": "Student Code"
           },
+          "student_id_pseudo": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Student Id Pseudo"
+          },
           "full_name": {
             "type": "string",
             "title": "Full Name"
@@ -10890,6 +13801,29 @@
             "type": "string",
             "title": "Section Name"
           },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "course_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Name"
+          },
           "completed_activities": {
             "type": "integer",
             "title": "Completed Activities"
@@ -10899,7 +13833,14 @@
             "title": "Total Answers"
           },
           "observed_accuracy": {
-            "type": "number",
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Observed Accuracy"
           },
           "status": {
@@ -10909,6 +13850,21 @@
           "active_recommendations_count": {
             "type": "integer",
             "title": "Active Recommendations Count"
+          },
+          "completed_reviews_count": {
+            "type": "integer",
+            "title": "Completed Reviews Count",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
           },
           "last_active_at": {
             "anyOf": [
@@ -10921,6 +13877,9 @@
               }
             ],
             "title": "Last Active At"
+          },
+          "predictive_summary": {
+            "$ref": "#/components/schemas/TeacherStudentPredictiveSnapshot"
           }
         },
         "type": "object",
@@ -10931,12 +13890,11 @@
           "section_name",
           "completed_activities",
           "total_answers",
-          "observed_accuracy",
           "status",
           "active_recommendations_count"
         ],
         "title": "TeacherStudentRecord",
-        "description": "Student roster row with performance indicators for teacher view."
+        "description": "Student roster row with observed indicators and read-only predictive snapshot."
       },
       "TeacherUnitItem": {
         "properties": {
@@ -10968,6 +13926,67 @@
           "order_index"
         ],
         "title": "TeacherUnitItem"
+      },
+      "TopRecommendedKCItem": {
+        "properties": {
+          "knowledge_component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Component Id"
+          },
+          "knowledge_component_name": {
+            "type": "string",
+            "title": "Knowledge Component Name"
+          },
+          "course_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Name"
+          },
+          "recommendations_count": {
+            "type": "integer",
+            "title": "Recommendations Count",
+            "default": 0
+          },
+          "pending_count": {
+            "type": "integer",
+            "title": "Pending Count",
+            "default": 0
+          },
+          "in_progress_count": {
+            "type": "integer",
+            "title": "In Progress Count",
+            "default": 0
+          },
+          "completed_count": {
+            "type": "integer",
+            "title": "Completed Count",
+            "default": 0
+          },
+          "expired_count": {
+            "type": "integer",
+            "title": "Expired Count",
+            "default": 0
+          },
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "knowledge_component_id",
+          "knowledge_component_name"
+        ],
+        "title": "TopRecommendedKCItem",
+        "description": "Knowledge Component ranked by adaptive recommendation frequency."
       },
       "UpcomingReviewItem": {
         "properties": {
