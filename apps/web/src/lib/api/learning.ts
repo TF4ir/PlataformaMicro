@@ -4,6 +4,42 @@
  */
 
 import { apiFetch, ApiClientError, isTransportError } from "@/lib/api/client";
+import type {
+  ActivityResultsResponse,
+  ActivityType as ContractActivityType,
+  AnswerFeedback,
+  AttemptQuestionReview,
+  AttemptResultsResponse,
+  AttemptStatus as ContractAttemptStatus,
+  ColdStartContext,
+  FeedbackPolicy as ContractFeedbackPolicy,
+  KCObservedMetrics,
+  KCPredictiveEstimate,
+  KCResultMetric,
+  KCResultSummary,
+  LearningOriginEnum,
+  PlanStateEnum,
+  QuestionOptionPublic,
+  QuestionResultMetric,
+  RecommendationItemResponse,
+  RecommendationMethodEnum,
+  RecommendationStatusEnum,
+  RecoverAdaptationResponse,
+  ScoreEvolutionItem,
+  SectionResultMetric,
+  StartAttemptRequest,
+  StartAttemptResponse,
+  StudentActivityDetail,
+  StudentAttemptSummary,
+  StudentCourseItem,
+  StudentKCMasteryProgress,
+  StudentProgressActivityHistory,
+  StudentProgressDetailResponse as ContractStudentProgressDetailResponse,
+  StudentQuestionItem,
+  SubmitAnswerRequest,
+  SubmitAnswerResponse,
+  SubmitAttemptResponse,
+} from "@/lib/api/contracts";
 import {
   DataProvenance,
   MetricMeta,
@@ -15,38 +51,42 @@ import {
   summarizeAttempt,
 } from "@/lib/data-provenance";
 
+export type {
+  ActivityResultsResponse,
+  AnswerFeedback,
+  AttemptQuestionReview,
+  AttemptResultsResponse,
+  ColdStartContext,
+  KCObservedMetrics,
+  KCPredictiveEstimate,
+  KCResultMetric,
+  KCResultSummary,
+  LearningOriginEnum,
+  PlanStateEnum,
+  QuestionOptionPublic,
+  QuestionResultMetric,
+  RecommendationItemResponse,
+  RecoverAdaptationResponse,
+  ScoreEvolutionItem,
+  SectionResultMetric,
+  StartAttemptRequest,
+  StartAttemptResponse,
+  StudentActivityDetail,
+  StudentAttemptSummary,
+  StudentCourseItem,
+  StudentKCMasteryProgress,
+  StudentProgressActivityHistory,
+  StudentQuestionItem,
+  SubmitAnswerRequest,
+  SubmitAnswerResponse,
+  SubmitAttemptResponse,
+};
+
 export type ActivityStatus = "draft" | "published" | "closed";
-
-export type ActivityType =
-  | "diagnostic"
-  | "practice"
-  | "immediate_assessment"
-  | "delayed_assessment"
-  | "formative"
-  | "summative"
-  | "remediation"
-  | "retention_check";
-
-export type FeedbackPolicy =
-  | "immediate_with_explanation"
-  | "upon_completion"
-  | "after_deadline";
-
-export type AttemptStatus = "in_progress" | "completed" | "abandoned";
-
-export interface QuestionOptionPublic {
-  id: string;
-  option_text: string;
-  order_index: number;
-}
-
-export interface StudentQuestionItem {
-  id: string;
-  question_text: string;
-  question_type: string;
-  order_index: number;
-  options: QuestionOptionPublic[];
-}
+export type ActivityType = ContractActivityType;
+export type FeedbackPolicy = ContractFeedbackPolicy;
+export type AttemptStatus = ContractAttemptStatus;
+export type SubmitAnswerPayload = SubmitAnswerRequest;
 
 export interface StudentActivityListItem {
   activity_id: string;
@@ -70,115 +110,12 @@ export interface StudentActivityListItem {
   latest_score: number | null;
 }
 
-export interface StudentActivityDetail {
-  activity_id: string;
-  title: string;
-  description: string | null;
-  course_id: string;
-  course_name: string;
-  activity_type: ActivityType;
-  feedback_policy: FeedbackPolicy;
-  time_limit_minutes: number | null;
-  max_attempts: number;
-  questions: StudentQuestionItem[];
-  active_attempt_id: string | null;
-}
-
-export interface StartAttemptResponse {
-  attempt_id: string;
-  activity_id: string;
-  attempt_number: number;
-  status: AttemptStatus;
-  started_at: string;
-  questions: StudentQuestionItem[];
-}
-
-export interface SubmitAnswerPayload {
-  question_id: string;
-  selected_option_id: string;
-  response_time_seconds: number;
-  idempotency_key?: string;
-}
-
-export interface AnswerFeedback {
-  title: string;
-  explanation: string | null;
-}
-
-export interface SubmitAnswerResponse {
-  event_id: string;
-  attempt_id: string;
-  question_id: string;
-  is_correct: boolean | null;
-  feedback: AnswerFeedback | null;
-  attempt_completed: boolean;
-  next_question_index: number | null;
-  current_score: number | null;
-}
-
-export interface SubmitAttemptResponse {
-  attempt_id: string;
-  activity_id: string;
-  status: AttemptStatus;
-  score: number;
-  total_questions: number;
-  correct_answers: number;
-  completed_at: string;
-}
-
-export interface AttemptQuestionReview {
-  question_id: string;
-  question_text: string;
-  knowledge_component_id: string;
-  knowledge_component_name: string;
-  selected_option_id: string | null;
-  selected_option_text: string;
-  is_correct: boolean;
-  correct_option_id: string | null;
-  correct_option_text: string | null;
-  explanation: string | null;
-}
-
 export interface CourseSectionItem {
   id: string;
   course_id: string;
   name: string;
   teacher_id: string;
   created_at: string;
-}
-
-export interface StudentCourseItem {
-  course_id: string;
-  course_code: string;
-  course_name: string;
-  description: string | null;
-  section_id: string;
-  section_name: string;
-}
-
-
-export interface KCResultSummary {
-  knowledge_component_id: string;
-  knowledge_component_name: string;
-  total_questions: number;
-  correct_answers: number;
-  mastery_rate: number;
-}
-
-export interface AttemptResultsResponse {
-  attempt_id: string;
-  activity_id: string;
-  activity_title: string;
-  course_name: string;
-  student_id: string;
-  student_name: string;
-  started_at: string;
-  completed_at: string | null;
-  score: number;
-  total_questions: number;
-  correct_answers: number;
-  questions: AttemptQuestionReview[];
-  kc_summaries: KCResultSummary[];
 }
 
 export interface StudentCourseCard {
@@ -236,42 +173,18 @@ export interface StudentDashboardResponse {
   analytics: StudentAnalyticsSummary;
   upcoming_reviews: UpcomingReviewItem[];
   recent_activities: StudentActivityListItem[];
+  plan_state?: PlanStateEnum;
+  next_review_available_at?: string | null;
+  pending_adaptation_attempt_id?: string | null;
+  cold_start_context?: ColdStartContext;
+  learning_plan?: RecommendationItemResponse[];
+  summary?: { [key: string]: number } | null;
+  last_activity?: { [key: string]: unknown } | null;
 }
 
-export interface ScoreEvolutionItem {
-  date: string;
-  accuracy: number;
-  activity_title: string;
-}
-
-export interface StudentKCMasteryProgress {
-  kc_id: string;
-  kc_name: string;
-  unit_title: string;
-  /** Null when there are no answer events for this KC. */
-  observed_accuracy: number | null;
-  total_answers: number;
-  status: string;
-  /** Null unless a validated model produced an estimate. */
-  estimated_retention: number | null;
-  is_cold_start: boolean;
-}
-
-export interface StudentProgressActivityHistory {
-  attempt_id: string;
-  activity_id: string;
-  activity_title: string;
-  course_name: string;
-  completed_at: string;
-  score: number;
-  status: string;
-}
-
-export interface StudentProgressDetailResponse {
+export interface StudentProgressDetailResponse
+  extends Omit<ContractStudentProgressDetailResponse, "analytics"> {
   analytics: StudentAnalyticsSummary;
-  evolution: ScoreEvolutionItem[];
-  kc_breakdown: StudentKCMasteryProgress[];
-  activity_history: StudentProgressActivityHistory[];
 }
 
 // Teacher Activity Management Interfaces
@@ -338,65 +251,6 @@ export interface ActivityCreatePayload {
   time_limit_minutes?: number | null;
   available_from?: string | null;
   available_until?: string | null;
-}
-
-export interface SectionResultMetric {
-  section_id: string;
-  section_name: string;
-  enrolled_count: number;
-  participating_students: number;
-  completed_attempts: number;
-  average_score: number;
-}
-
-export interface QuestionResultMetric {
-  question_id: string;
-  question_text: string;
-  knowledge_component_id: string;
-  knowledge_component_name: string;
-  total_answers: number;
-  correct_answers: number;
-  accuracy_rate: number;
-  order_index: number;
-}
-
-export interface KCResultMetric {
-  knowledge_component_id: string;
-  knowledge_component_name: string;
-  total_answers: number;
-  correct_answers: number;
-  mastery_rate: number;
-}
-
-export interface StudentAttemptSummary {
-  attempt_id: string;
-  student_id: string;
-  student_name: string;
-  student_code: string | null;
-  section_name: string;
-  attempt_number: number;
-  status: AttemptStatus;
-  score: number | null;
-  started_at: string;
-  completed_at: string | null;
-  total_questions: number;
-  correct_answers: number;
-}
-
-export interface ActivityResultsResponse {
-  activity_id: string;
-  activity_title: string;
-  course_id: string;
-  course_name: string;
-  total_enrolled: number;
-  total_attempts: number;
-  completed_attempts: number;
-  participation_rate: number;
-  average_score: number;
-  sections_breakdown: SectionResultMetric[];
-  questions_breakdown: QuestionResultMetric[];
-  kc_breakdown: KCResultMetric[];
-  student_attempts: StudentAttemptSummary[];
 }
 
 /**
@@ -534,6 +388,48 @@ export const learningApi = {
     );
   },
 
+  async startAttemptWithContext(
+    activityId: string,
+    payload?: StartAttemptRequest
+  ): Promise<StartAttemptResponse> {
+    // Strictly authoritative FastAPI endpoint — NO fallback to prevent bypassing max_attempts or availability
+    const headers: Record<string, string> = {};
+    if (payload?.idempotency_key) {
+      headers["X-Idempotency-Key"] = payload.idempotency_key;
+    }
+    const trimmedRecId =
+      typeof payload?.recommendation_id === "string" &&
+      payload.recommendation_id.trim().length > 0
+        ? payload.recommendation_id.trim()
+        : null;
+
+    const normalizedOrigin: LearningOriginEnum =
+      payload?.origin === "recommendation" && !trimmedRecId
+        ? "direct"
+        : payload?.origin && payload.origin !== "legacy_unknown"
+        ? payload.origin
+        : trimmedRecId
+        ? "recommendation"
+        : "direct";
+
+    const body: StartAttemptRequest = {
+      idempotency_key: payload?.idempotency_key ?? null,
+      origin: normalizedOrigin,
+      recommendation_id:
+        normalizedOrigin === "recommendation" ? trimmedRecId : null,
+    };
+
+    return apiFetch<StartAttemptResponse>(
+      `/api/v1/students/me/activities/${activityId}/attempts`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+      },
+      "student"
+    );
+  },
+
   async submitAnswer(
     attemptId: string,
     payload: SubmitAnswerPayload,
@@ -578,10 +474,21 @@ export const learningApi = {
     );
   },
 
+  async recoverAttemptAdaptation(attemptId: string): Promise<RecoverAdaptationResponse> {
+    // Strictly authoritative FastAPI endpoint — NO fallback to preserve transactional lock & idempotency
+    return apiFetch<RecoverAdaptationResponse>(
+      `/api/v1/students/me/attempts/${attemptId}/recover-adaptation`,
+      {
+        method: "POST",
+      },
+      "student"
+    );
+  },
+
   async getDashboard(): Promise<StudentDashboardResponse> {
     try {
       return await apiFetch<StudentDashboardResponse>(
-        "/api/v1/learning/student/dashboard",
+        "/api/v1/students/me/dashboard",
         { cache: "no-store" },
         "student"
       );
@@ -597,7 +504,7 @@ export const learningApi = {
   async getProgress(): Promise<StudentProgressDetailResponse> {
     try {
       return await apiFetch<StudentProgressDetailResponse>(
-        "/api/v1/learning/student/progress",
+        "/api/v1/students/me/progress",
         { cache: "no-store" },
         "student"
       );
@@ -803,7 +710,7 @@ async function getStudentDashboardFromSupabase(): Promise<StudentDashboardRespon
   const { data: attemptRows, error: attemptError } = await supabase
     .from("quiz_attempts")
     .select(
-      "id, activity_id, status, score, started_at, completed_at, total_questions, correct_answers"
+      "id, activity_id, status, score, started_at, completed_at, total_questions, correct_answers, adaptation_status"
     )
     .eq("student_id", studentId)
     .order("started_at", { ascending: false });
@@ -827,9 +734,11 @@ async function getStudentDashboardFromSupabase(): Promise<StudentDashboardRespon
 
   const { data: recommendationRows, error: recommendationError } = await supabase
     .from("recommendations")
-    .select("id, status, decision_reason, scheduled_for, knowledge_component_id, microcontent_id")
+    .select(
+      "id, status, selection_method, decision_reason, created_at, started_at, scheduled_for, cooldown_until, expires_at, completed_at, requires_quiz, linked_activity_id, policy_version, knowledge_component_id, microcontent_id"
+    )
     .eq("student_id", studentId)
-    .order("scheduled_for", { ascending: true, nullsFirst: false });
+    .order("created_at", { ascending: false });
   if (recommendationError) {
     throw new Error(
       `No se pudieron cargar tus recomendaciones: ${recommendationError.message}`
@@ -837,8 +746,20 @@ async function getStudentDashboardFromSupabase(): Promise<StudentDashboardRespon
   }
 
   const recommendations = recommendationRows || [];
-  const pendingRecommendations = recommendations.filter(
-    (recommendation: any) => recommendation.status === "pending"
+  const nowIso = new Date().toISOString();
+  const activeRecommendations = recommendations.filter(
+    (recommendation: any) =>
+      (recommendation.status === "in_progress" ||
+        recommendation.status === "pending" ||
+        recommendation.status === "delivered") &&
+      (!recommendation.expires_at || recommendation.expires_at > nowIso)
+  );
+  const inProgressRecommendations = activeRecommendations.filter(
+    (recommendation: any) => recommendation.status === "in_progress"
+  );
+  const pendingRecommendations = activeRecommendations.filter(
+    (recommendation: any) =>
+      recommendation.status === "pending" || recommendation.status === "delivered"
   );
   const completedRecommendations = recommendations.filter(
     (recommendation: any) => recommendation.status === "completed"
@@ -846,14 +767,14 @@ async function getStudentDashboardFromSupabase(): Promise<StudentDashboardRespon
 
   const recommendationKcIds = Array.from(
     new Set(
-      pendingRecommendations
+      activeRecommendations
         .map((recommendation: any) => recommendation.knowledge_component_id)
         .filter(Boolean)
     )
   );
   const recommendationMicrocontentIds = Array.from(
     new Set(
-      pendingRecommendations
+      activeRecommendations
         .map((recommendation: any) => recommendation.microcontent_id)
         .filter(Boolean)
     )
@@ -893,7 +814,7 @@ async function getStudentDashboardFromSupabase(): Promise<StudentDashboardRespon
     recommendationMicrocontentIds.length
       ? await supabase
           .from("microcontents")
-          .select("id, title, estimated_duration_seconds")
+          .select("id, title, content_type, estimated_duration_seconds")
           .in("id", recommendationMicrocontentIds)
       : { data: [], error: null };
   if (recommendationMicrocontentError) {
@@ -1152,6 +1073,194 @@ async function getStudentDashboardFromSupabase(): Promise<StudentDashboardRespon
       };
     });
 
+  const sortedActiveRecommendations = [...activeRecommendations].sort((a: any, b: any) => {
+    const aProg = a.status === "in_progress" ? 0 : 1;
+    const bProg = b.status === "in_progress" ? 0 : 1;
+    if (aProg !== bProg) return aProg - bProg;
+    return String(b.created_at || "").localeCompare(String(a.created_at || ""));
+  });
+
+  const learning_plan: RecommendationItemResponse[] = sortedActiveRecommendations.map(
+    (recommendation: any, idx: number) => {
+      const kc = recommendationKcById.get(recommendation.knowledge_component_id);
+      const unit = kc ? recommendationUnitById.get(kc.unit_id) : null;
+      const course = unit ? courseById.get(unit.course_id) : null;
+      const microcontent = recommendationMicrocontentById.get(
+        recommendation.microcontent_id
+      );
+
+      return {
+        id: recommendation.id,
+        knowledge_component_id: recommendation.knowledge_component_id,
+        knowledge_component_name: resolveKnowledgeComponentName(kc),
+        course_name: course ? resolveCourseName(course) : null,
+        microcontent: {
+          id: recommendation.microcontent_id,
+          title: resolveContentTitle(microcontent),
+          content_type: microcontent?.content_type || "text_summary",
+          estimated_duration_seconds:
+            typeof microcontent?.estimated_duration_seconds === "number"
+              ? microcontent.estimated_duration_seconds
+              : 180,
+        },
+        selection_method:
+          (recommendation.selection_method as RecommendationMethodEnum) ||
+          "rule_based_fallback",
+        decision_reason: recommendation.decision_reason || "",
+        status: recommendation.status as RecommendationStatusEnum,
+        priority_rank: idx + 1,
+        reason_code: null,
+        retention_band: null,
+        requires_quiz: Boolean(recommendation.requires_quiz),
+        linked_activity_id: recommendation.linked_activity_id || null,
+        policy_version: recommendation.policy_version || "1.0.0",
+        model_version: null,
+        created_at: recommendation.created_at || new Date(now).toISOString(),
+        started_at: recommendation.started_at || null,
+        scheduled_for: recommendation.scheduled_for || null,
+        cooldown_until: recommendation.cooldown_until || null,
+        expires_at: recommendation.expires_at || null,
+        completed_at: recommendation.completed_at || null,
+        is_pending:
+          recommendation.status === "pending" ||
+          recommendation.status === "delivered",
+      };
+    }
+  );
+
+  // Published microcontents accessible to enrolled courses (for summary + cold-start)
+  const enrolledKcIds = kcs.map((kc: any) => kc.id);
+  const { data: availableMicroRows } = enrolledKcIds.length
+    ? await supabase
+        .from("microcontents")
+        .select("id, title, created_at")
+        .in("knowledge_component_id", enrolledKcIds)
+        .eq("is_published", true)
+        .order("created_at", { ascending: true })
+    : { data: [] };
+  const availableMicros = availableMicroRows || [];
+
+  // Latest exposure for last_activity
+  const { data: lastExposureRows } = await supabase
+    .from("content_exposure_events")
+    .select("microcontent_id, knowledge_component_id, event_timestamp")
+    .eq("student_id", studentId)
+    .order("event_timestamp", { ascending: false })
+    .limit(1);
+  const lastExposureRow = (lastExposureRows || [])[0] || null;
+  let lastMicrocontentPayload: Record<string, unknown> | null = null;
+  if (lastExposureRow) {
+    const { data: expMicro } = await supabase
+      .from("microcontents")
+      .select("id, title")
+      .eq("id", lastExposureRow.microcontent_id)
+      .maybeSingle();
+    const matchedKc = kcs.find(
+      (kc: any) => kc.id === lastExposureRow.knowledge_component_id
+    );
+    lastMicrocontentPayload = {
+      id: lastExposureRow.microcontent_id,
+      title: resolveContentTitle(expMicro),
+      knowledge_component_name: resolveKnowledgeComponentName(matchedKc),
+      studied_at: lastExposureRow.event_timestamp || null,
+    };
+  }
+
+  const lastCompletedAttempt =
+    completedAttempts
+      .slice()
+      .sort((a: any, b: any) =>
+        String(b.completed_at || "").localeCompare(String(a.completed_at || ""))
+      )[0] || null;
+  const lastAttemptActivity = lastCompletedAttempt
+    ? activityById.get(lastCompletedAttempt.activity_id)
+    : null;
+  const lastQuizPayload = lastCompletedAttempt
+    ? {
+        attempt_id: lastCompletedAttempt.id,
+        activity_id: lastCompletedAttempt.activity_id,
+        activity_title: resolveContentTitle(lastAttemptActivity),
+        score:
+          typeof lastCompletedAttempt.score === "number"
+            ? lastCompletedAttempt.score
+            : 0,
+        completed_at: lastCompletedAttempt.completed_at || null,
+        adaptation_status: lastCompletedAttempt.adaptation_status || "not_applicable",
+      }
+    : null;
+
+  const pendingAdaptationAttempt =
+    completedAttempts
+      .filter(
+        (attempt: any) =>
+          attempt.adaptation_status === "pending" ||
+          attempt.adaptation_status === "failed"
+      )
+      .sort((a: any, b: any) =>
+        String(a.completed_at || "").localeCompare(String(b.completed_at || ""))
+      )[0] || null;
+
+  const pendingActivitiesCount = recent_activities.filter(
+    (act) => act.can_attempt
+  ).length;
+  const summary: Record<string, number> = {
+    available_microcontents: availableMicros.length,
+    pending_activities: pendingActivitiesCount,
+    completed_quizzes: completedAttempts.length,
+    pending_reviews: pendingRecommendations.length,
+    in_progress_reviews: inProgressRecommendations.length,
+  };
+
+  let plan_state: PlanStateEnum = "no_content_available";
+  let next_review_available_at: string | null = null;
+  const cold_start_context: ColdStartContext = {};
+
+  if (inProgressRecommendations.length > 0) {
+    plan_state = "active_in_progress";
+  } else if (pendingRecommendations.length > 0) {
+    plan_state = "active_recommendations";
+  } else if (answers.length > 0) {
+    const activeCooldowns = recommendations
+      .map((r: any) => r.cooldown_until)
+      .filter((cd: any) => typeof cd === "string" && cd > nowIso)
+      .sort();
+    if (activeCooldowns.length > 0) {
+      plan_state = "cooldown_all_active";
+      next_review_available_at = activeCooldowns[0];
+    } else {
+      plan_state = "all_up_to_date";
+    }
+  } else {
+    const completedIds = new Set(
+      completedAttempts.map((attempt: any) => attempt.activity_id)
+    );
+    const pendingDiagnostic = activities.find(
+      (act: any) =>
+        act.activity_type === "diagnostic" && !completedIds.has(act.id)
+    );
+    if (pendingDiagnostic) {
+      plan_state = "cold_start_diagnostic";
+      cold_start_context.diagnostic_activity_id = pendingDiagnostic.id;
+      cold_start_context.diagnostic_title = resolveContentTitle(pendingDiagnostic);
+    } else if (activities.length > 0) {
+      plan_state = "cold_start_teacher_path";
+      if (availableMicros.length > 0) {
+        cold_start_context.initial_microcontent_id = availableMicros[0].id;
+        cold_start_context.initial_microcontent_title = resolveContentTitle(
+          availableMicros[0]
+        );
+      }
+    } else if (availableMicros.length > 0) {
+      plan_state = "cold_start_catalog";
+      cold_start_context.initial_microcontent_id = availableMicros[0].id;
+      cold_start_context.initial_microcontent_title = resolveContentTitle(
+        availableMicros[0]
+      );
+    } else {
+      plan_state = "no_content_available";
+    }
+  }
+
   return {
     student_name: studentDisplayName(context),
     student_code: profile?.student_code || null,
@@ -1159,6 +1268,16 @@ async function getStudentDashboardFromSupabase(): Promise<StudentDashboardRespon
     analytics,
     upcoming_reviews,
     recent_activities,
+    plan_state,
+    next_review_available_at,
+    pending_adaptation_attempt_id: pendingAdaptationAttempt?.id || null,
+    cold_start_context,
+    learning_plan,
+    summary,
+    last_activity: {
+      last_microcontent: lastMicrocontentPayload,
+      last_quiz_attempt: lastQuizPayload,
+    },
   };
 }
 
@@ -1211,7 +1330,7 @@ async function getStudentProgressFromSupabase(): Promise<StudentProgressDetailRe
 
   const { data: answerRows, error: answerError } = await supabase
     .from("answer_events")
-    .select("knowledge_component_id, is_correct, event_timestamp")
+    .select("knowledge_component_id, is_correct, event_timestamp, attempt_id")
     .eq("student_id", studentId);
   if (answerError) {
     throw new Error(`No se pudieron cargar tus respuestas: ${answerError.message}`);
@@ -1238,7 +1357,7 @@ async function getStudentProgressFromSupabase(): Promise<StudentProgressDetailRe
 
   const { data: recommendationRows, error: recommendationError } = await supabase
     .from("recommendations")
-    .select("status")
+    .select("status, knowledge_component_id")
     .eq("student_id", studentId);
   if (recommendationError) {
     throw new Error(
@@ -1250,6 +1369,15 @@ async function getStudentProgressFromSupabase(): Promise<StudentProgressDetailRe
   const completedRecommendations = recommendations.filter(
     (recommendation: any) => recommendation.status === "completed"
   ).length;
+  const completedReviewsByKc = new Map<string, number>();
+  for (const recommendation of recommendations as any[]) {
+    if (recommendation.status === "completed" && recommendation.knowledge_component_id) {
+      completedReviewsByKc.set(
+        recommendation.knowledge_component_id,
+        (completedReviewsByKc.get(recommendation.knowledge_component_id) || 0) + 1
+      );
+    }
+  }
 
   const sevenDaysAgo = new Date(
     Date.now() - 7 * 24 * 60 * 60 * 1000
@@ -1267,14 +1395,26 @@ async function getStudentProgressFromSupabase(): Promise<StudentProgressDetailRe
         0
       );
 
-  const kcAnswerMap = new Map<string, { total: number; correct: number }>();
+  const kcAnswerMap = new Map<
+    string,
+    { total: number; correct: number; attemptIds: Set<string>; lastAt: string | null }
+  >();
   for (const answer of allAnswers) {
     const current = kcAnswerMap.get(answer.knowledge_component_id) || {
       total: 0,
       correct: 0,
+      attemptIds: new Set<string>(),
+      lastAt: null,
     };
     current.total += 1;
     if (answer.is_correct === true) current.correct += 1;
+    if (answer.attempt_id) current.attemptIds.add(answer.attempt_id);
+    if (
+      answer.event_timestamp &&
+      (!current.lastAt || answer.event_timestamp > current.lastAt)
+    ) {
+      current.lastAt = answer.event_timestamp;
+    }
     kcAnswerMap.set(answer.knowledge_component_id, current);
   }
 
@@ -1284,17 +1424,43 @@ async function getStudentProgressFromSupabase(): Promise<StudentProgressDetailRe
     const total = stats?.total || 0;
     const correct = stats?.correct || 0;
     const accuracy = total > 0 ? Number(((correct / total) * 100).toFixed(1)) : null;
+    const accuracyRatio = total > 0 ? Number((correct / total).toFixed(4)) : 0;
     const unit = firstRelation<any>(kc.units);
+    const course = unit ? firstRelation<any>(unit.courses) : null;
+    const kcName = resolveKnowledgeComponentName(kc);
 
     return {
       kc_id: kc.id,
-      kc_name: resolveKnowledgeComponentName(kc),
+      kc_name: kcName,
+      knowledge_component_id: kc.id,
+      knowledge_component_name: kcName,
+      course_name: course ? resolveCourseName(course) : null,
       unit_title: unit?.title || "Sin unidad asignada",
-      observed_accuracy: accuracy,
+      observed_accuracy: accuracy ?? 0,
       total_answers: total,
       status: classifyMastery(accuracy, total),
       estimated_retention: null,
       is_cold_start: total < 3,
+      retention_band: "exploring",
+      model_version: null,
+      disclaimer_code: "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+      observed_metrics: {
+        attempts_count: stats?.attemptIds.size ?? 0,
+        total_answers: total,
+        correct_answers: correct,
+        observed_accuracy: accuracyRatio,
+        completed_reviews: completedReviewsByKc.get(kc.id) || 0,
+        last_activity_at: stats?.lastAt ?? null,
+      },
+      predictive_estimate: {
+        p_mastery: null,
+        estimated_retention: null,
+        confidence: null,
+        retention_band: "exploring",
+        model_version: null,
+        estimated_at: null,
+        disclaimer_code: "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+      },
     };
   });
 
