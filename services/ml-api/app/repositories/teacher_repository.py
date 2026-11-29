@@ -330,10 +330,13 @@ class TeacherRepository:
             row_ts = r["predicted_at"] or r["last_updated_at"]
             if row_ts is not None and (last_estimated_at is None or row_ts > last_estimated_at):
                 last_estimated_at = row_ts
-            if r["model_version"] and r["predicted_at"] is not None:
-                if latest_version_ts is None or r["predicted_at"] > latest_version_ts:
-                    latest_version_ts = r["predicted_at"]
-                    latest_version = r["model_version"]
+            if (
+                r["model_version"]
+                and r["predicted_at"] is not None
+                and (latest_version_ts is None or r["predicted_at"] > latest_version_ts)
+            ):
+                latest_version_ts = r["predicted_at"]
+                latest_version = r["model_version"]
 
         return TeacherPredictiveSummary(
             students_with_estimates=len(students_with),
@@ -1049,10 +1052,13 @@ class TeacherRepository:
             row_ts = r["predicted_at"] or r["last_updated_at"]
             if row_ts is not None and (last_est_at is None or row_ts > last_est_at):
                 last_est_at = row_ts
-            if r["model_version"] and r["predicted_at"] is not None:
-                if latest_version_ts is None or r["predicted_at"] > latest_version_ts:
-                    latest_version_ts = r["predicted_at"]
-                    latest_version = r["model_version"]
+            if (
+                r["model_version"]
+                and r["predicted_at"] is not None
+                and (latest_version_ts is None or r["predicted_at"] > latest_version_ts)
+            ):
+                latest_version_ts = r["predicted_at"]
+                latest_version = r["model_version"]
 
         return TeacherStudentPredictiveSnapshot(
             average_p_mastery=avg_mastery,
@@ -1470,7 +1476,7 @@ class TeacherRepository:
                     status=_classify_student_status(obs_acc, has_evidence),
                     completed_reviews_count=completed_reviews,
                     active_recommendations_count=active_recs,
-                    total_study_minutes=int(round(float(study_secs) / 60.0)),
+                    total_study_minutes=round(float(study_secs) / 60.0),
                     last_active_at=period_end,
                 ),
                 predictive_summary=self._aggregate_student_predictive_snapshot(

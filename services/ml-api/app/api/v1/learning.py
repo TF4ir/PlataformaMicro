@@ -19,7 +19,6 @@ from app.schemas.learning import (
     AdaptationProcessSummary,
     AttemptEvaluationSummary,
     AttemptResultsResponse,
-    RecommendationTransitionSummary,
     RecoverAdaptationResponse,
     StartAttemptRequest,
     StartAttemptResponse,
@@ -474,7 +473,7 @@ async def _execute_phase_b_adaptation(
                     now,
                     attempt_id,
                 )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error("Failed to persist adaptation failure state: %s", exc)
 
         return AdaptationProcessSummary(
@@ -485,7 +484,7 @@ async def _execute_phase_b_adaptation(
             updated_at=now,
         )
 
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning("Adaptation Phase B failed for attempt %s: %s", attempt_id, exc)
         now = datetime.now(UTC)
         error_code = "ADAPTATION_ERROR"
@@ -503,7 +502,7 @@ async def _execute_phase_b_adaptation(
                     now,
                     attempt_id,
                 )
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             logger.error("Failed to persist adaptation failure state: %s", e)
 
         return AdaptationProcessSummary(

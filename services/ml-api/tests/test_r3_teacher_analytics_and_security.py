@@ -715,7 +715,7 @@ class TestR35TeacherAnalyticsAndSecurity:
             assert d_before["low_sample_warning"] is True
 
             # 3. Small sample (< 5 students): seed 3 students x 3 answers = 9 events
-            q1, kc1, q1_ok, q1_bad = ctx["questions"][0]
+            q1, kc1, q1_ok, _q1_bad = ctx["questions"][0]
             q2, _, q2_ok, q2_bad = ctx["questions"][1]
             q3, kc2, q3_ok, q3_bad = ctx["questions"][2]
 
@@ -915,7 +915,7 @@ class TestR35TeacherAnalyticsAndSecurity:
         """Verify zero PII leakage, clear separation of observed vs predictive, and /teacher/students/{id}."""
         ctx = r35_env
         now = datetime.now(UTC)
-        q1, kc1, q1_ok, q1_bad = ctx["questions"][0]
+        q1, kc1, q1_ok, _q1_bad = ctx["questions"][0]
         q2, _, q2_ok, _ = ctx["questions"][1]
         q3, kc2, _, q3_bad = ctx["questions"][2]
 
@@ -1161,7 +1161,6 @@ class TestR35TeacherAnalyticsAndSecurity:
     ):
         """Verify COLD_START_TEACHER_PATH resolves initial_microcontent_id/title and returns null when none published."""
         ctx = r35_env
-        st5 = ctx["students_a"][5]
         h_s5 = {"Authorization": f"Bearer {ctx['tokens']['student_a5']}"}
 
         # Reorder question sequence or verify mc2 vs mc1 priority: student has 0 answers, 0 recs, 0 diagnostic,

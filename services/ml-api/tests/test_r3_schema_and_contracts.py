@@ -12,8 +12,9 @@ Verifies:
 
 import os
 import uuid
-import pytest
+
 import asyncpg
+import pytest
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",

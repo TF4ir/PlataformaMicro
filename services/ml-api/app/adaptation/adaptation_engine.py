@@ -11,6 +11,7 @@ Translates retention predictions into actionable microlearning reviews while enf
 
 from __future__ import annotations
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -25,11 +26,12 @@ from app.schemas.adaptation import (
     ReasonCodeEnum,
     RecommendationItemResponse,
     RecommendationMethodEnum,
-    RecommendationStartResponse,
     RecommendationStatusEnum,
     RetentionBandEnum,
 )
 from app.schemas.prediction import KCRetentionPrediction, ModelAvailabilityStatus
+
+logger = logging.getLogger(__name__)
 
 
 async def resolve_canonical_quiz_activity(
@@ -617,8 +619,8 @@ class AdaptationEngine:
             except Exception:
                 try:
                     await tx.rollback()
-                except Exception:
-                    pass
+                except Exception as rollback_err:  # noqa: BLE001
+                    logger.debug("Rollback error ignored after start failure: %s", rollback_err)
                 raise
 
     async def mark_recommendation_completed(
