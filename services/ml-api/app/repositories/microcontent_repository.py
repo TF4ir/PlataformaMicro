@@ -10,6 +10,7 @@ from typing import Any
 
 import asyncpg
 
+from app.schemas.adaptation import LearningOriginEnum
 from app.schemas.microcontents import (
     MicrocontentCreateRequest,
     MicrocontentDetailResponse,
@@ -118,9 +119,44 @@ class MicrocontentRepository:
             if not kc_id:
                 raise KeyError(f"Microcontent {microcontent_id} does not exist in tenant.")
 
+            # Validate origin and recommendation_id
+            origin_val = payload.origin
+            rec_id = payload.recommendation_id
+
+            if origin_val == LearningOriginEnum.RECOMMENDATION:
+                if not rec_id:
+                    raise ValueError("recommendation_id is required when origin is 'recommendation'.")
+            elif rec_id is not None and origin_val is None:
+                origin_val = LearningOriginEnum.RECOMMENDATION
+            elif origin_val is not None:
+                if rec_id is not None:
+                    raise ValueError("recommendation_id must be null when origin is not 'recommendation'.")
+            else:
+                origin_val = LearningOriginEnum.DIRECT
+
+            if origin_val == LearningOriginEnum.RECOMMENDATION and rec_id is not None:
+                rec_row = await conn.fetchrow(
+                    """
+                    SELECT id, student_id, tenant_id, microcontent_id, status::text AS status
+                    FROM recommendations
+                    WHERE id = $1;
+                    """,
+                    rec_id,
+                )
+                if not rec_row:
+                    raise KeyError(f"Recommendation {rec_id} not found.")
+                if rec_row["student_id"] != student_id or rec_row["tenant_id"] != tenant_id:
+                    raise PermissionError(f"Recommendation {rec_id} does not belong to student.")
+                if rec_row["microcontent_id"] != microcontent_id:
+                    raise ValueError(f"Recommendation {rec_id} does not match microcontent {microcontent_id}.")
+                if rec_row["status"] not in ("in_progress", "pending"):
+                    raise ValueError(f"Recommendation {rec_id} is not in progress (current: {rec_row['status']}).")
+
+            origin_str = origin_val.value if hasattr(origin_val, "value") else str(origin_val)
+
             # 3. Check idempotency on content_exposure_events
             existing_event = await conn.fetchrow(
-                "SELECT id, event_timestamp FROM content_exposure_events WHERE idempotency_key = $1",
+                "SELECT id, event_timestamp, origin::text, recommendation_id FROM content_exposure_events WHERE idempotency_key = $1",
                 payload.idempotency_key,
             )
             if existing_event:
@@ -129,6 +165,8 @@ class MicrocontentRepository:
                     microcontent_id=microcontent_id,
                     knowledge_component_id=kc_id,
                     exposure_type=payload.exposure_type,
+                    origin=existing_event["origin"] or origin_val,
+                    recommendation_id=existing_event["recommendation_id"] or rec_id,
                     recorded_at=existing_event["event_timestamp"],
                     recommendation_completed=False,
                 )
@@ -144,12 +182,14 @@ class MicrocontentRepository:
                     id, tenant_id, student_id, student_id_pseudo, microcontent_id,
                     knowledge_component_id, exposure_type, started_at, completed_at,
                     duration_seconds, active_reading_seconds, completion_status,
-                    session_id, idempotency_key, metadata, event_timestamp, created_at
+                    session_id, idempotency_key, metadata, origin, recommendation_id,
+                    event_timestamp, created_at
                 ) VALUES (
                     $1, $2, $3, $4, $5,
                     $6, $7::exposure_type_enum, $8, $9,
                     $10, $11, $12::exposure_completion_status_enum,
-                    $13, $14, $15::jsonb, $16, $16
+                    $13, $14, $15::jsonb, $16::learning_origin_enum, $17,
+                    $18, $18
                 )
                 """,
                 event_id,
@@ -167,12 +207,14 @@ class MicrocontentRepository:
                 payload.session_id,
                 payload.idempotency_key,
                 meta_json,
+                origin_str,
+                rec_id,
                 now,
             )
 
-            # 5. Atomically complete recommendation if provided
+            # 5. Atomically complete recommendation if legacy pending
             rec_completed = False
-            if payload.recommendation_id:
+            if rec_id:
                 upd = await conn.execute(
                     """
                     UPDATE recommendations
@@ -181,7 +223,7 @@ class MicrocontentRepository:
                     WHERE id = $2 AND student_id = $3 AND tenant_id = $4 AND status = 'pending'
                     """,
                     now,
-                    payload.recommendation_id,
+                    rec_id,
                     student_id,
                     tenant_id,
                 )
@@ -192,6 +234,8 @@ class MicrocontentRepository:
                 microcontent_id=microcontent_id,
                 knowledge_component_id=kc_id,
                 exposure_type=payload.exposure_type,
+                origin=origin_val,
+                recommendation_id=rec_id,
                 recorded_at=now,
                 recommendation_completed=rec_completed,
             )

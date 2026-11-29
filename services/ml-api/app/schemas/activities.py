@@ -166,6 +166,11 @@ class SectionResultMetric(BaseModel):
     participating_students: int
     completed_attempts: int
     average_score: float
+    sample_size_students: int = 0
+    sample_size_events: int = 0
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    low_sample_warning: bool = True
 
 
 class QuestionResultMetric(BaseModel):
@@ -178,7 +183,13 @@ class QuestionResultMetric(BaseModel):
     total_answers: int
     correct_answers: int
     accuracy_rate: float
+    error_rate: float | None = None
     order_index: int
+    sample_size_students: int = 0
+    sample_size_events: int = 0
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    low_sample_warning: bool = True
 
 
 class KCResultMetric(BaseModel):
@@ -189,6 +200,11 @@ class KCResultMetric(BaseModel):
     total_answers: int
     correct_answers: int
     mastery_rate: float
+    sample_size_students: int = 0
+    sample_size_events: int = 0
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    low_sample_warning: bool = True
 
 
 class StudentAttemptSummary(BaseModel):
@@ -220,6 +236,11 @@ class ActivityResultsResponse(BaseModel):
     completed_attempts: int
     participation_rate: float
     average_score: float
+    sample_size_students: int = 0
+    sample_size_events: int = 0
+    period_start: datetime | None = None
+    period_end: datetime | None = None
+    low_sample_warning: bool = True
     sections_breakdown: list[SectionResultMetric]
     questions_breakdown: list[QuestionResultMetric]
     kc_breakdown: list[KCResultMetric]

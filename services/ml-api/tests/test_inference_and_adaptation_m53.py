@@ -551,7 +551,23 @@ class TestRestAPIEndpoints:
             recs = list_resp.json()
             assert any(r["id"] == str(rec_id) for r in recs)
 
-            # 2. Complete recommendation
+            # 2. In R3, completing a pending recommendation directly is rejected with 409 (RECOMMENDATION_NOT_STARTED)
+            rej_resp = await ac.post(
+                f"/api/v1/students/me/recommendations/{rec_id}/complete",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert rej_resp.status_code == 409
+            assert rej_resp.json()["code"] == "RECOMMENDATION_NOT_STARTED"
+
+            # 3. Start the recommendation first -> in_progress
+            start_resp = await ac.post(
+                f"/api/v1/students/me/recommendations/{rec_id}/start",
+                headers={"Authorization": f"Bearer {token}"},
+            )
+            assert start_resp.status_code == 200
+            assert start_resp.json()["status"] == "in_progress"
+
+            # 4. Now complete recommendation (requires_quiz=False) -> 200 completed
             comp_resp = await ac.post(
                 f"/api/v1/students/me/recommendations/{rec_id}/complete",
                 headers={"Authorization": f"Bearer {token}"},
@@ -559,7 +575,7 @@ class TestRestAPIEndpoints:
             assert comp_resp.status_code == 200
             assert comp_resp.json()["status"] == "completed"
 
-            # 3. Trying with non-existent or other student recommendation returns 404
+            # 5. Trying with non-existent or other student recommendation returns 404
             bad_resp = await ac.post(
                 f"/api/v1/students/me/recommendations/{uuid.uuid4()}/complete",
                 headers={"Authorization": f"Bearer {token}"},

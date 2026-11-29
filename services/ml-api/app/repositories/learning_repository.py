@@ -9,17 +9,37 @@ from uuid import UUID, uuid4
 
 import asyncpg
 
+from app.adaptation.adaptation_engine import (
+    map_reason_code,
+    map_retention_band,
+    resolve_canonical_quiz_activity,
+)
+from app.core.config import settings
 from app.schemas.activities import (
     ActivityType,
     AttemptStatus,
     FeedbackPolicy,
     QuestionOptionPublic,
 )
+from app.schemas.adaptation import (
+    ColdStartContext,
+    LearningOriginEnum,
+    MicrocontentSummary,
+    PlanStateEnum,
+    RecommendationItemResponse,
+    RecommendationMethodEnum,
+    RecommendationStatusEnum,
+)
 from app.schemas.learning import (
+    AdaptationProcessSummary,
     AnswerFeedback,
+    AttemptEvaluationSummary,
     AttemptQuestionReview,
     AttemptResultsResponse,
+    KCObservedMetrics,
+    KCPredictiveEstimate,
     KCResultSummary,
+    RecommendationTransitionSummary,
     ScoreEvolutionItem,
     StartAttemptResponse,
     StudentActivityDetail,
@@ -284,14 +304,51 @@ class LearningRepository:
         student_id: UUID,
         activity_id: UUID,
         idempotency_key: UUID | None = None,
+        origin: LearningOriginEnum | str | None = None,
+        recommendation_id: UUID | None = None,
     ) -> StartAttemptResponse:
-        """Safely initialize or retrieve an in-progress quiz attempt."""
+        """Safely initialize or retrieve an in-progress quiz attempt with origin traceability."""
         async with self.pool.acquire() as conn, conn.transaction():
+            # Validate origin & recommendation_id
+            origin_val = origin
+            rec_id = recommendation_id
+
+            if origin_val in (LearningOriginEnum.RECOMMENDATION, "recommendation"):
+                if not rec_id:
+                    raise ValueError("recommendation_id is required when origin is 'recommendation'.")
+            elif rec_id is not None and origin_val is None:
+                origin_val = LearningOriginEnum.RECOMMENDATION
+            elif origin_val is not None and origin_val not in (LearningOriginEnum.RECOMMENDATION, "recommendation"):
+                if rec_id is not None:
+                    raise ValueError("recommendation_id must be null when origin is not 'recommendation'.")
+            else:
+                origin_val = LearningOriginEnum.DIRECT
+
+            if origin_val in (LearningOriginEnum.RECOMMENDATION, "recommendation") and rec_id is not None:
+                rec_row = await conn.fetchrow(
+                    """
+                    SELECT id, student_id, tenant_id, requires_quiz, linked_activity_id, status::text AS status
+                    FROM recommendations
+                    WHERE id = $1;
+                    """,
+                    rec_id,
+                )
+                if not rec_row:
+                    raise KeyError(f"Recommendation {rec_id} not found.")
+                if rec_row["student_id"] != student_id or rec_row["tenant_id"] != tenant_id:
+                    raise PermissionError(f"Recommendation {rec_id} does not belong to student.")
+                if rec_row["linked_activity_id"] and rec_row["linked_activity_id"] != activity_id:
+                    raise ValueError(f"Recommendation linked_activity_id does not match activity {activity_id}.")
+                if rec_row["status"] not in ("in_progress", "pending"):
+                    raise ValueError(f"Recommendation must be in_progress (current: {rec_row['status']}).")
+
+            origin_str = origin_val.value if hasattr(origin_val, "value") else str(origin_val)
+
             # 1. Idempotency check if idempotency_key provided
             if idempotency_key:
                 existing_by_key = await conn.fetchrow(
                     """
-                    SELECT id, attempt_number, status::text, started_at
+                    SELECT id, attempt_number, status::text, started_at, origin::text, recommendation_id
                     FROM quiz_attempts
                     WHERE idempotency_key = $1;
                     """,
@@ -306,6 +363,8 @@ class LearningRepository:
                         status=AttemptStatus(existing_by_key["status"]),
                         started_at=existing_by_key["started_at"],
                         questions=questions,
+                        origin=existing_by_key["origin"],
+                        recommendation_id=existing_by_key["recommendation_id"],
                     )
 
             # 2. Check student's enrollment in a section assigned to this activity
@@ -337,7 +396,7 @@ class LearningRepository:
             # 3. Check for existing in_progress attempt
             existing_active = await conn.fetchrow(
                 """
-                SELECT id, attempt_number, status::text, started_at
+                SELECT id, attempt_number, status::text, started_at, origin::text, recommendation_id
                 FROM quiz_attempts
                 WHERE activity_id = $1 AND student_id = $2 AND status = 'in_progress'
                 ORDER BY started_at DESC LIMIT 1;
@@ -354,6 +413,8 @@ class LearningRepository:
                     status=AttemptStatus(existing_active["status"]),
                     started_at=existing_active["started_at"],
                     questions=questions,
+                    origin=existing_active["origin"],
+                    recommendation_id=existing_active["recommendation_id"],
                 )
 
             # 4. Check max_attempts limit
@@ -369,6 +430,8 @@ class LearningRepository:
             # 5. Insert new attempt
             attempt_number = total_attempts + 1
             key_to_use = idempotency_key or uuid4()
+            ret_origin = origin_val
+            ret_rec_id = rec_id
 
             try:
                 async with conn.transaction():
@@ -376,9 +439,11 @@ class LearningRepository:
                         """
                         INSERT INTO quiz_attempts (
                             tenant_id, enrollment_id, activity_id, student_id,
-                            attempt_number, status, idempotency_key, started_at
+                            attempt_number, status, idempotency_key, origin,
+                            recommendation_id, started_at
                         ) VALUES (
-                            $1, $2, $3, $4, $5, 'in_progress'::attempt_status_enum, $6, now()
+                            $1, $2, $3, $4, $5, 'in_progress'::attempt_status_enum,
+                            $6, $7::learning_origin_enum, $8, now()
                         )
                         RETURNING id, started_at;
                         """,
@@ -388,6 +453,8 @@ class LearningRepository:
                         student_id,
                         attempt_number,
                         key_to_use,
+                        origin_str,
+                        rec_id,
                     )
                 attempt_id_ret = attempt_row["id"]
                 started_at_ret = attempt_row["started_at"]
@@ -395,7 +462,7 @@ class LearningRepository:
             except asyncpg.UniqueViolationError:
                 existing_attempt = await conn.fetchrow(
                     """
-                    SELECT id, attempt_number, status::text, started_at
+                    SELECT id, attempt_number, status::text, started_at, origin::text, recommendation_id
                     FROM quiz_attempts
                     WHERE idempotency_key = $1
                        OR (activity_id = $2 AND student_id = $3 AND status = 'in_progress');
@@ -409,10 +476,19 @@ class LearningRepository:
                     started_at_ret = existing_attempt["started_at"]
                     attempt_number = existing_attempt["attempt_number"]
                     ret_status = AttemptStatus(existing_attempt["status"])
+                    ret_origin = existing_attempt["origin"]
+                    ret_rec_id = existing_attempt["recommendation_id"]
                 else:
                     raise
 
             questions = (await self.get_student_activity_detail(tenant_id, student_id, activity_id, conn=conn)).questions
+            resolved_origin = (
+                ret_origin
+                if isinstance(ret_origin, LearningOriginEnum)
+                else LearningOriginEnum(ret_origin)
+                if ret_origin is not None
+                else None
+            )
             return StartAttemptResponse(
                 attempt_id=attempt_id_ret,
                 activity_id=activity_id,
@@ -420,6 +496,8 @@ class LearningRepository:
                 status=ret_status,
                 started_at=started_at_ret,
                 questions=questions,
+                origin=resolved_origin,
+                recommendation_id=ret_rec_id,
             )
 
 
@@ -619,13 +697,15 @@ class LearningRepository:
         student_id: UUID,
         attempt_id: UUID,
     ) -> SubmitAttemptResponse:
-        """Finalize the attempt, evaluate total score, and seal the session."""
+        """Finalize the attempt (Phase A commit), evaluate score, and seal the session."""
         async with self.pool.acquire() as conn, conn.transaction():
             # 1. Fetch attempt and lock row with FOR UPDATE
             attempt = await conn.fetchrow(
                 """
                 SELECT id, activity_id, status::text, score, total_questions,
-                       correct_answers, completed_at
+                       correct_answers, started_at, completed_at, origin::text AS origin,
+                       recommendation_id, adaptation_status::text AS adaptation_status,
+                       adaptation_error_code, adaptation_updated_at
                 FROM quiz_attempts
                 WHERE id = $1 AND student_id = $2 AND tenant_id = $3
                 FOR UPDATE;
@@ -639,6 +719,24 @@ class LearningRepository:
 
             # If already completed, return idempotent response
             if attempt["status"] == "completed":
+                dur = None
+                if attempt["started_at"] and attempt["completed_at"]:
+                    dur = max(0, int((attempt["completed_at"] - attempt["started_at"]).total_seconds()))
+                eval_sum = AttemptEvaluationSummary(
+                    score=float(attempt["score"] or 0.0),
+                    correct_answers=attempt["correct_answers"] or 0,
+                    total_questions=attempt["total_questions"] or 0,
+                    duration_seconds=dur,
+                    completed_at=attempt["completed_at"] or datetime.now(UTC),
+                )
+                adapt_proc = None
+                if attempt["adaptation_status"]:
+                    adapt_proc = AdaptationProcessSummary(
+                        status=attempt["adaptation_status"],
+                        recoverable=attempt["adaptation_status"] in ("pending", "failed"),
+                        error_code=attempt["adaptation_error_code"],
+                        updated_at=attempt["adaptation_updated_at"],
+                    )
                 return SubmitAttemptResponse(
                     attempt_id=attempt["id"],
                     activity_id=attempt["activity_id"],
@@ -646,7 +744,10 @@ class LearningRepository:
                     score=float(attempt["score"] or 0.0),
                     total_questions=attempt["total_questions"] or 0,
                     correct_answers=attempt["correct_answers"] or 0,
-                    completed_at=attempt["completed_at"],
+                    completed_at=attempt["completed_at"] or datetime.now(UTC),
+                    evaluation=eval_sum,
+                    recommendation_transition=None,
+                    adaptation=adapt_proc,
                 )
 
             activity_id = attempt["activity_id"]
@@ -675,7 +776,7 @@ class LearningRepository:
             # Score on scale 0.0 - 100.0
             score = round((correct_count / total_q) * 100.0, 2)
 
-            # 4. Seal attempt
+            # 4. Seal attempt and transition recommendation if in_progress
             completed_at = datetime.now(UTC)
             await conn.execute(
                 """
@@ -685,7 +786,8 @@ class LearningRepository:
                     submitted_at = $1,
                     score = $2,
                     total_questions = $3,
-                    correct_answers = $4
+                    correct_answers = $4,
+                    adaptation_status = 'pending'::adaptation_status_enum
                 WHERE id = $5;
                 """,
                 completed_at,
@@ -693,6 +795,47 @@ class LearningRepository:
                 total_q,
                 correct_count,
                 attempt_id,
+            )
+
+            # Recommendation transition in Phase A
+            rec_trans: RecommendationTransitionSummary | None = None
+            if attempt["recommendation_id"]:
+                rec_row = await conn.fetchrow(
+                    """
+                    SELECT id, status::text AS status
+                    FROM recommendations
+                    WHERE id = $1
+                    FOR UPDATE;
+                    """,
+                    attempt["recommendation_id"],
+                )
+                if rec_row and rec_row["status"] == "in_progress":
+                    await conn.execute(
+                        """
+                        UPDATE recommendations
+                        SET status = 'completed'::recommendation_status_enum,
+                            completed_at = $1
+                        WHERE id = $2;
+                        """,
+                        completed_at,
+                        attempt["recommendation_id"],
+                    )
+                    rec_trans = RecommendationTransitionSummary(
+                        recommendation_id=attempt["recommendation_id"],
+                        previous_status="in_progress",
+                        current_status="completed",
+                    )
+
+            dur_secs = None
+            if attempt["started_at"]:
+                dur_secs = max(0, int((completed_at - attempt["started_at"]).total_seconds()))
+
+            eval_summary = AttemptEvaluationSummary(
+                score=score,
+                correct_answers=correct_count,
+                total_questions=total_q,
+                duration_seconds=dur_secs,
+                completed_at=completed_at,
             )
 
             return SubmitAttemptResponse(
@@ -703,6 +846,12 @@ class LearningRepository:
                 total_questions=total_q,
                 correct_answers=correct_count,
                 completed_at=completed_at,
+                evaluation=eval_summary,
+                recommendation_transition=rec_trans,
+                adaptation=AdaptationProcessSummary(
+                    status="pending",
+                    recoverable=True,
+                ),
             )
 
     async def get_attempt_results(
@@ -722,11 +871,14 @@ class LearningRepository:
                        qa.correct_answers, qa.status::text,
                        a.title AS activity_title, c.name AS course_name,
                        p.full_name AS student_name,
-                       a.feedback_policy::text, a.available_until
+                       a.feedback_policy::text, a.available_until,
+                       s.teacher_id AS section_teacher_id
                 FROM quiz_attempts qa
                 JOIN activities a ON a.id = qa.activity_id
                 JOIN courses c ON c.id = a.course_id
                 JOIN profiles p ON p.id = qa.student_id
+                JOIN enrollments e ON e.id = qa.enrollment_id
+                JOIN sections s ON s.id = e.section_id
                 WHERE qa.id = $1 AND qa.tenant_id = $2;
                 """,
                 attempt_id,
@@ -735,12 +887,15 @@ class LearningRepository:
             if not attempt:
                 raise KeyError(f"Attempt {attempt_id} not found.")
 
-            # Access check: student can only view own; attempt must be completed for students
+            # Access check: student can only view own completed attempt; teacher only assigned section
             if role == "student":
                 if str(attempt["student_id"]) != str(user_id):
                     raise PermissionError("Access forbidden to attempt results.")
                 if attempt["status"] != "completed":
                     raise PermissionError("Cannot view results of an in-progress attempt. Finalize the attempt first.")
+            elif role == "teacher":
+                if str(attempt["section_teacher_id"]) != str(user_id):
+                    raise PermissionError("Teacher is not authorized to view results from this section.")
 
             # Check feedback policy for solutions visibility
             can_reveal_solutions = True
@@ -1108,48 +1263,337 @@ class LearningRepository:
                 completed_activities_count=comp_acts_tot,
             )
 
-            # 4. Upcoming Spaced Repetition Reviews (Pending recommendations)
-            rec_rows = await active_conn.fetch(
+            # 4. Learning Plan & Recommendations (snapshot with precedence)
+            plan_rows = await active_conn.fetch(
                 """
                 SELECT
-                    r.id AS rec_id,
+                    r.id,
                     r.knowledge_component_id,
                     kc.name AS kc_name,
                     c.name AS course_name,
+                    r.selection_method::text AS selection_method,
+                    r.decision_reason,
+                    r.status::text AS status,
+                    r.created_at,
+                    r.started_at,
                     r.scheduled_for,
+                    r.cooldown_until,
+                    r.expires_at,
+                    r.completed_at,
+                    r.requires_quiz,
+                    r.linked_activity_id,
+                    r.policy_version,
+                    mv.version AS model_version,
+                    p.predicted_recall_probability::float AS current_p,
+                    (p.predicted_forgetting_time_seconds / 86400.0)::float AS decay_days,
+                    p.prediction_status::text AS avail_status,
+                    COALESCE(sks.total_interactions, 0) AS total_interactions,
+                    m.id AS microcontent_id,
+                    m.title AS microcontent_title,
+                    m.content_type::text AS content_type,
                     m.estimated_duration_seconds
                 FROM recommendations r
                 JOIN knowledge_components kc ON r.knowledge_component_id = kc.id
-                JOIN units u ON kc.unit_id = u.id
-                JOIN courses c ON u.course_id = c.id
-                LEFT JOIN microcontents m ON r.microcontent_id = m.id
-                WHERE r.student_id = $1 AND r.tenant_id = $2 AND r.status = 'pending'
-                ORDER BY r.created_at DESC
-                LIMIT 5
+                LEFT JOIN units u ON kc.unit_id = u.id
+                LEFT JOIN courses c ON u.course_id = c.id
+                JOIN microcontents m ON r.microcontent_id = m.id
+                LEFT JOIN predictions p ON p.id = r.prediction_id
+                LEFT JOIN model_versions mv ON mv.id = p.model_version_id
+                LEFT JOIN student_knowledge_states sks ON sks.student_id = r.student_id AND sks.knowledge_component_id = r.knowledge_component_id
+                WHERE r.student_id = $1 AND r.tenant_id = $2
+                  AND r.status IN ('in_progress', 'pending', 'delivered')
+                  AND (r.expires_at IS NULL OR r.expires_at > now())
+                ORDER BY CASE WHEN r.status = 'in_progress' THEN 0 WHEN r.status IN ('pending', 'delivered') THEN 1 ELSE 2 END, r.created_at DESC;
                 """,
                 student_id,
                 tenant_id,
             )
+
+            learning_plan: list[RecommendationItemResponse] = []
+            for idx, r in enumerate(plan_rows):
+                r_status = r["status"]
+                req_quiz = bool(r["requires_quiz"])
+                linked_act = r["linked_activity_id"]
+
+                if not req_quiz and linked_act is None and r_status in ("pending", "delivered"):
+                    req_quiz, linked_act = await resolve_canonical_quiz_activity(
+                        conn=active_conn,
+                        student_id=student_id,
+                        tenant_id=tenant_id,
+                        kc_id=r["knowledge_component_id"],
+                        recommendation_id=r["id"],
+                    )
+
+                reason_code = map_reason_code(
+                    selection_method=r["selection_method"],
+                    availability_status=r["avail_status"],
+                    current_p=r["current_p"],
+                    tau=settings.DEFAULT_TAU_THRESHOLD,
+                    decay_days=r["decay_days"],
+                )
+                retention_band = map_retention_band(
+                    p_recall=r["current_p"],
+                    total_interactions=r["total_interactions"],
+                )
+
+                learning_plan.append(
+                    RecommendationItemResponse(
+                        id=r["id"],
+                        knowledge_component_id=r["knowledge_component_id"],
+                        knowledge_component_name=r["kc_name"],
+                        course_name=r["course_name"],
+                        microcontent=MicrocontentSummary(
+                            id=r["microcontent_id"],
+                            title=r["microcontent_title"],
+                            content_type=r["content_type"],
+                            estimated_duration_seconds=r["estimated_duration_seconds"],
+                        ),
+                        selection_method=RecommendationMethodEnum(r["selection_method"]),
+                        decision_reason=r["decision_reason"] or "",
+                        status=RecommendationStatusEnum(r_status),
+                        priority_rank=idx + 1,
+                        reason_code=reason_code,
+                        retention_band=retention_band,
+                        requires_quiz=req_quiz,
+                        linked_activity_id=linked_act,
+                        policy_version=r["policy_version"] or "1.0.0",
+                        model_version=r["model_version"],
+                        created_at=r["created_at"],
+                        started_at=r["started_at"],
+                        scheduled_for=r["scheduled_for"],
+                        cooldown_until=r["cooldown_until"],
+                        expires_at=r["expires_at"],
+                        completed_at=r["completed_at"],
+                        is_pending=r_status in ("pending", "delivered"),
+                    )
+                )
+
             upcoming_reviews = [
                 UpcomingReviewItem(
-                    recommendation_id=r["rec_id"],
-                    knowledge_component_id=r["knowledge_component_id"],
-                    knowledge_component_name=r["kc_name"],
-                    course_name=r["course_name"],
-                    scheduled_for=r["scheduled_for"],
-                    estimated_minutes=max(2, int((r["estimated_duration_seconds"] or 180) // 60)),
-                    is_urgent=True,
-                    priority_label="Refuerzo sugerido",
+                    recommendation_id=item.id,
+                    knowledge_component_id=item.knowledge_component_id,
+                    knowledge_component_name=item.knowledge_component_name,
+                    course_name=item.course_name or "General",
+                    scheduled_for=item.scheduled_for,
+                    estimated_minutes=max(2, item.microcontent.estimated_duration_seconds // 60),
+                    is_urgent=item.retention_band == "suggested_reinforcement",
+                    priority_label="Refuerzo sugerido" if item.retention_band == "suggested_reinforcement" else "Recomendado",
                 )
-                for r in rec_rows
+                for item in learning_plan[:5]
             ]
 
-            # 5. Recent activities (passing active_conn to prevent nested pool acquisition)
+            # 5. Recent activities
             recent_acts = await self.list_student_activities(
                 tenant_id=tenant_id,
                 student_id=student_id,
                 conn=active_conn,
             )
+
+            # 6. Pending adaptation attempt ID (oldest recoverable)
+            pending_adapt_attempt_id = await active_conn.fetchval(
+                """
+                SELECT id FROM quiz_attempts
+                WHERE student_id = $1 AND tenant_id = $2 AND status = 'completed'
+                  AND adaptation_status IN ('pending', 'failed')
+                ORDER BY completed_at ASC, id ASC
+                LIMIT 1;
+                """,
+                student_id,
+                tenant_id,
+            )
+
+            # 7. Summary metrics
+            avail_micro_count = await active_conn.fetchval(
+                """
+                SELECT COUNT(DISTINCT m.id)::int
+                FROM microcontents m
+                JOIN knowledge_components kc ON m.knowledge_component_id = kc.id
+                JOIN units u ON kc.unit_id = u.id
+                JOIN courses c ON u.course_id = c.id
+                JOIN sections s ON s.course_id = c.id
+                JOIN enrollments e ON e.section_id = s.id AND e.student_id = $1
+                WHERE m.tenant_id = $2 AND m.is_published = true;
+                """,
+                student_id,
+                tenant_id,
+            ) or 0
+            pending_acts_count = sum(1 for a in recent_acts if a.can_attempt)
+            pending_revs_count = sum(1 for item in learning_plan if item.status in (RecommendationStatusEnum.PENDING, RecommendationStatusEnum.DELIVERED))
+            in_prog_revs_count = sum(1 for item in learning_plan if item.status == RecommendationStatusEnum.IN_PROGRESS)
+
+            summary_dict = {
+                "available_microcontents": avail_micro_count,
+                "pending_activities": pending_acts_count,
+                "completed_quizzes": analytics.completed_activities_count,
+                "pending_reviews": pending_revs_count,
+                "in_progress_reviews": in_prog_revs_count,
+            }
+
+            # 8. Last activity telemetry
+            last_exp = await active_conn.fetchrow(
+                """
+                SELECT m.id, m.title, kc.name AS kc_name, cee.event_timestamp
+                FROM content_exposure_events cee
+                JOIN microcontents m ON m.id = cee.microcontent_id
+                JOIN knowledge_components kc ON kc.id = cee.knowledge_component_id
+                WHERE cee.student_id = $1 AND cee.tenant_id = $2
+                ORDER BY cee.event_timestamp DESC
+                LIMIT 1;
+                """,
+                student_id,
+                tenant_id,
+            )
+            last_att = await active_conn.fetchrow(
+                """
+                SELECT qa.id, a.id AS activity_id, a.title AS activity_title,
+                       qa.score, qa.completed_at, qa.adaptation_status::text AS adaptation_status
+                FROM quiz_attempts qa
+                JOIN activities a ON a.id = qa.activity_id
+                WHERE qa.student_id = $1 AND qa.tenant_id = $2 AND qa.status = 'completed'
+                ORDER BY qa.completed_at DESC NULLS LAST
+                LIMIT 1;
+                """,
+                student_id,
+                tenant_id,
+            )
+            last_act_dict = {
+                "last_microcontent": {
+                    "id": str(last_exp["id"]),
+                    "title": last_exp["title"],
+                    "knowledge_component_name": last_exp["kc_name"],
+                    "studied_at": last_exp["event_timestamp"].isoformat() if last_exp["event_timestamp"] else None,
+                } if last_exp else None,
+                "last_quiz_attempt": {
+                    "attempt_id": str(last_att["id"]),
+                    "activity_id": str(last_att["activity_id"]),
+                    "activity_title": last_att["activity_title"],
+                    "score": float(last_att["score"] or 0.0),
+                    "completed_at": last_att["completed_at"].isoformat() if last_att["completed_at"] else None,
+                    "adaptation_status": last_att["adaptation_status"],
+                } if last_att else None,
+            }
+
+            # 9. Plan State Precedence (R3 Section 3.1)
+            cold_start_ctx = ColdStartContext()
+            next_rev_available_at = None
+
+            if in_prog_revs_count > 0:
+                plan_state = PlanStateEnum.ACTIVE_IN_PROGRESS
+            elif pending_revs_count > 0:
+                plan_state = PlanStateEnum.ACTIVE_RECOMMENDATIONS
+            elif analytics.total_answers > 0:
+                # Check active cooldown
+                cd_row = await active_conn.fetchrow(
+                    """
+                    SELECT MIN(r.cooldown_until) AS next_cd, COUNT(*)::int AS cd_count
+                    FROM recommendations r
+                    WHERE r.student_id = $1 AND r.tenant_id = $2 AND r.cooldown_until > now();
+                    """,
+                    student_id,
+                    tenant_id,
+                )
+                if cd_row and cd_row["cd_count"] > 0:
+                    plan_state = PlanStateEnum.COOLDOWN_ALL_ACTIVE
+                    next_rev_available_at = cd_row["next_cd"]
+                else:
+                    plan_state = PlanStateEnum.ALL_UP_TO_DATE
+            else:
+                # Cold start without history: check diagnostic
+                diag_row = await active_conn.fetchrow(
+                    """
+                    SELECT a.id, a.title
+                    FROM activities a
+                    JOIN activity_sections acts ON acts.activity_id = a.id
+                    JOIN enrollments e ON e.section_id = acts.section_id AND e.student_id = $1
+                    WHERE a.tenant_id = $2 AND a.activity_type = 'diagnostic'
+                      AND a.status = 'published' AND a.is_active = true
+                      AND NOT EXISTS (
+                          SELECT 1 FROM quiz_attempts qa
+                          WHERE qa.activity_id = a.id AND qa.student_id = $1 AND qa.status = 'completed'
+                      )
+                    ORDER BY a.created_at ASC
+                    LIMIT 1;
+                    """,
+                    student_id,
+                    tenant_id,
+                )
+                if diag_row:
+                    plan_state = PlanStateEnum.COLD_START_DIAGNOSTIC
+                    cold_start_ctx.diagnostic_activity_id = diag_row["id"]
+                    cold_start_ctx.diagnostic_title = diag_row["title"]
+                else:
+                    # Check teacher assigned path
+                    teach_row = await active_conn.fetchrow(
+                        """
+                        SELECT a.id, a.title, a.course_id
+                        FROM activities a
+                        JOIN activity_sections acts ON acts.activity_id = a.id
+                        JOIN enrollments e ON e.section_id = acts.section_id AND e.student_id = $1
+                        WHERE a.tenant_id = $2 AND a.status = 'published' AND a.is_active = true
+                        ORDER BY a.created_at ASC
+                        LIMIT 1;
+                        """,
+                        student_id,
+                        tenant_id,
+                    )
+                    if teach_row:
+                        plan_state = PlanStateEnum.COLD_START_TEACHER_PATH
+                        teacher_micro_row = await active_conn.fetchrow(
+                            """
+                            SELECT m.id, m.title
+                            FROM microcontents m
+                            JOIN knowledge_components kc ON m.knowledge_component_id = kc.id
+                            JOIN units u ON kc.unit_id = u.id
+                            JOIN courses c ON u.course_id = c.id
+                            JOIN sections s ON s.course_id = c.id
+                            JOIN enrollments e ON e.section_id = s.id AND e.student_id = $1 AND e.tenant_id = $2
+                            LEFT JOIN (
+                                SELECT q.knowledge_component_id, MIN(aq.order_index) AS min_order
+                                FROM activity_questions aq
+                                JOIN questions q ON q.id = aq.question_id
+                                WHERE aq.activity_id = $3
+                                GROUP BY q.knowledge_component_id
+                            ) act_kc ON act_kc.knowledge_component_id = kc.id
+                            WHERE m.tenant_id = $2 AND m.is_published = true
+                            ORDER BY
+                                (act_kc.min_order IS NOT NULL) DESC,
+                                act_kc.min_order ASC NULLS LAST,
+                                (c.id = $4) DESC,
+                                u.order_index ASC,
+                                m.created_at ASC
+                            LIMIT 1;
+                            """,
+                            student_id,
+                            tenant_id,
+                            teach_row["id"],
+                            teach_row["course_id"],
+                        )
+                        if teacher_micro_row:
+                            cold_start_ctx.initial_microcontent_id = teacher_micro_row["id"]
+                            cold_start_ctx.initial_microcontent_title = teacher_micro_row["title"]
+                    elif avail_micro_count > 0:
+                        micro_row = await active_conn.fetchrow(
+                            """
+                            SELECT m.id, m.title
+                            FROM microcontents m
+                            JOIN knowledge_components kc ON m.knowledge_component_id = kc.id
+                            JOIN units u ON kc.unit_id = u.id
+                            JOIN courses c ON u.course_id = c.id
+                            JOIN sections s ON s.course_id = c.id
+                            JOIN enrollments e ON e.section_id = s.id AND e.student_id = $1
+                            WHERE m.tenant_id = $2 AND m.is_published = true
+                            ORDER BY m.created_at ASC
+                            LIMIT 1;
+                            """,
+                            student_id,
+                            tenant_id,
+                        )
+                        plan_state = PlanStateEnum.COLD_START_CATALOG
+                        if micro_row:
+                            cold_start_ctx.initial_microcontent_id = micro_row["id"]
+                            cold_start_ctx.initial_microcontent_title = micro_row["title"]
+                    else:
+                        plan_state = PlanStateEnum.NO_CONTENT_AVAILABLE
 
             return StudentDashboardResponse(
                 student_name=s_name,
@@ -1158,6 +1602,13 @@ class LearningRepository:
                 analytics=analytics,
                 upcoming_reviews=upcoming_reviews,
                 recent_activities=recent_acts[:5],
+                plan_state=plan_state,
+                next_review_available_at=next_rev_available_at,
+                pending_adaptation_attempt_id=pending_adapt_attempt_id,
+                cold_start_context=cold_start_ctx,
+                learning_plan=learning_plan,
+                summary=summary_dict,
+                last_activity=last_act_dict,
             )
 
     async def get_student_progress(
@@ -1201,30 +1652,53 @@ class LearningRepository:
                 for r in evo_rows
             ]
 
-            # 3. KC Mastery breakdown
+            # 3. KC Mastery breakdown (observational metrics vs predictive estimates)
             kc_rows = await active_conn.fetch(
                 """
                 SELECT
                     kc.id AS kc_id,
                     kc.name AS kc_name,
                     u.title AS unit_title,
+                    c.name AS course_name,
                     COUNT(ae.id)::int AS total_ans,
                     COUNT(ae.id) FILTER (WHERE ae.is_correct = true)::int AS correct_ans,
+                    COUNT(DISTINCT ae.attempt_id)::int AS attempts_count,
+                    MAX(ae.event_timestamp) AS last_activity_at,
                     (
-                        SELECT p.predicted_recall_probability::float
-                        FROM predictions p
-                        WHERE p.student_id = $1 AND p.knowledge_component_id = kc.id
-                        ORDER BY p.created_at DESC
-                        LIMIT 1
-                    ) AS latest_prediction
+                        SELECT COUNT(*)::int
+                        FROM recommendations r
+                        WHERE r.student_id = $1 AND r.knowledge_component_id = kc.id AND r.status = 'completed'
+                    ) AS completed_reviews,
+                    (
+                        SELECT sks.p_mastery::float
+                        FROM student_knowledge_states sks
+                        WHERE sks.student_id = $1 AND sks.knowledge_component_id = kc.id
+                    ) AS p_mastery,
+                    (
+                        SELECT sks.confidence::float
+                        FROM student_knowledge_states sks
+                        WHERE sks.student_id = $1 AND sks.knowledge_component_id = kc.id
+                    ) AS confidence,
+                    pred_lat.predicted_recall_probability::float AS latest_prediction,
+                    pred_lat.model_version,
+                    pred_lat.created_at AS prediction_estimated_at
                 FROM knowledge_components kc
                 JOIN units u ON kc.unit_id = u.id
+                JOIN courses c ON u.course_id = c.id
                 JOIN sections s ON u.course_id = s.course_id
                 JOIN enrollments e ON s.id = e.section_id
                 LEFT JOIN answer_events ae ON ae.knowledge_component_id = kc.id AND ae.student_id = $1 AND ae.tenant_id = $2
+                LEFT JOIN LATERAL (
+                    SELECT p.predicted_recall_probability, mv.version AS model_version, p.created_at
+                    FROM predictions p
+                    LEFT JOIN model_versions mv ON mv.id = p.model_version_id
+                    WHERE p.student_id = $1 AND p.knowledge_component_id = kc.id
+                    ORDER BY p.created_at DESC
+                    LIMIT 1
+                ) pred_lat ON true
                 WHERE e.student_id = $1 AND e.tenant_id = $2
-                GROUP BY kc.id, kc.name, u.title
-                ORDER BY u.title, kc.name
+                GROUP BY kc.id, kc.name, u.title, c.name, pred_lat.predicted_recall_probability, pred_lat.model_version, pred_lat.created_at
+                ORDER BY u.title, kc.name;
                 """,
                 student_id,
                 tenant_id,
@@ -1235,24 +1709,52 @@ class LearningRepository:
                 tot = kr["total_ans"]
                 cor = kr["correct_ans"]
                 acc = round((cor / tot) * 100.0, 1) if tot > 0 else 0.0
+                obs_acc_ratio = round((cor / tot), 4) if tot > 0 else 0.0
                 status_str = "Sin evaluar"
                 if tot > 0:
                     status_str = "Consolidado" if acc >= 80.0 else ("En proceso" if acc >= 65.0 else "Refuerzo sugerido")
 
                 ret_val = kr["latest_prediction"]
-                if ret_val is not None:
-                    ret_val = round(float(ret_val) * 100.0, 1)
+                ret_percent = round(float(ret_val) * 100.0, 1) if ret_val is not None else None
+
+                obs_metrics = KCObservedMetrics(
+                    attempts_count=kr["attempts_count"] or 0,
+                    total_answers=tot,
+                    correct_answers=cor,
+                    observed_accuracy=obs_acc_ratio,
+                    completed_reviews=kr["completed_reviews"] or 0,
+                    last_activity_at=kr["last_activity_at"],
+                )
+
+                band = map_retention_band(ret_val, tot)
+                pred_est = KCPredictiveEstimate(
+                    p_mastery=kr["p_mastery"],
+                    estimated_retention=ret_val,
+                    confidence=kr["confidence"],
+                    retention_band=band,
+                    model_version=kr["model_version"],
+                    estimated_at=kr["prediction_estimated_at"],
+                    disclaimer_code="ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+                )
 
                 kc_breakdown.append(
                     StudentKCMasteryProgress(
                         kc_id=kr["kc_id"],
                         kc_name=kr["kc_name"],
+                        knowledge_component_id=kr["kc_id"],
+                        knowledge_component_name=kr["kc_name"],
+                        course_name=kr["course_name"],
                         unit_title=kr["unit_title"],
                         observed_accuracy=acc,
                         total_answers=tot,
                         status=status_str,
-                        estimated_retention=ret_val,
+                        estimated_retention=ret_percent,
                         is_cold_start=tot < 3,
+                        retention_band=band,
+                        model_version=kr["model_version"],
+                        disclaimer_code="ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE",
+                        observed_metrics=obs_metrics,
+                        predictive_estimate=pred_est,
                     )
                 )
 

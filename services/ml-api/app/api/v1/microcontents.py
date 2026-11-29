@@ -127,6 +127,28 @@ async def record_microcontent_exposure(
                 "code": "MICROCONTENT_NOT_FOUND",
             },
         ) from e
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no permitido",
+                "status": 403,
+                "detail": str(e),
+                "code": "FORBIDDEN_RECOMMENDATION_ACCESS",
+            },
+        ) from e
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
+                "title": "Error de validación de exposición",
+                "status": 422,
+                "detail": str(e),
+                "code": "EXPOSURE_VALIDATION_ERROR",
+            },
+        ) from e
 
 
 @router.get(

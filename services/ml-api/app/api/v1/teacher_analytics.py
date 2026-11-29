@@ -1,4 +1,4 @@
-"""FastAPI Router for teacher dashboard, student roster, courses, and reports telemetry (Milestone M5.4)."""
+"""FastAPI Router for teacher dashboard, student roster, student detail, courses, and reports telemetry."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from app.schemas.teacher_analytics import (
     TeacherCourseDetail,
     TeacherDashboardResponse,
     TeacherReportsResponse,
+    TeacherStudentDetailResponse,
     TeacherStudentRecord,
 )
 
@@ -40,6 +41,31 @@ def get_teacher_repo() -> TeacherRepository:
     return TeacherRepository(pool=_POOL)
 
 
+def _handle_teacher_access_error(exc: Exception) -> HTTPException:
+    """Translate repository access errors to non-leaking RFC 7807 HTTP responses."""
+    if isinstance(exc, PermissionError):
+        return HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no autorizado",
+                "status": 403,
+                "detail": str(exc),
+                "code": "FORBIDDEN_TEACHER_ACCESS",
+            },
+        )
+    return HTTPException(
+        status_code=status.HTTP_404_NOT_FOUND,
+        detail={
+            "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+            "title": "Recurso no encontrado",
+            "status": 404,
+            "detail": str(exc),
+            "code": "TEACHER_RESOURCE_NOT_FOUND",
+        },
+    )
+
+
 @router.get(
     "/dashboard",
     response_model=TeacherDashboardResponse,
@@ -52,15 +78,18 @@ async def get_teacher_dashboard(
     repo: Annotated[TeacherRepository, Depends(get_teacher_repo)],
     section_id: Annotated[UUID | None, Query(description="Filtrar por sección")] = None,
 ) -> TeacherDashboardResponse:
-    """Retrieve KPIs, proficiency distribution, and section statistics for teacher."""
-    tenant_uuid = UUID(current_user.tenant_id)
-    user_uuid = UUID(current_user.user_id)
-    return await repo.get_teacher_dashboard(
-        tenant_id=tenant_uuid,
-        teacher_id=user_uuid,
-        role=current_user.role,
-        section_id=section_id,
-    )
+    """Retrieve KPIs, proficiency distribution, adaptive cycle telemetry, and section statistics for teacher."""
+    try:
+        tenant_uuid = UUID(current_user.tenant_id)
+        user_uuid = UUID(current_user.user_id)
+        return await repo.get_teacher_dashboard(
+            tenant_id=tenant_uuid,
+            teacher_id=user_uuid,
+            role=current_user.role,
+            section_id=section_id,
+        )
+    except (KeyError, PermissionError) as e:
+        raise _handle_teacher_access_error(e) from e
 
 
 @router.get(
@@ -97,22 +126,53 @@ async def get_teacher_students(
     section_id: Annotated[UUID | None, Query(description="Filtrar por sección")] = None,
     search: Annotated[str | None, Query(description="Búsqueda por nombre o código")] = None,
 ) -> list[TeacherStudentRecord]:
-    """Retrieve student roster for teacher's sections."""
-    tenant_uuid = UUID(current_user.tenant_id)
-    user_uuid = UUID(current_user.user_id)
-    return await repo.get_teacher_students(
-        tenant_id=tenant_uuid,
-        teacher_id=user_uuid,
-        role=current_user.role,
-        section_id=section_id,
-        search=search,
-    )
+    """Retrieve student roster for teacher's sections without exposing PII."""
+    try:
+        tenant_uuid = UUID(current_user.tenant_id)
+        user_uuid = UUID(current_user.user_id)
+        return await repo.get_teacher_students(
+            tenant_id=tenant_uuid,
+            teacher_id=user_uuid,
+            role=current_user.role,
+            section_id=section_id,
+            search=search,
+        )
+    except (KeyError, PermissionError) as e:
+        raise _handle_teacher_access_error(e) from e
+
+
+@router.get(
+    "/students/{student_id}",
+    response_model=TeacherStudentDetailResponse,
+    summary="Seguimiento detallado de un estudiante autorizado por sección docente",
+)
+async def get_teacher_student_detail(
+    student_id: UUID,
+    current_user: Annotated[
+        AuthenticatedUser, Depends(require_role("teacher", "admin", "super_admin"))
+    ],
+    repo: Annotated[TeacherRepository, Depends(get_teacher_repo)],
+    section_id: Annotated[UUID | None, Query(description="Filtrar por sección asignada")] = None,
+) -> TeacherStudentDetailResponse:
+    """Retrieve authorized student's observed performance, attempts, KCs, reviews, and predictive estimates."""
+    try:
+        tenant_uuid = UUID(current_user.tenant_id)
+        user_uuid = UUID(current_user.user_id)
+        return await repo.get_teacher_student_detail(
+            tenant_id=tenant_uuid,
+            teacher_id=user_uuid,
+            role=current_user.role,
+            student_id=student_id,
+            section_id=section_id,
+        )
+    except (KeyError, PermissionError) as e:
+        raise _handle_teacher_access_error(e) from e
 
 
 @router.get(
     "/reports",
     response_model=TeacherReportsResponse,
-    summary="Reportes avanzados de retención, mapa de calor y trayectoria",
+    summary="Reportes avanzados de retención, mapa de calor, muestra y ciclo adaptativo",
 )
 async def get_teacher_reports(
     current_user: Annotated[
@@ -122,13 +182,16 @@ async def get_teacher_reports(
     section_id: Annotated[UUID | None, Query(description="Filtrar por sección")] = None,
     course_id: Annotated[UUID | None, Query(description="Filtrar por curso")] = None,
 ) -> TeacherReportsResponse:
-    """Retrieve telemetry report, mastery heatmap, and forgetting trajectory."""
-    tenant_uuid = UUID(current_user.tenant_id)
-    user_uuid = UUID(current_user.user_id)
-    return await repo.get_teacher_reports(
-        tenant_id=tenant_uuid,
-        teacher_id=user_uuid,
-        role=current_user.role,
-        section_id=section_id,
-        course_id=course_id,
-    )
+    """Retrieve telemetry report, sample-size metadata, observed vs predictive breakdown, and adaptive tracking."""
+    try:
+        tenant_uuid = UUID(current_user.tenant_id)
+        user_uuid = UUID(current_user.user_id)
+        return await repo.get_teacher_reports(
+            tenant_id=tenant_uuid,
+            teacher_id=user_uuid,
+            role=current_user.role,
+            section_id=section_id,
+            course_id=course_id,
+        )
+    except (KeyError, PermissionError) as e:
+        raise _handle_teacher_access_error(e) from e
