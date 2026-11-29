@@ -893,9 +893,8 @@ class LearningRepository:
                     raise PermissionError("Access forbidden to attempt results.")
                 if attempt["status"] != "completed":
                     raise PermissionError("Cannot view results of an in-progress attempt. Finalize the attempt first.")
-            elif role == "teacher":
-                if str(attempt["section_teacher_id"]) != str(user_id):
-                    raise PermissionError("Teacher is not authorized to view results from this section.")
+            elif role == "teacher" and str(attempt["section_teacher_id"]) != str(user_id):
+                raise PermissionError("Teacher is not authorized to view results from this section.")
 
             # Check feedback policy for solutions visibility
             can_reveal_solutions = True
