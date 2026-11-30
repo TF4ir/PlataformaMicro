@@ -154,24 +154,29 @@ async def record_microcontent_exposure(
 @router.get(
     "/microcontents",
     response_model=list[MicrocontentListItem],
-    summary="Listar microcontenidos del tenant con filtros curriculares",
+    summary="Listar microcontenidos autorizados con filtros curriculares",
 )
 async def list_microcontents(
     current_user: Annotated[
-        AuthenticatedUser, Depends(require_role("teacher", "admin", "super_admin"))
+        AuthenticatedUser, Depends(require_role("student", "teacher", "admin", "super_admin"))
     ],
     repo: Annotated[MicrocontentRepository, Depends(get_microcontent_repo)],
     course_id: Annotated[UUID | None, Query(description="Filtrar por curso")] = None,
     unit_id: Annotated[UUID | None, Query(description="Filtrar por unidad")] = None,
     kc_id: Annotated[UUID | None, Query(description="Filtrar por KC")] = None,
+    is_published: Annotated[bool | None, Query(description="Filtrar por estado de publicación")] = None,
 ) -> list[MicrocontentListItem]:
-    """List microcontents in the teacher's tenant."""
+    """List microcontents scoped strictly to the user's authorized courses and visibility."""
     tenant_uuid = UUID(current_user.tenant_id)
+    user_uuid = UUID(current_user.user_id)
     return await repo.list_microcontents(
         tenant_id=tenant_uuid,
+        user_role=current_user.role,
+        user_id=user_uuid,
         course_id=course_id,
         unit_id=unit_id,
         kc_id=kc_id,
+        is_published=is_published,
     )
 
 
@@ -188,13 +193,14 @@ async def create_microcontent(
     ],
     repo: Annotated[MicrocontentRepository, Depends(get_microcontent_repo)],
 ) -> MicrocontentDetailResponse:
-    """Author a new microcontent in draft state."""
+    """Author a new microcontent in draft or published state for an authorized KC."""
     try:
         tenant_uuid = UUID(current_user.tenant_id)
         creator_uuid = UUID(current_user.user_id)
         return await repo.create_microcontent(
             tenant_id=tenant_uuid,
             creator_id=creator_uuid,
+            user_role=current_user.role,
             payload=payload,
         )
     except KeyError as e:
@@ -208,12 +214,34 @@ async def create_microcontent(
                 "code": "KC_NOT_FOUND",
             },
         ) from e
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no autorizado al curso",
+                "status": 403,
+                "detail": str(e),
+                "code": "FORBIDDEN_COURSE_ACCESS",
+            },
+        ) from e
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
+                "title": "Contenido inválido",
+                "status": 422,
+                "detail": str(e),
+                "code": "MICROCONTENT_VALIDATION_ERROR",
+            },
+        ) from e
 
 
 @router.patch(
     "/microcontents/{microcontent_id}",
     response_model=MicrocontentDetailResponse,
-    summary="Actualizar borrador de microcontenido",
+    summary="Actualizar microcontenido",
 )
 async def update_microcontent(
     microcontent_id: UUID,
@@ -223,13 +251,16 @@ async def update_microcontent(
     ],
     repo: Annotated[MicrocontentRepository, Depends(get_microcontent_repo)],
 ) -> MicrocontentDetailResponse:
-    """Update microcontent fields."""
+    """Update microcontent fields after verifying teacher section authorization."""
     try:
         tenant_uuid = UUID(current_user.tenant_id)
+        user_uuid = UUID(current_user.user_id)
         return await repo.update_microcontent(
             tenant_id=tenant_uuid,
             microcontent_id=microcontent_id,
             payload=payload,
+            user_id=user_uuid,
+            user_role=current_user.role,
         )
     except KeyError as e:
         raise HTTPException(
@@ -240,6 +271,28 @@ async def update_microcontent(
                 "status": 404,
                 "detail": str(e),
                 "code": "MICROCONTENT_NOT_FOUND",
+            },
+        ) from e
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no autorizado al microcontenido",
+                "status": 403,
+                "detail": str(e),
+                "code": "FORBIDDEN_MICROCONTENT_ACCESS",
+            },
+        ) from e
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
+                "title": "Contenido inválido",
+                "status": 422,
+                "detail": str(e),
+                "code": "MICROCONTENT_VALIDATION_ERROR",
             },
         ) from e
 
@@ -256,12 +309,15 @@ async def publish_microcontent(
     ],
     repo: Annotated[MicrocontentRepository, Depends(get_microcontent_repo)],
 ) -> MicrocontentDetailResponse:
-    """Publish microcontent to enrolled students."""
+    """Publish microcontent to enrolled students after verifying readiness criteria."""
     try:
         tenant_uuid = UUID(current_user.tenant_id)
+        user_uuid = UUID(current_user.user_id)
         return await repo.publish_microcontent(
             tenant_id=tenant_uuid,
             microcontent_id=microcontent_id,
+            user_id=user_uuid,
+            user_role=current_user.role,
         )
     except KeyError as e:
         raise HTTPException(
@@ -272,5 +328,27 @@ async def publish_microcontent(
                 "status": 404,
                 "detail": str(e),
                 "code": "MICROCONTENT_NOT_FOUND",
+            },
+        ) from e
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no autorizado al microcontenido",
+                "status": 403,
+                "detail": str(e),
+                "code": "FORBIDDEN_MICROCONTENT_ACCESS",
+            },
+        ) from e
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
+                "title": "Requisitos de publicación incompletos",
+                "status": 422,
+                "detail": str(e),
+                "code": "MICROCONTENT_PUBLISH_INVALID",
             },
         ) from e

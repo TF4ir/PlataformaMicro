@@ -96,7 +96,7 @@ class MockQuestionGenerationProvider:
                 )
             ]
 
-        num_questions = min(context.target_num_questions, max(len(units), 1))
+        num_questions = context.target_num_questions
         drafts: list[GeneratedQuestionDraft] = []
 
         for i in range(num_questions):
@@ -105,12 +105,22 @@ class MockQuestionGenerationProvider:
             unit_label = (
                 "Página" if unit.type == DocumentUnitType.PAGE else "Diapositiva"
             )
+            kc_label = (
+                context.knowledge_component_name
+                or f"Componente Clave {unit.index}: {unit_label} {unit.index}"
+            )
+            diff_val = (
+                float(context.target_difficulty)
+                if context.target_difficulty is not None
+                else 0.500
+            )
+            q_num_prefix = f"Reactivo {i + 1}: " if i >= len(units) else ""
 
             q = GeneratedQuestionDraft(
-                suggested_kc_name=f"Componente Clave {unit.index}: {unit_label} {unit.index}",
-                question_text=f"¿Cuál es el postulado principal abordado en la {unit_label.lower()} {unit.index} respecto a '{snippet[:40]}'?",
+                suggested_kc_name=kc_label,
+                question_text=f"{q_num_prefix}¿Cuál es el postulado principal abordado en la {unit_label.lower()} {unit.index} respecto a '{snippet[:40]}'?",
                 question_type=QuestionType.SINGLE_CHOICE,
-                difficulty=0.500,
+                difficulty=diff_val,
                 bloom_taxonomy=BloomTaxonomy.UNDERSTAND,
                 options=[
                     QuestionOptionDraft(

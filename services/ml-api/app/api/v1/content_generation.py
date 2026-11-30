@@ -23,6 +23,7 @@ Enforces:
 """
 
 import hashlib
+import json
 import logging
 import os
 import re
@@ -49,13 +50,28 @@ from app.content_generation.dependencies import (
     get_draft_repository,
     get_job_repository,
     get_publication_service,
+    get_question_generation_service,
     get_storage_client,
+)
+from app.content_generation.document_extractor import (
+    MAX_INLINE_UPLOAD_BYTES,
+    DocumentExtractionResult,
+    extract_document_from_bytes,
+    extract_document_from_text,
 )
 from app.content_generation.exceptions import (
     ConcurrencyConflictError,
     ContentGenerationError,
     InvalidJobStateTransitionError,
 )
+from app.content_generation.infrastructure.postgres_draft_repository import (
+    _row_to_draft,
+)
+from app.content_generation.infrastructure.postgres_job_repository import (
+    _row_to_job,
+)
+from app.content_generation.providers.factory import get_llm_provider
+from app.content_generation.providers.prompts import PROMPT_VERSION
 from app.content_generation.repositories.draft_repository import (
     DraftRepositoryProtocol,
 )
@@ -70,7 +86,10 @@ from app.content_generation.repositories.storage_client import (
 from app.content_generation.schemas.generated_questions import (
     HTML_TAG_PATTERN,
     BloomTaxonomy,
+    GeneratedQuestionDraft,
+    GenerationContext,
     QuestionDraftRecord,
+    compute_draft_content_hash,
 )
 from app.content_generation.services.document_validation import (
     MAX_FILE_SIZE_BYTES,
@@ -80,6 +99,10 @@ from app.content_generation.services.document_validation import (
 )
 from app.content_generation.services.publication_service import (
     DraftPublicationService,
+    _validate_draft_content_for_approval,
+)
+from app.content_generation.services.question_generation_service import (
+    QuestionGenerationService,
 )
 from app.core.auth import AuthenticatedUser, get_current_user
 from app.core.config import settings
@@ -372,6 +395,74 @@ class UploadMaterialResponse(BaseModel):
     mime_type: str
     file_size_bytes: int
     file_checksum: str
+
+
+class InlineExtractionSummary(BaseModel):
+    """Telemetry returned after inline in-memory document extraction."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    source_type: str
+    filename_sanitized: str
+    pages_or_slides_total: int
+    pages_or_slides_processed: int
+    extracted_chars: int
+    was_truncated: bool
+
+
+class InlineGenerationJobResponse(BaseModel):
+    """Synchronous Lambda-safe response containing created job, extraction metadata, and drafts."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    job: GenerationJobResponse
+    extraction: InlineExtractionSummary
+    drafts: list[QuestionDraftItem]
+    message: str
+
+
+class TextGenerationRequest(BaseModel):
+    """Teacher payload for inline question generation from pasted curriculum text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    knowledge_component_id: str = Field(..., min_length=1)
+    course_id: str | None = None
+    source_text: str = Field(..., min_length=120, max_length=24000)
+    question_count: int = Field(default=5, ge=1, le=10)
+    difficulty: float | None = Field(default=None, ge=0.0, le=1.0)
+    instructions: str | None = Field(default=None, max_length=1000)
+
+
+class ManualQuestionCreateRequest(BaseModel):
+    """Teacher payload to author and publish a canonical multiple-choice question directly."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    knowledge_component_id: str = Field(..., min_length=1)
+    question_text: str = Field(..., min_length=1)
+    options: list[UpdateQuestionDraftOption] = Field(..., min_length=2, max_length=6)
+    explanation: str = Field(..., min_length=1)
+    difficulty: float = Field(default=0.500, ge=0.0, le=1.0)
+    question_type: str = Field(
+        default="multiple_choice",
+        pattern="^(multiple_choice|single_choice|true_false)$",
+    )
+
+
+class ManualQuestionUpdateRequest(BaseModel):
+    """Teacher payload to edit an existing canonical question in their authorized course."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    knowledge_component_id: str | None = None
+    question_text: str | None = Field(default=None, min_length=1)
+    options: list[UpdateQuestionDraftOption] | None = Field(
+        default=None, min_length=2, max_length=6
+    )
+    explanation: str | None = Field(default=None, min_length=1)
+    difficulty: float | None = Field(default=None, ge=0.0, le=1.0)
+    is_active: bool | None = None
 
 
 # ==============================================================================
@@ -1412,19 +1503,18 @@ async def list_course_knowledge_components(
             },
         )
 
-    if user.role == "teacher" and course_id not in user.authorized_course_ids:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
-                "title": "Curso No Asignado",
-                "status": 403,
-                "detail": "El docente no tiene asignado el curso solicitado.",
-                "code": "COURSE_NOT_ASSIGNED",
-            },
-        )
-
     if pool is None:
+        if user.role == "teacher" and course_id not in user.authorized_course_ids:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                    "title": "Curso No Asignado",
+                    "status": 403,
+                    "detail": "El docente no tiene asignado el curso solicitado.",
+                    "code": "COURSE_NOT_ASSIGNED",
+                },
+            )
         return [
             KnowledgeComponentItem(
                 id="f0000000-0000-0000-0000-000000000001",
@@ -1439,6 +1529,7 @@ async def list_course_knowledge_components(
     try:
         cid = uuid.UUID(course_id)
         tid = uuid.UUID(user.tenant_id)
+        uid = uuid.UUID(user.user_id)
     except ValueError:
         return []
 
@@ -1452,6 +1543,17 @@ async def list_course_knowledge_components(
     ORDER BY u.order_index ASC, kc.name ASC;
     """
     async with pool.acquire() as conn:
+        if user.role == "teacher" and not await _teacher_has_course_access(conn, user, uid, cid):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                    "title": "Curso No Asignado",
+                    "status": 403,
+                    "detail": "El docente no tiene asignado el curso solicitado.",
+                    "code": "COURSE_NOT_ASSIGNED",
+                },
+            )
         rows = await conn.fetch(query, cid, tid)
 
     return [
@@ -1493,23 +1595,23 @@ async def list_canonical_questions(
             },
         )
 
-    if user.role == "teacher" and course_id and course_id not in user.authorized_course_ids:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={
-                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
-                "title": "Curso No Asignado",
-                "status": 403,
-                "detail": "El docente no tiene asignado el curso solicitado.",
-                "code": "COURSE_NOT_ASSIGNED",
-            },
-        )
-
     if pool is None:
+        if user.role == "teacher" and course_id and course_id not in user.authorized_course_ids:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                    "title": "Curso No Asignado",
+                    "status": 403,
+                    "detail": "El docente no tiene asignado el curso solicitado.",
+                    "code": "COURSE_NOT_ASSIGNED",
+                },
+            )
         return []
 
     try:
         tid = uuid.UUID(user.tenant_id)
+        uid = uuid.UUID(user.user_id)
     except ValueError:
         return []
 
@@ -1520,20 +1622,36 @@ async def list_canonical_questions(
     if course_id:
         try:
             cid = uuid.UUID(course_id)
-            conditions.append(
-                f"EXISTS (SELECT 1 FROM units u WHERE u.id = kc.unit_id AND u.course_id = ${idx}::uuid)"
-            )
-            params.append(cid)
-            idx += 1
         except ValueError:
             return []
-    elif user.role == "teacher":
-        auth_uuids = [uuid.UUID(str(c)) for c in user.authorized_course_ids]
         conditions.append(
-            f"EXISTS (SELECT 1 FROM units u WHERE u.id = kc.unit_id AND u.course_id = ANY(${idx}::uuid[]))"
+            f"EXISTS (SELECT 1 FROM units u WHERE u.id = kc.unit_id AND u.course_id = ${idx}::uuid)"
         )
-        params.append(auth_uuids)
+        params.append(cid)
         idx += 1
+    elif user.role == "teacher":
+        auth_uuids: list[uuid.UUID] = []
+        for c in user.authorized_course_ids:
+            try:
+                auth_uuids.append(uuid.UUID(str(c)))
+            except ValueError:
+                pass
+        conditions.append(
+            f"""EXISTS (
+                SELECT 1
+                FROM units u
+                WHERE u.id = kc.unit_id
+                  AND (
+                      u.course_id = ANY(${idx}::uuid[])
+                      OR EXISTS (
+                          SELECT 1 FROM sections s
+                          WHERE s.course_id = u.course_id AND s.teacher_id = ${idx + 1}::uuid
+                      )
+                  )
+            )"""
+        )
+        params.extend([auth_uuids, uid])
+        idx += 2
 
     where_clause = " AND ".join(conditions)
     query = f"""
@@ -1550,6 +1668,21 @@ async def list_canonical_questions(
     params.extend([limit, offset])
 
     async with pool.acquire() as conn:
+        if (
+            user.role == "teacher"
+            and course_id
+            and not await _teacher_has_course_access(conn, user, uid, uuid.UUID(course_id))
+        ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                        "title": "Curso No Asignado",
+                        "status": 403,
+                        "detail": "El docente no tiene asignado el curso solicitado.",
+                        "code": "COURSE_NOT_ASSIGNED",
+                    },
+                )
         q_rows = await conn.fetch(query, *params)
         if not q_rows:
             return []
@@ -1864,3 +1997,824 @@ async def upload_material(
             "code": "MISSING_FILE_OR_STORAGE_PATH",
         },
     )
+
+
+# ==============================================================================
+# R4.3 Inline Generation & Manual Teacher Question Authoring Helpers & Routes
+# ==============================================================================
+
+
+def _require_teacher_or_admin(user: AuthenticatedUser) -> tuple[uuid.UUID, uuid.UUID]:
+    """Validate teacher/admin role and return parsed (tenant_id, user_id) UUIDs."""
+    if user.role not in ("teacher", "admin", "super_admin"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso Prohibido",
+                "status": 403,
+                "detail": f"El rol '{user.role}' no cuenta con permisos para gestionar preguntas docentes.",
+                "code": "INSUFFICIENT_PERMISSIONS",
+            },
+        )
+    try:
+        return uuid.UUID(user.tenant_id), uuid.UUID(user.user_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/invalid-identifier",
+                "title": "Identificador de Sesión Inválido",
+                "status": 400,
+                "detail": "Los identificadores de usuario o tenant no tienen formato UUID válido.",
+                "code": "INVALID_USER_CONTEXT",
+            },
+        ) from exc
+
+
+async def _teacher_has_course_access(
+    conn: asyncpg.Connection,
+    user: AuthenticatedUser,
+    uid: uuid.UUID,
+    cid: uuid.UUID,
+) -> bool:
+    """Return True when admin/super_admin or teacher assigned via claims or sections."""
+    if user.role in ("admin", "super_admin"):
+        return True
+    if str(cid) in user.authorized_course_ids:
+        return True
+    row = await conn.fetchrow(
+        """
+        SELECT 1
+        FROM sections
+        WHERE course_id = $1::uuid AND teacher_id = $2::uuid
+        LIMIT 1;
+        """,
+        cid,
+        uid,
+    )
+    return row is not None
+
+
+async def _resolve_authorized_kc(
+    conn: asyncpg.Connection,
+    user: AuthenticatedUser,
+    tid: uuid.UUID,
+    uid: uuid.UUID,
+    kc_id_str: str,
+    expected_course_id: str | None = None,
+) -> tuple[uuid.UUID, str, uuid.UUID | None, uuid.UUID | None]:
+    """Validate KC existence within tenant and verify teacher ownership of its course."""
+    try:
+        kcid = uuid.UUID(kc_id_str.strip())
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
+                "title": "KC Inválido",
+                "status": 422,
+                "detail": "El identificador del Knowledge Component debe ser un UUID válido.",
+                "code": "INVALID_KC_ID",
+            },
+        ) from exc
+
+    expected_cid: uuid.UUID | None = None
+    if expected_course_id:
+        try:
+            expected_cid = uuid.UUID(expected_course_id.strip())
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail={
+                    "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
+                    "title": "Curso Inválido",
+                    "status": 422,
+                    "detail": "El identificador del curso debe ser un UUID válido.",
+                    "code": "INVALID_COURSE_ID",
+                },
+            ) from exc
+
+    kc_row = await conn.fetchrow(
+        """
+        SELECT kc.id, kc.name, kc.unit_id, u.course_id
+        FROM knowledge_components kc
+        LEFT JOIN units u ON u.id = kc.unit_id
+        WHERE kc.id = $1::uuid
+          AND kc.tenant_id = $2::uuid
+          AND kc.is_active = true;
+        """,
+        kcid,
+        tid,
+    )
+    if not kc_row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+                "title": "Knowledge Component No Encontrado",
+                "status": 404,
+                "detail": f"El Knowledge Component '{kc_id_str}' no existe o no pertenece a su institución.",
+                "code": "KNOWLEDGE_COMPONENT_NOT_FOUND",
+            },
+        )
+
+    course_uuid: uuid.UUID | None = kc_row["course_id"]
+    if expected_cid is not None and course_uuid != expected_cid:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
+                "title": "KC No Pertenece al Curso",
+                "status": 422,
+                "detail": "El componente de conocimiento seleccionado no pertenece al curso indicado.",
+                "code": "KC_COURSE_MISMATCH",
+            },
+        )
+
+    if user.role == "teacher" and (
+        course_uuid is None or not await _teacher_has_course_access(conn, user, uid, course_uuid)
+    ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                    "title": "Curso No Asignado",
+                    "status": 403,
+                    "detail": "El docente no tiene asignado el curso correspondiente a este Knowledge Component.",
+                    "code": "COURSE_NOT_ASSIGNED",
+                },
+            )
+
+    return kcid, str(kc_row["name"]), kc_row["unit_id"], course_uuid
+
+
+def _raise_domain_http_error(exc: ContentGenerationError) -> HTTPException:
+    """Convert ContentGenerationError domain exception into RFC 7807 HTTPException."""
+    return HTTPException(
+        status_code=exc.status_code,
+        detail={
+            "type": f"https://api.plataformamicro.edu.pe/errors/{exc.code.lower().replace('_', '-')}",
+            "title": exc.code,
+            "status": exc.status_code,
+            "detail": exc.message_safe,
+            "code": exc.code,
+        },
+    )
+
+
+def _validate_canonical_question_content(
+    question_text: str,
+    explanation: str,
+    options_dicts: list[dict[str, Any]],
+    difficulty: float,
+) -> tuple[str, str, list[dict[str, Any]], float]:
+    """Run canonical question approval rules and normalize cleaned fields."""
+    try:
+        _validate_draft_content_for_approval(
+            question_text=question_text,
+            explanation=explanation,
+            options=options_dicts,
+            difficulty=difficulty,
+        )
+    except ContentGenerationError as exc:
+        raise _raise_domain_http_error(exc) from exc
+
+    cleaned_options: list[dict[str, Any]] = []
+    for opt in options_dicts:
+        item = {
+            "text": str(opt.get("text", "")).strip(),
+            "is_correct": bool(opt.get("is_correct", False)),
+        }
+        if opt.get("misconception_explanation"):
+            item["misconception_explanation"] = str(opt["misconception_explanation"]).strip()
+        cleaned_options.append(item)
+
+    return (
+        question_text.strip(),
+        explanation.strip(),
+        cleaned_options,
+        round(float(difficulty), 3),
+    )
+
+
+async def _fetch_canonical_question_item(
+    conn: asyncpg.Connection,
+    tid: uuid.UUID,
+    qid: uuid.UUID,
+) -> CanonicalQuestionItem:
+    """Load a canonical question and its ordered options as CanonicalQuestionItem."""
+    q_row = await conn.fetchrow(
+        """
+        SELECT q.id, q.tenant_id, q.knowledge_component_id, q.question_text,
+               q.question_type, q.explanation, q.difficulty, q.is_active,
+               q.created_by, q.created_at, q.source_draft_id,
+               kc.name AS kc_name
+        FROM questions q
+        JOIN knowledge_components kc ON kc.id = q.knowledge_component_id
+        WHERE q.id = $1::uuid AND q.tenant_id = $2::uuid;
+        """,
+        qid,
+        tid,
+    )
+    if not q_row:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+                "title": "Pregunta No Encontrada",
+                "status": 404,
+                "detail": "La pregunta solicitada no existe o no pertenece a su institución.",
+                "code": "QUESTION_NOT_FOUND",
+            },
+        )
+
+    opt_rows = await conn.fetch(
+        """
+        SELECT id, question_id, option_text, is_correct, order_index
+        FROM question_options
+        WHERE question_id = $1::uuid
+        ORDER BY order_index ASC;
+        """,
+        qid,
+    )
+    options = [
+        CanonicalOptionItem(
+            id=str(opt["id"]),
+            option_text=str(opt["option_text"]),
+            is_correct=bool(opt["is_correct"]),
+            order_index=int(opt["order_index"]),
+        )
+        for opt in opt_rows
+    ]
+    return CanonicalQuestionItem(
+        id=str(q_row["id"]),
+        tenant_id=str(q_row["tenant_id"]),
+        knowledge_component_id=str(q_row["knowledge_component_id"]),
+        knowledge_component_name=str(q_row["kc_name"]) if q_row["kc_name"] else None,
+        question_text=str(q_row["question_text"]),
+        question_type=str(q_row["question_type"]),
+        explanation=str(q_row["explanation"]),
+        difficulty=float(q_row["difficulty"]) if q_row["difficulty"] is not None else 0.500,
+        is_active=bool(q_row["is_active"]),
+        created_by=str(q_row["created_by"]),
+        created_at=q_row["created_at"],
+        source_draft_id=str(q_row["source_draft_id"]) if q_row["source_draft_id"] else None,
+        options=options,
+    )
+
+
+async def _execute_inline_generation(
+    *,
+    pool: asyncpg.Pool | None,
+    user: AuthenticatedUser,
+    generation_service: QuestionGenerationService,
+    extraction: DocumentExtractionResult,
+    knowledge_component_id: str,
+    course_id: str | None,
+    question_count: int,
+    difficulty: float | None,
+    instructions: str | None,
+    checksum_source: bytes,
+) -> InlineGenerationJobResponse:
+    """Shared serverless workflow: authorize KC -> invoke LLM service -> persist job & drafts in DB."""
+    tid, uid = _require_teacher_or_admin(user)
+    if pool is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/service-unavailable",
+                "title": "Base de Datos No Disponible",
+                "status": 503,
+                "detail": "La base de datos es obligatoria para registrar borradores de generación.",
+                "code": "DATABASE_UNAVAILABLE",
+            },
+        )
+
+    async with pool.acquire() as conn:
+        kcid, kc_name, unit_id, resolved_course_id = await _resolve_authorized_kc(
+            conn=conn,
+            user=user,
+            tid=tid,
+            uid=uid,
+            kc_id_str=knowledge_component_id,
+            expected_course_id=course_id,
+        )
+
+        job_id = uuid.uuid4()
+        context = GenerationContext(
+            job_id=str(job_id),
+            tenant_id=str(tid),
+            course_id=str(resolved_course_id) if resolved_course_id else None,
+            unit_id=str(unit_id) if unit_id else None,
+            target_num_questions=question_count,
+            language="es",
+            prompt_version=PROMPT_VERSION,
+            original_filename=extraction.filename_sanitized,
+            document_type=extraction.document.document_type.value,
+            knowledge_component_id=str(kcid),
+            knowledge_component_name=kc_name,
+            target_difficulty=difficulty,
+            teacher_instructions=(
+                instructions.strip() if instructions and instructions.strip() else None
+            ),
+        )
+
+        try:
+            selected_provider = generation_service._provider or get_llm_provider()
+            generated_drafts: list[GeneratedQuestionDraft] = await generation_service.generate_and_validate(
+                document=extraction.document,
+                context=context,
+                provider=selected_provider,
+            )
+        except ContentGenerationError as exc:
+            raise _raise_domain_http_error(exc) from exc
+
+        storage_path = f"{tid}/{uid}/inline/{job_id}/{extraction.filename_sanitized}"
+        file_checksum = hashlib.sha256(checksum_source).hexdigest()
+        provider_name = (
+            getattr(selected_provider, "provider_name", None)
+            or os.getenv("LLM_PROVIDER")
+            or settings.LLM_PROVIDER
+            or "mock"
+        )
+        model_id = (
+            getattr(selected_provider, "model_id", None)
+            or os.getenv("LLM_MODEL_ID")
+            or settings.LLM_MODEL_ID
+            or (
+                "gpt-4o-mini"
+                if provider_name == "openai"
+                else "gemini-2.0-flash"
+                if provider_name == "gemini"
+                else "mock-generator-v1"
+            )
+        )
+
+        async with conn.transaction():
+            job_row = await conn.fetchrow(
+                """
+                INSERT INTO content_generation_jobs (
+                    id, tenant_id, course_id, unit_id, created_by,
+                    storage_bucket, storage_path, original_filename,
+                    mime_type, file_size_bytes, file_checksum,
+                    status, provider, model_id, prompt_version,
+                    attempt_count, max_attempts,
+                    started_at, completed_at, updated_at
+                ) VALUES (
+                    $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid,
+                    'teacher-materials', $6, $7,
+                    $8, $9, $10,
+                    'review_required'::generation_job_status_enum, $11, $12, $13,
+                    1, 1,
+                    now(), now(), now()
+                )
+                RETURNING *;
+                """,
+                job_id,
+                tid,
+                resolved_course_id,
+                unit_id,
+                uid,
+                storage_path,
+                extraction.filename_sanitized,
+                extraction.mime_type,
+                max(extraction.file_size_bytes, 1),
+                file_checksum,
+                str(provider_name),
+                str(model_id),
+                PROMPT_VERSION,
+            )
+
+            seen_hashes: set[str] = set()
+            draft_items: list[QuestionDraftItem] = []
+            for item in generated_drafts:
+                options_payload = [opt.model_dump(exclude_none=True) for opt in item.options]
+                refs_payload = [ref.model_dump() for ref in item.source_references]
+                ch = compute_draft_content_hash(
+                    item.question_text,
+                    item.suggested_kc_name,
+                    options_payload,
+                )
+                if ch in seen_hashes:
+                    continue
+                seen_hashes.add(ch)
+
+                draft_id = uuid.uuid4()
+                draft_row = await conn.fetchrow(
+                    """
+                    INSERT INTO question_drafts (
+                        id, tenant_id, generation_job_id, knowledge_component_id,
+                        suggested_kc_name, question_text, explanation,
+                        options, suggested_difficulty, suggested_bloom_level,
+                        source_references, status, content_hash
+                    ) VALUES (
+                        $1::uuid, $2::uuid, $3::uuid, $4::uuid,
+                        $5, $6, $7,
+                        $8::jsonb, $9, $10,
+                        $11::jsonb, 'draft'::draft_status_enum, $12
+                    )
+                    RETURNING *;
+                    """,
+                    draft_id,
+                    tid,
+                    job_id,
+                    kcid,
+                    kc_name,
+                    item.question_text,
+                    item.explanation,
+                    json.dumps(options_payload),
+                    item.numeric_difficulty,
+                    item.bloom_taxonomy.value,
+                    json.dumps(refs_payload),
+                    ch,
+                )
+                if draft_row is not None:
+                    draft_items.append(_map_draft_record_to_item(_row_to_draft(draft_row)))
+
+    if not job_row:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/database-error",
+                "title": "Error de Persistencia",
+                "status": 500,
+                "detail": "No se pudo registrar el trabajo de generación en la base de datos.",
+                "code": "DATABASE_INSERT_FAILED",
+            },
+        )
+
+    job_resp = _map_job_record_to_response(_row_to_job(job_row), drafts_count=len(draft_items))
+    summary = InlineExtractionSummary(
+        source_type=extraction.source_type,
+        filename_sanitized=extraction.filename_sanitized,
+        pages_or_slides_total=extraction.pages_or_slides_total,
+        pages_or_slides_processed=extraction.pages_or_slides_processed,
+        extracted_chars=extraction.extracted_chars,
+        was_truncated=extraction.was_truncated,
+    )
+    truncation_note = (
+        f" (se procesaron las primeras {extraction.pages_or_slides_processed} de {extraction.pages_or_slides_total} secciones)"
+        if extraction.was_truncated
+        else ""
+    )
+    return InlineGenerationJobResponse(
+        job=job_resp,
+        extraction=summary,
+        drafts=draft_items,
+        message=f"Se generaron {len(draft_items)} borradores en cuarentena listos para revisión{truncation_note}.",
+    )
+
+
+@router.post(
+    "/jobs/from-file",
+    status_code=status.HTTP_201_CREATED,
+    response_model=InlineGenerationJobResponse,
+    summary="Extraer texto en memoria desde PDF/PPTX y generar borradores IA en línea",
+)
+async def create_generation_job_from_file(
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    pool: Annotated[asyncpg.Pool | None, Depends(get_database_pool)],
+    generation_service: Annotated[QuestionGenerationService, Depends(get_question_generation_service)],
+    file: Annotated[UploadFile, File(description="Archivo PDF o PPTX (máximo 10 MB)")],
+    knowledge_component_id: Annotated[str, Form(min_length=1)],
+    course_id: Annotated[str | None, Form()] = None,
+    question_count: Annotated[int, Form(ge=1, le=10)] = 5,
+    difficulty: Annotated[float | None, Form(ge=0.0, le=1.0)] = None,
+    instructions: Annotated[str | None, Form(max_length=1000)] = None,
+) -> InlineGenerationJobResponse:
+    """Process an uploaded PDF/PPTX strictly in memory, discard binary bytes, and persist AI drafts."""
+    _require_teacher_or_admin(user)
+
+    raw_bytes = await file.read(MAX_INLINE_UPLOAD_BYTES + 1)
+    await file.close()
+    if len(raw_bytes) > MAX_INLINE_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/file-too-large",
+                "title": "FILE_TOO_LARGE",
+                "status": 413,
+                "detail": "El archivo supera el límite de 10 MB permitido para procesamiento en línea.",
+                "code": "FILE_TOO_LARGE",
+            },
+        )
+
+    checksum_bytes = hashlib.sha256(raw_bytes).digest()
+    try:
+        extraction = extract_document_from_bytes(
+            file_bytes=raw_bytes,
+            filename=file.filename,
+        )
+    except ContentGenerationError as exc:
+        raise _raise_domain_http_error(exc) from exc
+    finally:
+        del raw_bytes
+
+    return await _execute_inline_generation(
+        pool=pool,
+        user=user,
+        generation_service=generation_service,
+        extraction=extraction,
+        knowledge_component_id=knowledge_component_id,
+        course_id=course_id,
+        question_count=question_count,
+        difficulty=difficulty,
+        instructions=instructions,
+        checksum_source=checksum_bytes,
+    )
+
+
+@router.post(
+    "/jobs/from-text",
+    status_code=status.HTTP_201_CREATED,
+    response_model=InlineGenerationJobResponse,
+    summary="Generar borradores IA en línea a partir de texto curricular pegado por el docente",
+)
+async def create_generation_job_from_text(
+    request: TextGenerationRequest,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    pool: Annotated[asyncpg.Pool | None, Depends(get_database_pool)],
+    generation_service: Annotated[QuestionGenerationService, Depends(get_question_generation_service)],
+) -> InlineGenerationJobResponse:
+    """Generate AI question drafts directly from teacher-provided curriculum text."""
+    _require_teacher_or_admin(user)
+    try:
+        extraction = extract_document_from_text(request.source_text)
+    except ContentGenerationError as exc:
+        raise _raise_domain_http_error(exc) from exc
+
+    return await _execute_inline_generation(
+        pool=pool,
+        user=user,
+        generation_service=generation_service,
+        extraction=extraction,
+        knowledge_component_id=request.knowledge_component_id,
+        course_id=request.course_id,
+        question_count=request.question_count,
+        difficulty=request.difficulty,
+        instructions=request.instructions,
+        checksum_source=request.source_text.encode("utf-8"),
+    )
+
+
+@router.post(
+    "/questions",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CanonicalQuestionItem,
+    summary="Crear manualmente una pregunta canónica en el banco del curso",
+)
+async def create_manual_question(
+    request: ManualQuestionCreateRequest,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    pool: Annotated[asyncpg.Pool | None, Depends(get_database_pool)],
+) -> CanonicalQuestionItem:
+    """Allow an authorized teacher to author and publish a canonical question directly."""
+    tid, uid = _require_teacher_or_admin(user)
+    if pool is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/service-unavailable",
+                "title": "Base de Datos No Disponible",
+                "status": 503,
+                "detail": "La base de datos es obligatoria para crear preguntas manuales.",
+                "code": "DATABASE_UNAVAILABLE",
+            },
+        )
+
+    clean_text, clean_expl, clean_options, clean_diff = _validate_canonical_question_content(
+        question_text=request.question_text,
+        explanation=request.explanation,
+        options_dicts=[opt.model_dump() for opt in request.options],
+        difficulty=request.difficulty,
+    )
+
+    async with pool.acquire() as conn, conn.transaction():
+        kcid, _kc_name, _unit_id, _course_id = await _resolve_authorized_kc(
+            conn=conn,
+            user=user,
+            tid=tid,
+            uid=uid,
+            kc_id_str=request.knowledge_component_id,
+        )
+
+        question_id = uuid.uuid4()
+        await conn.execute(
+            """
+            INSERT INTO questions (
+                id, tenant_id, knowledge_component_id, question_text,
+                question_type, explanation, difficulty, is_active,
+                created_by, source_draft_id
+            ) VALUES (
+                $1::uuid, $2::uuid, $3::uuid, $4,
+                $5, $6, $7, true,
+                $8::uuid, NULL
+            );
+            """,
+            question_id,
+            tid,
+            kcid,
+            clean_text,
+            request.question_type,
+            clean_expl,
+            clean_diff,
+            uid,
+        )
+
+        for order_idx, opt in enumerate(clean_options, start=1):
+            await conn.execute(
+                """
+                INSERT INTO question_options (
+                    id, question_id, option_text, is_correct, order_index
+                ) VALUES (
+                    $1::uuid, $2::uuid, $3, $4, $5
+                );
+                """,
+                uuid.uuid4(),
+                question_id,
+                opt["text"],
+                opt["is_correct"],
+                order_idx,
+            )
+
+        return await _fetch_canonical_question_item(conn, tid, question_id)
+
+
+@router.patch(
+    "/questions/{question_id}",
+    status_code=status.HTTP_200_OK,
+    response_model=CanonicalQuestionItem,
+    summary="Editar una pregunta canónica existente del banco docente",
+)
+async def update_canonical_question(
+    question_id: str,
+    request: ManualQuestionUpdateRequest,
+    user: Annotated[AuthenticatedUser, Depends(get_current_user)],
+    pool: Annotated[asyncpg.Pool | None, Depends(get_database_pool)],
+) -> CanonicalQuestionItem:
+    """Allow an authorized teacher to update text, options, explanation, KC, or difficulty of a canonical question."""
+    tid, uid = _require_teacher_or_admin(user)
+    if pool is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/service-unavailable",
+                "title": "Base de Datos No Disponible",
+                "status": 503,
+                "detail": "La base de datos es obligatoria para actualizar preguntas.",
+                "code": "DATABASE_UNAVAILABLE",
+            },
+        )
+
+    try:
+        qid = uuid.UUID(question_id.strip())
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+                "title": "Pregunta No Encontrada",
+                "status": 404,
+                "detail": "Identificador de pregunta inválido.",
+                "code": "QUESTION_NOT_FOUND",
+            },
+        ) from exc
+
+    async with pool.acquire() as conn, conn.transaction():
+        existing_row = await conn.fetchrow(
+            """
+            SELECT q.id, q.knowledge_component_id, q.question_text,
+                   q.explanation, q.difficulty, q.is_active,
+                   u.course_id
+            FROM questions q
+            JOIN knowledge_components kc ON kc.id = q.knowledge_component_id
+            LEFT JOIN units u ON u.id = kc.unit_id
+            WHERE q.id = $1::uuid AND q.tenant_id = $2::uuid
+            FOR UPDATE OF q;
+            """,
+            qid,
+            tid,
+        )
+        if not existing_row:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail={
+                    "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+                    "title": "Pregunta No Encontrada",
+                    "status": 404,
+                    "detail": "La pregunta solicitada no existe o no pertenece a su institución.",
+                    "code": "QUESTION_NOT_FOUND",
+                },
+            )
+
+        existing_course_id: uuid.UUID | None = existing_row["course_id"]
+        if user.role == "teacher" and (
+            existing_course_id is None
+            or not await _teacher_has_course_access(conn, user, uid, existing_course_id)
+        ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                        "title": "Curso No Asignado",
+                        "status": 403,
+                        "detail": "El docente no tiene permisos sobre el curso propietario de esta pregunta.",
+                        "code": "COURSE_NOT_ASSIGNED",
+                    },
+                )
+
+        target_kcid: uuid.UUID = existing_row["knowledge_component_id"]
+        if request.knowledge_component_id is not None:
+            target_kcid, _kc_name, _unit_id, _course_id = await _resolve_authorized_kc(
+                conn=conn,
+                user=user,
+                tid=tid,
+                uid=uid,
+                kc_id_str=request.knowledge_component_id,
+            )
+
+        existing_opt_rows = await conn.fetch(
+            """
+            SELECT option_text, is_correct
+            FROM question_options
+            WHERE question_id = $1::uuid
+            ORDER BY order_index ASC;
+            """,
+            qid,
+        )
+        merged_options = (
+            [opt.model_dump() for opt in request.options]
+            if request.options is not None
+            else [
+                {"text": str(r["option_text"]), "is_correct": bool(r["is_correct"])}
+                for r in existing_opt_rows
+            ]
+        )
+        merged_text = (
+            request.question_text
+            if request.question_text is not None
+            else str(existing_row["question_text"])
+        )
+        merged_expl = (
+            request.explanation
+            if request.explanation is not None
+            else str(existing_row["explanation"])
+        )
+        merged_diff = (
+            request.difficulty
+            if request.difficulty is not None
+            else (float(existing_row["difficulty"]) if existing_row["difficulty"] is not None else 0.500)
+        )
+        merged_active = (
+            request.is_active if request.is_active is not None else bool(existing_row["is_active"])
+        )
+
+        clean_text, clean_expl, clean_options, clean_diff = _validate_canonical_question_content(
+            question_text=merged_text,
+            explanation=merged_expl,
+            options_dicts=merged_options,
+            difficulty=merged_diff,
+        )
+
+        await conn.execute(
+            """
+            UPDATE questions
+            SET knowledge_component_id = $3::uuid,
+                question_text = $4,
+                explanation = $5,
+                difficulty = $6,
+                is_active = $7
+            WHERE id = $1::uuid AND tenant_id = $2::uuid;
+            """,
+            qid,
+            tid,
+            target_kcid,
+            clean_text,
+            clean_expl,
+            clean_diff,
+            merged_active,
+        )
+
+        if request.options is not None:
+            await conn.execute(
+                "DELETE FROM question_options WHERE question_id = $1::uuid;",
+                qid,
+            )
+            for order_idx, opt in enumerate(clean_options, start=1):
+                await conn.execute(
+                    """
+                    INSERT INTO question_options (
+                        id, question_id, option_text, is_correct, order_index
+                    ) VALUES (
+                        $1::uuid, $2::uuid, $3, $4, $5
+                    );
+                    """,
+                    uuid.uuid4(),
+                    qid,
+                    opt["text"],
+                    opt["is_correct"],
+                    order_idx,
+                )
+
+        return await _fetch_canonical_question_item(conn, tid, qid)

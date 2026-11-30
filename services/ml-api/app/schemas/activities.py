@@ -229,6 +229,7 @@ class ActivityResultsResponse(BaseModel):
 
     activity_id: UUID
     activity_title: str
+    activity_type: ActivityType = ActivityType.FORMATIVE
     course_id: UUID
     course_name: str
     total_enrolled: int

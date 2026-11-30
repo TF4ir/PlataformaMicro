@@ -36,6 +36,7 @@ import json
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import jwt
@@ -711,22 +712,66 @@ async def test_create_job_rejects_unauthorized_course_in_storage_path() -> None:
 # ==============================================================================
 
 
-def test_model_registry_production_rejects_synthetic_without_empirical() -> None:
+def test_model_registry_production_rejects_synthetic_without_empirical(tmp_path: Path) -> None:
     original_env = settings.ENVIRONMENT
     try:
         settings.ENVIRONMENT = "production"
-        registry = RetentionModelRegistry()
-        model, meta, status = registry.get_active_model()
+        # Missing artifact path falls back safely
+        missing_registry = RetentionModelRegistry(artifacts_dir=tmp_path / "missing_artifacts")
+        model, meta, status = missing_registry.get_active_model()
 
         assert model is None
         assert meta is None
         assert status == ModelAvailabilityStatus.INSUFFICIENT_EMPIRICAL_DATA
+
+        # Uncalibrated generic synthetic marker is also strictly rejected in production
+        bad_active = tmp_path / "uncalibrated" / "active_model"
+        bad_active.mkdir(parents=True)
+        (bad_active / "weights.json").write_text(
+            json.dumps(
+                {
+                    "intercept": 0.0,
+                    "alpha_weights": [0.1, 0.1, 0.1, 0.05, 0.05],
+                    "beta_weights": [-0.1, -0.1, -0.1, -0.05, -0.05],
+                    "w_success_log": 0.3,
+                    "w_failure_log": -0.3,
+                    "w_spaced": 0.2,
+                    "decay_gamma": 0.2,
+                    "spacing_stability_gain": 0.2,
+                    "w_kc_diff": 0.5,
+                    "platt_a": 1.0,
+                    "platt_b": 0.0,
+                    "course_decay_overrides": {},
+                }
+            ),
+            encoding="utf-8",
+        )
+        (bad_active / "metadata.json").write_text(
+            json.dumps(
+                {
+                    "model_name": "Uncalibrated-Synthetic",
+                    "model_version": "0.1.0",
+                    "architecture": "calibrated_das3h",
+                    "training_data_origin": "synthetic",
+                    "requires_empirical_recalibration": True,
+                    "platt_a": 1.0,
+                    "platt_b": 0.0,
+                    "course_decay_overrides": {},
+                }
+            ),
+            encoding="utf-8",
+        )
+        uncal_registry = RetentionModelRegistry(artifacts_dir=tmp_path / "uncalibrated")
+        u_model, u_meta, u_status = uncal_registry.get_active_model()
+        assert u_model is None
+        assert u_meta is None
+        assert u_status == ModelAvailabilityStatus.INSUFFICIENT_EMPIRICAL_DATA
     finally:
         settings.ENVIRONMENT = original_env
 
 
 @pytest.mark.asyncio
-async def test_inference_service_labels_fallback_transparently() -> None:
+async def test_inference_service_labels_fallback_transparently(tmp_path: Path) -> None:
     original_env = settings.ENVIRONMENT
     try:
         settings.ENVIRONMENT = "production"
@@ -749,7 +794,10 @@ async def test_inference_service_labels_fallback_transparently() -> None:
         )
         mock_history_builder.fetch_student_kc_history = AsyncMock(return_value={kc_id: mock_summary})
 
-        service = RetentionInferenceService(history_builder=mock_history_builder)
+        service = RetentionInferenceService(
+            history_builder=mock_history_builder,
+            model_registry=RetentionModelRegistry(artifacts_dir=tmp_path / "missing_artifacts"),
+        )
         mock_pool = MagicMock()
         mock_pool.acquire = MagicMock()
         result = await service.get_student_retention_profile(

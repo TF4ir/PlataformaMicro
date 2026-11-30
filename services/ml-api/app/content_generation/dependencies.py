@@ -171,3 +171,8 @@ async def get_publication_service(
         job_repository=job_repo,
         draft_repository=draft_repo,
     )
+
+
+def get_question_generation_service() -> QuestionGenerationService:
+    """Dependency providing inline QuestionGenerationService with active LLM provider factory."""
+    return QuestionGenerationService(validation_service=DraftValidationService())

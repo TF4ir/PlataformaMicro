@@ -390,6 +390,18 @@ class GenerationContext(BaseModel):
     document_type: str = Field(
         default="pdf", description="Tipo de documento (pdf o pptx)"
     )
+    knowledge_component_id: str | None = Field(
+        default=None, description="ID del KC objetivo seleccionado por el docente"
+    )
+    knowledge_component_name: str | None = Field(
+        default=None, description="Nombre del KC objetivo seleccionado por el docente"
+    )
+    target_difficulty: float | None = Field(
+        default=None, ge=0.0, le=1.0, description="Dificultad objetivo opcional"
+    )
+    teacher_instructions: str | None = Field(
+        default=None, description="Instrucciones pedagógicas adicionales del docente"
+    )
 
 
 class LLMGenerationOutput(BaseModel):

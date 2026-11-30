@@ -10,6 +10,11 @@ from typing import Any
 
 import asyncpg
 
+from app.core.video_embed import (
+    ensure_has_structured_text,
+    extract_video_embed_dict,
+    normalize_content_body_with_video,
+)
 from app.schemas.adaptation import LearningOriginEnum
 from app.schemas.microcontents import (
     MicrocontentCreateRequest,
@@ -18,14 +23,93 @@ from app.schemas.microcontents import (
     MicrocontentUpdateRequest,
     RecordExposureRequest,
     RecordExposureResponse,
+    VideoEmbedMetadata,
 )
 
 logger = logging.getLogger(__name__)
 
 
+def _decode_content_body(raw_body: Any) -> dict[str, Any]:
+    if isinstance(raw_body, str):
+        try:
+            parsed = json.loads(raw_body)
+            return parsed if isinstance(parsed, dict) else {"raw": raw_body}
+        except (json.JSONDecodeError, TypeError, ValueError):
+            return {"raw": raw_body}
+    return dict(raw_body) if isinstance(raw_body, dict) else {}
+
+
+def _build_video_embed(body_dict: dict[str, Any]) -> VideoEmbedMetadata | None:
+    embed_dict = extract_video_embed_dict(body_dict)
+    return VideoEmbedMetadata(**embed_dict) if embed_dict is not None else None
+
+
 class MicrocontentRepository:
     def __init__(self, pool: asyncpg.Pool):
         self.pool = pool
+
+    async def _is_teacher_assigned_to_course(
+        self,
+        conn: asyncpg.Connection,
+        tenant_id: uuid.UUID,
+        teacher_id: uuid.UUID,
+        course_id: uuid.UUID | None,
+    ) -> bool:
+        if course_id is None:
+            return False
+        return bool(
+            await conn.fetchval(
+                """
+                SELECT EXISTS (
+                    SELECT 1
+                    FROM sections s
+                    WHERE s.course_id = $1
+                      AND s.tenant_id = $2
+                      AND s.teacher_id = $3
+                );
+                """,
+                course_id,
+                tenant_id,
+                teacher_id,
+            )
+        )
+
+    async def _resolve_kc_with_auth(
+        self,
+        conn: asyncpg.Connection,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        user_role: str,
+        kc_id: uuid.UUID,
+    ) -> asyncpg.Record:
+        kc_row = await conn.fetchrow(
+            """
+            SELECT kc.id AS kc_id,
+                   kc.name AS kc_name,
+                   kc.is_active AS kc_is_active,
+                   u.id AS unit_id,
+                   u.title AS unit_title,
+                   c.id AS course_id,
+                   c.name AS course_name
+            FROM knowledge_components kc
+            LEFT JOIN units u ON kc.unit_id = u.id
+            LEFT JOIN courses c ON u.course_id = c.id
+            WHERE kc.id = $1 AND kc.tenant_id = $2
+            """,
+            kc_id,
+            tenant_id,
+        )
+        if not kc_row:
+            raise KeyError(f"Knowledge Component {kc_id} not found in tenant.")
+        if user_role == "teacher":
+            has_access = await self._is_teacher_assigned_to_course(
+                conn, tenant_id, user_id, kc_row["course_id"]
+            )
+            if not has_access:
+                raise PermissionError(
+                    "No tienes secciones asignadas en el curso correspondiente a este componente de conocimiento."
+                )
+        return kc_row
 
     async def get_microcontent_by_id(
         self,
@@ -62,18 +146,54 @@ class MicrocontentRepository:
             if not row:
                 raise KeyError(f"Microcontent {microcontent_id} not found in tenant.")
 
-            # Visibility check
-            if user_role == "student" and not row["is_published"]:
-                raise PermissionError("This microcontent has not yet been published.")
+            if user_role == "student":
+                has_in_progress_rec = bool(
+                    await conn.fetchval(
+                        """
+                        SELECT EXISTS (
+                            SELECT 1
+                            FROM recommendations r
+                            WHERE r.student_id = $1
+                              AND r.tenant_id = $2
+                              AND r.microcontent_id = $3
+                              AND r.status = 'in_progress'::recommendation_status_enum
+                              AND (r.expires_at IS NULL OR r.expires_at > now())
+                        );
+                        """,
+                        user_id,
+                        tenant_id,
+                        microcontent_id,
+                    )
+                )
+                if not row["is_published"] and not has_in_progress_rec:
+                    raise PermissionError("This microcontent has not yet been published.")
+                is_enrolled = bool(
+                    await conn.fetchval(
+                        """
+                        SELECT EXISTS (
+                            SELECT 1
+                            FROM enrollments e
+                            JOIN sections s ON s.id = e.section_id
+                            WHERE e.student_id = $1
+                              AND e.tenant_id = $2
+                              AND s.course_id = $3
+                        );
+                        """,
+                        user_id,
+                        tenant_id,
+                        row["course_id"],
+                    )
+                )
+                if not is_enrolled and not has_in_progress_rec:
+                    raise PermissionError("No estás matriculado en el curso de este microcontenido.")
+            elif user_role == "teacher":
+                has_access = await self._is_teacher_assigned_to_course(
+                    conn, tenant_id, user_id, row["course_id"]
+                )
+                if not has_access:
+                    raise PermissionError("No tienes permiso para acceder a microcontenidos de otro curso.")
 
-            body_val = row["content_body"]
-            if isinstance(body_val, str):
-                try:
-                    body_val = json.loads(body_val)
-                except (json.JSONDecodeError, TypeError, ValueError):
-                    body_val = {"raw": body_val}
-            elif not isinstance(body_val, dict):
-                body_val = {}
+            body_val = _decode_content_body(row["content_body"])
 
             return MicrocontentDetailResponse(
                 id=row["id"],
@@ -87,6 +207,7 @@ class MicrocontentRepository:
                 title=row["title"],
                 content_type=row["content_type"],
                 content_body=body_val,
+                video_embed=_build_video_embed(body_val),
                 estimated_duration_seconds=row["estimated_duration_seconds"],
                 is_published=row["is_published"],
                 created_at=row["created_at"],
@@ -243,11 +364,15 @@ class MicrocontentRepository:
     async def list_microcontents(
         self,
         tenant_id: uuid.UUID,
+        *,
+        user_role: str = "admin",
+        user_id: uuid.UUID | None = None,
         course_id: uuid.UUID | None = None,
         unit_id: uuid.UUID | None = None,
         kc_id: uuid.UUID | None = None,
+        is_published: bool | None = None,
     ) -> list[MicrocontentListItem]:
-        """List microcontents matching tenant and optional curricular filters."""
+        """List microcontents scoped cleanly to authorized courses for students and teachers."""
         async with self.pool.acquire() as conn:
             query = """
                 SELECT 
@@ -255,11 +380,13 @@ class MicrocontentRepository:
                     m.tenant_id,
                     m.knowledge_component_id,
                     kc.name AS kc_name,
+                    c.id AS course_id,
                     u.title AS unit_title,
                     c.name AS course_name,
                     m.title,
                     m.content_type::text AS content_type,
                     m.estimated_duration_seconds,
+                    (m.content_body ? 'video_embed' AND COALESCE(m.content_body->'video_embed'->>'url', '') <> '') AS has_video,
                     m.is_published,
                     m.created_by,
                     m.created_at
@@ -271,6 +398,37 @@ class MicrocontentRepository:
             """
             params: list[Any] = [tenant_id]
             idx = 2
+
+            if user_role == "student":
+                if user_id is None:
+                    return []
+                query += " AND m.is_published = true"
+                query += (
+                    f" AND u.course_id IN ("
+                    f"SELECT s.course_id FROM enrollments e "
+                    f"JOIN sections s ON s.id = e.section_id "
+                    f"WHERE e.student_id = ${idx} AND e.tenant_id = $1)"
+                )
+                params.append(user_id)
+                idx += 1
+            elif user_role == "teacher":
+                if user_id is None:
+                    return []
+                query += (
+                    f" AND u.course_id IN ("
+                    f"SELECT s.course_id FROM sections s "
+                    f"WHERE s.teacher_id = ${idx} AND s.tenant_id = $1)"
+                )
+                params.append(user_id)
+                idx += 1
+                if is_published is not None:
+                    query += f" AND m.is_published = ${idx}"
+                    params.append(is_published)
+                    idx += 1
+            elif is_published is not None:
+                query += f" AND m.is_published = ${idx}"
+                params.append(is_published)
+                idx += 1
 
             if course_id:
                 query += f" AND c.id = ${idx}"
@@ -296,11 +454,13 @@ class MicrocontentRepository:
                     tenant_id=r["tenant_id"],
                     knowledge_component_id=r["knowledge_component_id"],
                     knowledge_component_name=r["kc_name"],
+                    course_id=r["course_id"],
                     unit_title=r["unit_title"],
                     course_name=r["course_name"],
                     title=r["title"],
                     content_type=r["content_type"],
                     estimated_duration_seconds=r["estimated_duration_seconds"],
+                    has_video=bool(r["has_video"]),
                     is_published=r["is_published"],
                     created_by=r["created_by"],
                     created_at=r["created_at"],
@@ -313,22 +473,17 @@ class MicrocontentRepository:
         tenant_id: uuid.UUID,
         creator_id: uuid.UUID,
         payload: MicrocontentCreateRequest,
+        user_role: str = "teacher",
     ) -> MicrocontentDetailResponse:
-        """Create draft microcontent."""
+        """Create microcontent after verifying KC ownership, structured text, and optional video URL."""
         async with self.pool.acquire() as conn:
-            kc_row = await conn.fetchrow(
-                """
-                SELECT kc.name AS kc_name, u.id AS unit_id, u.title AS unit_title, c.id AS course_id, c.name AS course_name
-                FROM knowledge_components kc
-                LEFT JOIN units u ON kc.unit_id = u.id
-                LEFT JOIN courses c ON u.course_id = c.id
-                WHERE kc.id = $1 AND kc.tenant_id = $2
-                """,
-                payload.knowledge_component_id,
-                tenant_id,
+            kc_row = await self._resolve_kc_with_auth(
+                conn=conn,
+                tenant_id=tenant_id,
+                user_id=creator_id,
+                user_role=user_role,
+                kc_id=payload.knowledge_component_id,
             )
-            if not kc_row:
-                raise KeyError(f"Knowledge Component {payload.knowledge_component_id} not found in tenant.")
 
             new_id = uuid.uuid4()
             now = datetime.now(UTC)
@@ -368,6 +523,7 @@ class MicrocontentRepository:
                 title=payload.title,
                 content_type=payload.content_type,
                 content_body=payload.content_body,
+                video_embed=_build_video_embed(payload.content_body),
                 estimated_duration_seconds=payload.estimated_duration_seconds,
                 is_published=payload.is_published,
                 created_at=now,
@@ -378,36 +534,95 @@ class MicrocontentRepository:
         tenant_id: uuid.UUID,
         microcontent_id: uuid.UUID,
         payload: MicrocontentUpdateRequest,
+        *,
+        user_id: uuid.UUID,
+        user_role: str = "teacher",
     ) -> MicrocontentDetailResponse:
-        """Update draft microcontent."""
+        """Update authored microcontent after validating ownership, structured text, and optional video URL."""
         async with self.pool.acquire() as conn:
             existing = await conn.fetchrow(
-                "SELECT * FROM microcontents WHERE id = $1 AND tenant_id = $2",
+                """
+                SELECT m.*, u.course_id AS course_id
+                FROM microcontents m
+                JOIN knowledge_components kc ON m.knowledge_component_id = kc.id
+                LEFT JOIN units u ON kc.unit_id = u.id
+                WHERE m.id = $1 AND m.tenant_id = $2
+                """,
                 microcontent_id,
                 tenant_id,
             )
             if not existing:
                 raise KeyError(f"Microcontent {microcontent_id} not found.")
 
+            if user_role == "teacher":
+                has_access = await self._is_teacher_assigned_to_course(
+                    conn, tenant_id, user_id, existing["course_id"]
+                )
+                if not has_access:
+                    raise PermissionError(
+                        "No tienes permiso para editar microcontenidos de cursos no asignados."
+                    )
+
+            target_kc_id = (
+                payload.knowledge_component_id
+                if payload.knowledge_component_id is not None
+                else existing["knowledge_component_id"]
+            )
+            if payload.knowledge_component_id is not None:
+                await self._resolve_kc_with_auth(
+                    conn=conn,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    user_role=user_role,
+                    kc_id=payload.knowledge_component_id,
+                )
+
             title = payload.title if payload.title is not None else existing["title"]
             ctype = payload.content_type if payload.content_type is not None else existing["content_type"]
-            body_val = payload.content_body if payload.content_body is not None else existing["content_body"]
-            body_json = json.dumps(body_val) if isinstance(body_val, dict) else body_val
-            duration = payload.estimated_duration_seconds if payload.estimated_duration_seconds is not None else existing["estimated_duration_seconds"]
+            duration = (
+                payload.estimated_duration_seconds
+                if payload.estimated_duration_seconds is not None
+                else existing["estimated_duration_seconds"]
+            )
+            next_published = (
+                payload.is_published
+                if payload.is_published is not None
+                else existing["is_published"]
+            )
+
+            existing_body = _decode_content_body(existing["content_body"])
+            raw_next_body = (
+                dict(payload.content_body)
+                if payload.content_body is not None
+                else existing_body
+            )
+            normalized_body = normalize_content_body_with_video(
+                raw_next_body,
+                video_url=payload.video_url,
+                video_duration_seconds=payload.video_duration_seconds,
+            )
+            if next_published and len(title.strip()) < 3:
+                raise ValueError("El título debe tener al menos 3 caracteres antes de publicar.")
+
+            body_json = json.dumps(normalized_body)
 
             await conn.execute(
                 """
                 UPDATE microcontents
-                SET title = $1,
-                    content_type = $2::content_type_enum,
-                    content_body = $3::jsonb,
-                    estimated_duration_seconds = $4
-                WHERE id = $5 AND tenant_id = $6
+                SET knowledge_component_id = $1,
+                    title = $2,
+                    content_type = $3::content_type_enum,
+                    content_body = $4::jsonb,
+                    estimated_duration_seconds = $5,
+                    is_published = $6
+                WHERE id = $7 AND tenant_id = $8
                 """,
+                target_kc_id,
                 title,
                 ctype,
                 body_json,
                 duration,
+                next_published,
                 microcontent_id,
                 tenant_id,
             )
@@ -415,28 +630,70 @@ class MicrocontentRepository:
             return await self.get_microcontent_by_id(
                 tenant_id=tenant_id,
                 microcontent_id=microcontent_id,
-                user_role="teacher",
-                user_id=existing["created_by"],
+                user_role=user_role,
+                user_id=user_id,
             )
 
     async def publish_microcontent(
         self,
         tenant_id: uuid.UUID,
         microcontent_id: uuid.UUID,
+        *,
+        user_id: uuid.UUID,
+        user_role: str = "teacher",
     ) -> MicrocontentDetailResponse:
-        """Publish microcontent making it available to enrolled students."""
+        """Validate publication invariants and publish microcontent to enrolled students."""
         async with self.pool.acquire() as conn:
-            res = await conn.execute(
-                "UPDATE microcontents SET is_published = true WHERE id = $1 AND tenant_id = $2",
+            existing = await conn.fetchrow(
+                """
+                SELECT m.*, kc.is_active AS kc_is_active, u.course_id AS course_id
+                FROM microcontents m
+                JOIN knowledge_components kc ON m.knowledge_component_id = kc.id
+                LEFT JOIN units u ON kc.unit_id = u.id
+                WHERE m.id = $1 AND m.tenant_id = $2
+                """,
                 microcontent_id,
                 tenant_id,
             )
-            if res != "UPDATE 1":
+            if not existing:
                 raise KeyError(f"Microcontent {microcontent_id} not found.")
+
+            if user_role == "teacher":
+                has_access = await self._is_teacher_assigned_to_course(
+                    conn, tenant_id, user_id, existing["course_id"]
+                )
+                if not has_access:
+                    raise PermissionError(
+                        "No tienes permiso para publicar microcontenidos de cursos no asignados."
+                    )
+
+            title = (existing["title"] or "").strip()
+            if len(title) < 3:
+                raise ValueError("El microcontenido requiere un título válido antes de publicarse.")
+            if not existing["kc_is_active"]:
+                raise ValueError("El componente de conocimiento asociado no está activo.")
+            if (existing["estimated_duration_seconds"] or 0) <= 0:
+                raise ValueError("La duración estimada debe ser mayor a 0 segundos.")
+
+            body_dict = _decode_content_body(existing["content_body"])
+            ensure_has_structured_text(body_dict)
+            normalized_body = normalize_content_body_with_video(body_dict)
+
+            await conn.execute(
+                """
+                UPDATE microcontents
+                SET is_published = true,
+                    content_body = $1::jsonb
+                WHERE id = $2 AND tenant_id = $3
+                """,
+                json.dumps(normalized_body),
+                microcontent_id,
+                tenant_id,
+            )
 
             return await self.get_microcontent_by_id(
                 tenant_id=tenant_id,
                 microcontent_id=microcontent_id,
-                user_role="teacher",
-                user_id=uuid.uuid4(),
+                user_role=user_role,
+                user_id=user_id,
             )
