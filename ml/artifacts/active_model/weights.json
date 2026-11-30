@@ -1,0 +1,28 @@
+{
+  "architecture": "calibrated_das3h",
+  "model_version": "2.0.0",
+  "intercept": 0.02285,
+  "alpha_weights": [
+    0.132227,
+    0.132227,
+    0.019923,
+    0.019923,
+    0.019923
+  ],
+  "beta_weights": [
+    -0.057388,
+    -0.057388,
+    -0.057388,
+    -0.057388,
+    -0.057388
+  ],
+  "w_success_log": 0.148464,
+  "w_failure_log": -0.15,
+  "w_spaced": 0.23738,
+  "decay_gamma": 0.195174,
+  "spacing_stability_gain": 0.1,
+  "w_kc_diff": 0.464599,
+  "platt_a": 0.761107,
+  "platt_b": 0.287744,
+  "course_decay_overrides": {}
+}

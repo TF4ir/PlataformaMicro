@@ -106,6 +106,7 @@ class RecommendationItemResponse(BaseModel):
     linked_activity_id: uuid.UUID | None = None
     policy_version: str | None = "1.0.0"
     model_version: str | None = None
+    predicted_forgetting_time_seconds: float | None = None
     created_at: datetime
     started_at: datetime | None = None
     scheduled_for: datetime | None = None
@@ -161,6 +162,9 @@ class EvaluationResultItem(BaseModel):
         description="One of: 'recommended', 'cooldown_active', 'retention_sufficient', 'no_content_available', 'fallback_applied'",
     )
     recommendation_id: uuid.UUID | None = None
+    selection_method: RecommendationMethodEnum | None = None
+    model_version: str | None = None
+    predicted_forgetting_time_seconds: float | None = None
     reason: str
 
 

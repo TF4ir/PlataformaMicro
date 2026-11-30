@@ -38,9 +38,9 @@ class HalfLifeRegressionModel(TemporalRetentionModel):
         self,
         base_half_life_days: float = 1.5,     # Initial half-life with zero prior practice (~36h)
         theta_success: float = 0.55,          # Extension of log2(half_life) per successful recall
-        theta_failure: float = 0.10,          # Extension per failure (slight testing effect even on error)
-        theta_volume: float = 0.20,           # Bonus for total repetitions log2(1 + N)
-        version: str = "1.0.0",
+        theta_failure: float = -0.35,         # Coherent penalty on log2(half_life) per failure
+        theta_volume: float = 0.10,           # Mild repetition bonus bounded below |theta_failure|
+        version: str = "1.1.0",
     ) -> None:
         super().__init__(name="Half-Life-Regression", version=version)
         self.base_half_life_days = base_half_life_days
@@ -71,13 +71,12 @@ class HalfLifeRegressionModel(TemporalRetentionModel):
         kcs = {ev.kc_id for ev in interactions}
         for kc_id in kcs:
             kc_events = [ev for ev in interactions if ev.kc_id == kc_id]
-            if len(kc_events) >= 5:
-                acc = sum(ev.is_correct for ev in kc_events) / len(kc_events)
-                # Lower accuracy -> higher beta_k -> shorter half-life
-                beta_k = (0.50 - acc) * 1.5
-                self.kc_difficulties[kc_id] = float(np.clip(beta_k, -2.0, 2.0))
-            else:
-                self.kc_difficulties[kc_id] = 0.0
+            n_ev = len(kc_events)
+            acc = sum(ev.is_correct for ev in kc_events) / n_ev
+            # Empirical Bayes shrinkage applied continuously for N >= 1 (no N=5 discontinuity)
+            shrinkage = n_ev / (n_ev + 3.0)
+            beta_k = (0.50 - acc) * 1.5 * shrinkage
+            self.kc_difficulties[kc_id] = float(np.clip(beta_k, -2.0, 2.0))
 
         return self
 
@@ -127,7 +126,20 @@ class HalfLifeRegressionModel(TemporalRetentionModel):
 
         h_sec = self.estimate_half_life_seconds(kc_id, s_count, f_count)
 
-        delta = max(0.0, delta_seconds)
+        # Include actual elapsed time from last interaction (anchored on last success when present)
+        # to reference_time so delta_seconds=0.0 reflects real elapsed forgetting time.
+        base_elapsed = 0.0
+        if reference_time is not None and relevant:
+            success_times = [ev.event_timestamp for ev in relevant if ev.is_correct == 1]
+            if success_times:
+                base_elapsed = max(0.0, (reference_time - max(success_times)).total_seconds())
+            else:
+                # No successes yet -> penalize initial retention proportionally to failure count
+                base_elapsed = max(
+                    0.0, (reference_time - max(ev.event_timestamp for ev in relevant)).total_seconds()
+                ) + f_count * 0.5 * 86400.0
+
+        delta = base_elapsed + max(0.0, delta_seconds)
         power = -delta / h_sec
 
         # Stable calculation of 2^power
@@ -149,8 +161,8 @@ class HalfLifeRegressionModel(TemporalRetentionModel):
     ) -> float | None:
         """Exact closed-form analytical inversion for critical forgetting time.
 
-        2^(-delta / h) = tau
-        => delta = -h * log2(tau) = h * (ln(1 / tau) / ln(2))
+        2^(-(base_elapsed + delta) / h) = tau
+        => delta = max(0.0, -h * log2(tau) - base_elapsed)
         """
         if tau >= 1.0:
             return 0.0
@@ -169,9 +181,19 @@ class HalfLifeRegressionModel(TemporalRetentionModel):
 
         h_sec = self.estimate_half_life_seconds(kc_id, s_count, f_count)
 
-        # Closed-form solution
+        base_elapsed = 0.0
+        if reference_time is not None and relevant:
+            success_times = [ev.event_timestamp for ev in relevant if ev.is_correct == 1]
+            if success_times:
+                base_elapsed = max(0.0, (reference_time - max(success_times)).total_seconds())
+            else:
+                base_elapsed = max(
+                    0.0, (reference_time - max(ev.event_timestamp for ev in relevant)).total_seconds()
+                ) + f_count * 0.5 * 86400.0
+
+        # Closed-form solution relative to reference_time
         log2_tau = math.log2(tau)
-        delta_crit = -h_sec * log2_tau
+        delta_crit = -h_sec * log2_tau - base_elapsed
 
         if delta_crit > max_horizon_seconds:
             return None

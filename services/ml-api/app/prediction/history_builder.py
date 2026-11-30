@@ -38,6 +38,14 @@ def _parse_metadata(val: Any) -> dict[str, Any]:
     return {}
 
 
+def _opt_row_value(row: Any, key: str, default: Any = None) -> Any:
+    """Safely read an optional column from either asyncpg.Record or dict stubs."""
+    try:
+        return row[key]
+    except (KeyError, IndexError):
+        return default
+
+
 @dataclass
 class UnifiedInteractionRecord:
     """Raw unified interaction event from PostgreSQL."""
@@ -53,6 +61,7 @@ class UnifiedInteractionRecord:
     question_difficulty: float
     is_delayed_assessment: bool = False
     metadata: dict[str, Any] = field(default_factory=dict)
+    question_id: uuid.UUID | None = None
 
 
 @dataclass
@@ -71,6 +80,7 @@ class StudentKCHistorySummary:
     last_retrieval_at: datetime | None
     last_interaction_at: datetime | None
     interaction_events: list[StudentInteractionEvent] = field(default_factory=list)
+    course_id: uuid.UUID | None = None
 
 
 class UnifiedHistoryBuilder:
@@ -100,8 +110,10 @@ class UnifiedHistoryBuilder:
                 SELECT DISTINCT 
                     kc.id AS kc_id,
                     kc.name AS kc_name,
-                    kc.difficulty_prior
+                    kc.difficulty_prior,
+                    u_kc.course_id AS course_id
                 FROM knowledge_components kc
+                LEFT JOIN units u_kc ON u_kc.id = kc.unit_id
                 WHERE kc.id IN (
                     SELECT kc2.id
                     FROM enrollments e
@@ -126,14 +138,19 @@ class UnifiedHistoryBuilder:
             kc_query += " ORDER BY kc.name ASC, kc.id ASC"
 
             kc_rows = await conn.fetch(kc_query, *params)
-            kc_map: dict[uuid.UUID, tuple[str, float]] = {
-                r["kc_id"]: (r["kc_name"], float(r["difficulty_prior"])) for r in kc_rows
+            kc_map: dict[uuid.UUID, tuple[str, float, uuid.UUID | None]] = {
+                r["kc_id"]: (
+                    r["kc_name"],
+                    float(r["difficulty_prior"]),
+                    _opt_row_value(r, "course_id"),
+                )
+                for r in kc_rows
             }
 
             if not kc_map:
                 return {}
 
-            # 2. Query content_exposure_events (strictly causal: event_timestamp <= reference_time)
+            # 2. Query content_exposure_events (strictly causal: event_timestamp < reference_time)
             exposure_sql = """
                 SELECT 
                     id,
@@ -148,7 +165,7 @@ class UnifiedHistoryBuilder:
                     false AS is_delayed_assessment,
                     metadata
                 FROM content_exposure_events
-                WHERE student_id = $1 AND tenant_id = $2 AND event_timestamp <= $3
+                WHERE student_id = $1 AND tenant_id = $2 AND event_timestamp < $3
             """
             exp_params: list[Any] = [student_id, tenant_id, reference_time]
             if knowledge_component_id is not None:
@@ -157,10 +174,11 @@ class UnifiedHistoryBuilder:
 
             exposure_rows = await conn.fetch(exposure_sql, *exp_params)
 
-            # 3. Query answer_events (strictly causal: event_timestamp <= reference_time)
+            # 3. Query answer_events (strictly causal: event_timestamp < reference_time)
             answer_sql = """
                 SELECT 
                     ae.id,
+                    ae.question_id,
                     ae.event_timestamp,
                     ae.event_timestamp AS created_at,
                     'retrieval' AS event_category,
@@ -174,7 +192,7 @@ class UnifiedHistoryBuilder:
                 FROM answer_events ae
                 LEFT JOIN questions q ON ae.question_id = q.id
                 LEFT JOIN activities act ON ae.activity_id = act.id
-                WHERE ae.student_id = $1 AND ae.tenant_id = $2 AND ae.event_timestamp <= $3
+                WHERE ae.student_id = $1 AND ae.tenant_id = $2 AND ae.event_timestamp < $3
             """
             ans_params: list[Any] = [student_id, tenant_id, reference_time]
             if knowledge_component_id is not None:
@@ -183,9 +201,11 @@ class UnifiedHistoryBuilder:
 
             answer_rows = await conn.fetch(answer_sql, *ans_params)
 
-        # 4. Merge and sort deterministically
+        # 4. Merge and sort deterministically (and enforce strict causal cutoff defensively)
         all_records: list[UnifiedInteractionRecord] = []
         for r in exposure_rows:
+            if r["event_timestamp"] >= reference_time:
+                continue
             all_records.append(
                 UnifiedInteractionRecord(
                     id=r["id"],
@@ -199,10 +219,13 @@ class UnifiedHistoryBuilder:
                     question_difficulty=float(r["question_difficulty"] or 0.50),
                     is_delayed_assessment=r["is_delayed_assessment"],
                     metadata=_parse_metadata(r["metadata"]),
+                    question_id=None,
                 )
             )
 
         for r in answer_rows:
+            if r["event_timestamp"] >= reference_time:
+                continue
             all_records.append(
                 UnifiedInteractionRecord(
                     id=r["id"],
@@ -216,6 +239,7 @@ class UnifiedHistoryBuilder:
                     question_difficulty=float(r["question_difficulty"] or 0.50),
                     is_delayed_assessment=r["is_delayed_assessment"],
                     metadata=_parse_metadata(r["metadata"]),
+                    question_id=_opt_row_value(r, "question_id"),
                 )
             )
 
@@ -224,7 +248,7 @@ class UnifiedHistoryBuilder:
 
         # 5. Group by KC and compute metrics
         summaries: dict[uuid.UUID, StudentKCHistorySummary] = {}
-        for kc_id, (kc_name, diff_prior) in kc_map.items():
+        for kc_id, (kc_name, diff_prior, course_id) in kc_map.items():
             kc_records = [rec for rec in all_records if rec.knowledge_component_id == kc_id]
 
             exp_count = sum(1 for r in kc_records if r.event_category == "exposure")
@@ -249,7 +273,7 @@ class UnifiedHistoryBuilder:
                             event_id=rec.id,
                             student_id_pseudo=str(student_id),
                             kc_id=str(kc_id),
-                            question_id=str(rec.id),
+                            question_id=str(rec.question_id or rec.id),
                             event_timestamp=rec.event_timestamp,
                             is_correct=1 if rec.is_correct else 0,
                             response_time_seconds=max(0.1, rec.duration_seconds),
@@ -271,6 +295,7 @@ class UnifiedHistoryBuilder:
                 last_retrieval_at=last_ret,
                 last_interaction_at=last_any,
                 interaction_events=interaction_events,
+                course_id=course_id,
             )
 
         return summaries
