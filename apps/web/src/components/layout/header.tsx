@@ -118,7 +118,7 @@ export function Header() {
           <span className="hidden md:inline text-xs font-semibold text-slate-800 max-w-[140px] truncate">
             {userName}
           </span>
-          <ChevronDown className="h-3.5 w-3.5 text-slate-400 flex-shrink-0" />
+          <ChevronDown className="h-3.5 w-3.5 text-slate-600 flex-shrink-0" />
         </button>
 
         {menuOpen && (

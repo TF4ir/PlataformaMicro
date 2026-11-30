@@ -35,6 +35,50 @@ const buttonVariants = cva(
   }
 );
 
+function mergeRefs<T>(...refs: Array<React.Ref<T> | undefined>) {
+  return (node: T | null) => {
+    for (const ref of refs) {
+      if (!ref) continue;
+      if (typeof ref === "function") {
+        ref(node);
+      } else {
+        (ref as React.MutableRefObject<T | null>).current = node;
+      }
+    }
+  };
+}
+
+type SlotProps = React.HTMLAttributes<HTMLElement> & {
+  children?: React.ReactNode;
+};
+
+/**
+ * Minimal Slot implementation for `asChild`.
+ *
+ * Renders the single child element instead of its own wrapper, merging the
+ * button classes/handlers onto it. This keeps navigation links as real
+ * anchors (`<a>`) without nesting a `<button>` inside them.
+ */
+const Slot = React.forwardRef<HTMLElement, SlotProps>(function Slot(
+  { children, ...slotProps },
+  forwardedRef
+) {
+  if (!React.isValidElement(children)) {
+    return null;
+  }
+
+  const child = children as React.ReactElement<Record<string, unknown>>;
+  const childProps = child.props;
+  const childRef = (child as unknown as { ref?: React.Ref<HTMLElement> }).ref;
+
+  return React.cloneElement(child, {
+    ...slotProps,
+    ...childProps,
+    className: cn(slotProps.className, childProps.className as string),
+    ref: mergeRefs<HTMLElement>(forwardedRef, childRef),
+  });
+});
+
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
     VariantProps<typeof buttonVariants> {
@@ -42,10 +86,20 @@ export interface ButtonProps
 }
 
 const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
-  ({ className, variant, size, asChild = false, ...props }, ref) => {
+  ({ className, variant, size, asChild = false, type, ...props }, ref) => {
+    const classes = cn(buttonVariants({ variant, size, className }));
+
+    if (asChild) {
+      // The child element (usually <Link>) owns the semantics and the `ref`.
+      return (
+        <Slot ref={ref as React.Ref<HTMLElement>} className={classes} {...props} />
+      );
+    }
+
     return (
       <button
-        className={cn(buttonVariants({ variant, size, className }))}
+        type={type ?? "button"}
+        className={classes}
         ref={ref}
         {...props}
       />

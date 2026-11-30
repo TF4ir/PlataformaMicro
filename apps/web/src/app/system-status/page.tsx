@@ -315,7 +315,7 @@ export default function SystemStatusPage() {
               ? `Sin medición: ${NOT_MEASURED_TEXT}`
               : `Medición local del navegador`}
           </span>
-          <span className="text-slate-400">{UNAVAILABLE_TEXT} para datos no consultados.</span>
+          <span className="text-slate-600">{UNAVAILABLE_TEXT} para datos no consultados.</span>
         </div>
       </Card>
     </div>
