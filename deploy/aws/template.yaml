@@ -44,9 +44,9 @@ Parameters:
 
   Timeout:
     Type: Number
-    Default: 30
+    Default: 60
     MinValue: 3
-    MaxValue: 60
+    MaxValue: 120
 
   Environment:
     Type: String
@@ -69,8 +69,8 @@ Parameters:
 
   LlmModelId:
     Type: String
-    Default: ""
-    Description: Optional LLM model override (e.g. gemini-2.0-flash or gpt-4o-mini).
+    Default: gemini-3.5-flash-lite
+    Description: Optional LLM model override (e.g. gemini-3.5-flash-lite or gpt-4o-mini).
 
   GeminiApiKey:
     Type: String
@@ -196,6 +196,9 @@ Resources:
           GEMINI_API_KEY: !Ref GeminiApiKey
           OPENAI_API_KEY: !Ref OpenaiApiKey
           ALLOW_MOCK_LLM_IN_PRODUCTION: !Ref AllowMockLlmInProduction
+          # Keep total retry budget (max 2 calls x 25s + backoff) safely below Lambda Timeout (60s)
+          LLM_TIMEOUT_SECONDS: "25"
+          LLM_MAX_RETRIES: "1"
 
           # AWS Lambda Web Adapter settings
           PORT: "8000"

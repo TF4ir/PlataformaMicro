@@ -53,7 +53,7 @@ description: Controlled production release protocol for PlataformaMicro covering
 3. **Pre-flight SQL obligatorio (antes de entregar los scripts):**
    - Inspeccionar con `SELECT` únicamente:
      - Valores actuales de ENUMs afectados en `pg_enum` / `pg_type`.
-     - Existencia de tipos/columnas previas en `pg_type` e `information_schema.columns`.
+     - Existencia de tipos/columnas previas en `pg_type` e `information_schema.columns` (nota operativa: en `public.recommendations`, la columna canónica de KC es `knowledge_component_id`, no `target_kc_id`).
      - Conteo de filas actuales en las tablas afectadas para validar compatibilidad de valores `DEFAULT`.
      - **Chequeo de unicidad obligatorio** (si se creará algún índice único parcial, verificar `0` duplicados activos antes de migrar).
 4. **Regla PostgreSQL `ERROR 55P04` (transacciones separadas para ENUMs):**
@@ -105,15 +105,18 @@ Ejecutar **antes** del merge a `main`, usando exclusivamente el perfil `platmicr
        SupabaseUrl=https://oqjahhbqcethwgpufgnm.supabase.co \
        CorsOrigins=https://plataformamicro.fabriziovalerio-c.workers.dev \
        MemorySize=1024 \
-       Timeout=30 \
-       Environment=production
+       Timeout=60 \
+       Environment=production \
+       LlmProvider=<LLM_PROVIDER> \
+       LlmModelId=<VALIDATED_LLM_MODEL_ID>
    ```
+   *(Antes de desplegar cambios de `content_generation`, confirmar que `LlmModelId` coincida exactamente con un modelo vigente del proveedor y que `Timeout >= 60` sea superior al presupuesto de timeout interno + reintentos del cliente LLM.)*
 4. **Verificación inmediata del backend desplegado:**
-   - Confirmar `StackStatus == UPDATE_COMPLETE` y `DB_POOL_MAX_SIZE >= 2` en el template activo:
+   - Confirmar `StackStatus == UPDATE_COMPLETE`, `DB_POOL_MAX_SIZE >= 2` y parámetros vigentes (`LlmProvider`, `LlmModelId`, `Timeout`) en CloudFormation (sin imprimir valores `NoEcho`):
      ```bash
      AWS_PROFILE=platmicro-deployer aws cloudformation describe-stacks \
        --stack-name nexo-mvp-ml-api --region us-east-2 \
-       --query 'Stacks[0].{Status:StackStatus,Outputs:Outputs}'
+       --query 'Stacks[0].{Status:StackStatus,Outputs:Outputs,Parameters:Parameters[?ParameterKey!=`GeminiApiKey` && ParameterKey!=`OpenaiApiKey`]}'
      ```
    - Probar salud (considerar arranque en frío de ~7–8s) y contrato OpenAPI publicado:
      ```bash
@@ -122,6 +125,7 @@ Ejecutar **antes** del merge a `main`, usando exclusivamente el perfil `platmicr
      curl -sS https://54wsiki2ruyk2r5l3xvasykqo40oxokx.lambda-url.us-east-2.on.aws/openapi.json \
        | python3 -c "import sys,json; d=json.load(sys.stdin); print('paths:', len(d.get('paths',{})), 'schemas:', len(d.get('components',{}).get('schemas',{})))"
      ```
+   - Si el release modifica `content_generation` / proveedor LLM, verificar que `/api/v1/content-generation/jobs/from-text` esté publicado en `/openapi.json` y validar que la llamada al proveedor no falle silenciosamente (ej. prueba controlada con cuenta QA sintética o verificación de errores RFC 7807 sin secretos).
 
 ---
 
@@ -160,6 +164,7 @@ Ejecutar **sin datos reales de estudiantes**:
      done
      ```
 2. **Frontend Cloudflare Workers (`https://plataformamicro.fabriziovalerio-c.workers.dev`):**
+   - Usar siempre `curl -sI` con un `User-Agent` estándar (ej. `-A "Mozilla/5.0 PlataformaMicro-SmokeCheck/1.0"`). Evitar `urllib` en Python sin `User-Agent`, ya que el WAF de Cloudflare Workers devuelve `403` edge falso negativo:
    - `/` -> `307 /login`
    - `/login` -> `200`
    - `/system-status` -> `307 /login?redirect=%2Fsystem-status`

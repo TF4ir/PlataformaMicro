@@ -1,6 +1,17 @@
 """Central application settings and environment configuration."""
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+def strip_optional_quotes(value: object) -> str:
+    """Trim whitespace and matching accidental quotes from env string values."""
+    if value is None:
+        return ""
+    cleaned = str(value).strip()
+    if len(cleaned) >= 2 and cleaned[0] == cleaned[-1] and cleaned[0] in ("'", '"'):
+        cleaned = cleaned[1:-1].strip()
+    return cleaned
 
 
 class Settings(BaseSettings):
@@ -53,13 +64,24 @@ class Settings(BaseSettings):
 
     # LLM Provider Configuration
     LLM_PROVIDER: str = "mock"  # "mock" | "gemini" | "openai"
-    LLM_MODEL_ID: str = ""
+    LLM_MODEL_ID: str = "gemini-3.5-flash-lite"
     GEMINI_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
     ALLOW_MOCK_LLM_IN_PRODUCTION: bool = False
-    LLM_TIMEOUT_SECONDS: float = 30.0
-    LLM_MAX_RETRIES: int = 3
+    LLM_TIMEOUT_SECONDS: float = 25.0
+    LLM_MAX_RETRIES: int = 1
     LLM_MAX_OUTPUT_TOKENS: int = 4096
+
+    @field_validator(
+        "LLM_PROVIDER",
+        "LLM_MODEL_ID",
+        "GEMINI_API_KEY",
+        "OPENAI_API_KEY",
+        mode="before",
+    )
+    @classmethod
+    def _sanitize_llm_env_strings(cls, value: object) -> str:
+        return strip_optional_quotes(value)
 
 
 settings = Settings()

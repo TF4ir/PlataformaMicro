@@ -111,6 +111,34 @@ export function formatInlineGenerationError(err: unknown): string {
   ) {
     return message || "El archivo no es un PDF/PPTX válido o no pudo leerse de forma segura.";
   }
+  if (code === "LLM_AUTH_ERROR" || code === "PROVIDER_AUTHENTICATION_ERROR") {
+    return "La credencial del proveedor IA no es válida o no tiene permisos activos. Contacta al administrador o usa 'Crear pregunta manual'.";
+  }
+  if (code === "LLM_MODEL_UNAVAILABLE") {
+    return "El modelo IA configurado no está disponible actualmente. Verifica la configuración del servicio o usa 'Crear pregunta manual'.";
+  }
+  if (
+    code === "LLM_RATE_LIMITED" ||
+    code === "PROVIDER_RATE_LIMIT_EXCEEDED" ||
+    status === 429
+  ) {
+    return "Se alcanzó temporalmente el límite de solicitudes del proveedor IA. Intenta nuevamente en unos segundos.";
+  }
+  if (code === "LLM_TIMEOUT" || code === "PROVIDER_TIMEOUT" || status === 504) {
+    return "La generación IA superó el tiempo límite de espera. Intenta con menos preguntas o un texto más breve.";
+  }
+  if (
+    code === "LLM_INVALID_RESPONSE" ||
+    code === "PROVIDER_RESPONSE_FORMAT_ERROR"
+  ) {
+    return "El proveedor IA devolvió una respuesta incompleta o con formato inválido. Intenta nuevamente o reduce la cantidad de preguntas.";
+  }
+  if (code === "CONTENT_GENERATION_UNAVAILABLE" || status === 503) {
+    return (
+      message ||
+      "La generación automática con IA no está configurada en este entorno. Usa 'Crear pregunta manual'."
+    );
+  }
   if (message.trim().length > 0) {
     return message;
   }

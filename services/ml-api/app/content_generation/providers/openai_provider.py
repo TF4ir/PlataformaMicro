@@ -40,7 +40,7 @@ from app.content_generation.schemas.generated_questions import (
     GenerationContext,
     LLMGenerationOutput,
 )
-from app.core.config import settings
+from app.core.config import settings, strip_optional_quotes
 
 logger = logging.getLogger(__name__)
 
@@ -82,16 +82,21 @@ class OpenAIQuestionGenerationProvider(QuestionGenerationProvider):
             max_concurrency: Maximum concurrent generation requests.
         """
         env_key = os.getenv("OPENAI_API_KEY") or getattr(settings, "OPENAI_API_KEY", "")
-        resolved_key = (api_key if api_key is not None else env_key) or ""
+        resolved_key = strip_optional_quotes(api_key if api_key is not None else env_key)
 
-        if client is None and not resolved_key.strip():
+        if client is None and not resolved_key:
             raise InvalidProviderConfigurationError(
                 message_safe="No se encontró una clave de API válida para OpenAI (OPENAI_API_KEY).",
                 details={"provider": self.provider_name},
             )
 
-        env_model = os.getenv("LLM_MODEL_ID") or getattr(settings, "LLM_MODEL_ID", "") or "gpt-6-luna"
-        self.model_id = (model_id or env_model).strip()
+        raw_env_model = strip_optional_quotes(os.getenv("LLM_MODEL_ID"))
+        settings_model = strip_optional_quotes(getattr(settings, "LLM_MODEL_ID", ""))
+        fallback_settings_model = (
+            "" if settings_model.startswith("gemini-") else settings_model
+        )
+        env_model = raw_env_model or fallback_settings_model or "gpt-6-luna"
+        self.model_id = strip_optional_quotes(model_id) or env_model
 
         env_timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", str(getattr(settings, "LLM_TIMEOUT_SECONDS", 30.0))))
         self.timeout_seconds = timeout_seconds if timeout_seconds is not None else env_timeout
