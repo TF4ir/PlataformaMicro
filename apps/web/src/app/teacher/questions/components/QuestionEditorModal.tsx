@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useId, useState } from "react";
 import {
   X,
   CheckCircle2,
@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { AccessibleModal } from "@/components/ui/modal";
 import {
   QuestionDraftItem,
   QuestionOptionDraft,
@@ -71,6 +72,7 @@ export function QuestionEditorModal({
   onApprove,
   onReject,
 }: QuestionEditorModalProps) {
+  const uid = useId();
   // Form fields
   const [questionText, setQuestionText] = useState("");
   const [options, setOptions] = useState<QuestionOptionDraft[]>([]);
@@ -274,17 +276,23 @@ export function QuestionEditorModal({
   const selectedKcName = knowledgeComponents.find((k) => k.id === selectedKcId)?.name || draft.suggested_kc_name;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in overflow-y-auto">
-      <div className="bg-white rounded-2xl max-w-6xl w-full max-h-[94vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden my-auto">
+    <AccessibleModal
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy={`${uid}-dialog-title`}
+      closeDisabled={isSaving || isApproving}
+      backdropClassName="p-2 sm:p-4 overflow-y-auto"
+      panelClassName="max-w-6xl w-full max-h-[94vh] flex flex-col overflow-hidden my-auto"
+    >
         {/* Modal Header (Captura 17 & 19) */}
         <div className="px-6 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-xl bg-teal-600/10 text-teal-700 flex items-center justify-center font-bold">
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                <h2 id={`${uid}-dialog-title`} className="text-sm sm:text-base font-bold text-slate-900">
                   Revisión y Aprobación de Preguntas
                 </h2>
                 {currentIndex !== undefined && totalDrafts !== undefined && (
@@ -320,11 +328,13 @@ export function QuestionEditorModal({
           </div>
 
           <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 rounded-lg p-1.5 transition-colors"
+            aria-label="Cerrar ventana de edición"
+            className="text-slate-600 hover:text-slate-800 rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
             title="Cerrar ventana"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -350,13 +360,13 @@ export function QuestionEditorModal({
 
             {/* Enunciado / Stem Editor */}
             <div className="space-y-1.5">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center justify-between" htmlFor={`${uid}-stem`}>
                 <span>Enunciado de la Pregunta (Stem)</span>
-                <span className="text-[11px] font-normal text-slate-400">
+                <span className="text-[11px] font-normal text-slate-600">
                   {questionText.length} caracteres
                 </span>
               </label>
-              <textarea
+              <textarea id={`${uid}-stem`}
                 value={questionText}
                 onChange={(e) => setQuestionText(e.target.value)}
                 disabled={isTerminal}
@@ -369,12 +379,12 @@ export function QuestionEditorModal({
             {/* Alternativas de Respuesta (2 a 6 opciones) */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
                   <span>Alternativas de Respuesta</span>
-                  <span className="text-[10px] font-semibold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">
                     {options.length} opciones
                   </span>
-                </label>
+                </p>
 
                 {!isTerminal && options.length < 6 && (
                   <Button
@@ -419,7 +429,7 @@ export function QuestionEditorModal({
                         title="Marcar como respuesta correcta"
                       />
 
-                      <span className="font-mono text-xs font-bold text-slate-400 w-5">
+                      <span className="font-mono text-xs font-bold text-slate-600 w-5">
                         {String.fromCharCode(65 + idx)}.
                       </span>
 
@@ -428,8 +438,9 @@ export function QuestionEditorModal({
                         value={opt.text}
                         onChange={(e) => handleOptionTextChange(idx, e.target.value)}
                         disabled={isTerminal}
+                        aria-label={`Texto de la alternativa ${String.fromCharCode(65 + idx)}`}
                         placeholder={`Texto de la alternativa ${String.fromCharCode(65 + idx)}...`}
-                        className="flex-1 text-xs sm:text-sm bg-transparent border-0 focus:outline-none text-slate-900 font-medium"
+                        className="flex-1 text-xs sm:text-sm bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] text-slate-900 font-medium"
                       />
 
                       {opt.is_correct && (
@@ -442,7 +453,7 @@ export function QuestionEditorModal({
                         <button
                           type="button"
                           onClick={() => handleRemoveOption(idx)}
-                          className="text-slate-400 hover:text-rose-600 p-1 rounded-md transition-colors"
+                          className="text-slate-600 hover:text-rose-600 p-1 rounded-md transition-colors"
                           title="Eliminar alternativa"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -453,14 +464,15 @@ export function QuestionEditorModal({
                     {/* Misconception for distractors */}
                     {!opt.is_correct && (
                       <div className="mt-2 pl-9 pt-2 border-t border-slate-100 flex items-center gap-2">
-                        <HelpCircle className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <HelpCircle className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-hidden="true" />
                         <input
                           type="text"
                           value={opt.misconception_explanation || ""}
                           onChange={(e) => handleMisconceptionChange(idx, e.target.value)}
                           disabled={isTerminal}
+                          aria-label={`Explicación del distractor ${String.fromCharCode(65 + idx)}`}
                           placeholder="Anotación docente: error conceptual que evidencia este distractor (opcional)..."
-                          className="w-full text-[11px] text-slate-600 placeholder:text-slate-400 bg-transparent border-0 focus:outline-none"
+                          className="w-full text-[11px] text-slate-600 placeholder:text-slate-500 bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
                         />
                       </div>
                     )}
@@ -473,11 +485,11 @@ export function QuestionEditorModal({
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-2 border-t border-slate-100">
               {/* Knowledge Component */}
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1" htmlFor={`${uid}-kc`}>
                   <Bookmark className="w-3.5 h-3.5 text-teal-600" />
                   <span>Concepto (KC)</span>
                 </label>
-                <select
+                <select id={`${uid}-kc`}
                   value={selectedKcId}
                   onChange={(e) => setSelectedKcId(e.target.value)}
                   disabled={isTerminal}
@@ -491,7 +503,7 @@ export function QuestionEditorModal({
                   ))}
                 </select>
                 {draft.suggested_kc_name && (
-                  <p className="text-[10px] text-slate-400 truncate">
+                  <p className="text-[10px] text-slate-600 truncate">
                     IA: &quot;{draft.suggested_kc_name}&quot;
                   </p>
                 )}
@@ -499,10 +511,10 @@ export function QuestionEditorModal({
 
               {/* Taxonomía de Bloom */}
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-bloom`}>
                   Taxonomía Bloom
                 </label>
-                <select
+                <select id={`${uid}-bloom`}
                   value={bloomTaxonomy}
                   onChange={(e) => setBloomTaxonomy(e.target.value)}
                   disabled={isTerminal}
@@ -518,10 +530,10 @@ export function QuestionEditorModal({
 
               {/* Dificultad */}
               <div className="space-y-1">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-difficulty`}>
                   Dificultad ({difficulty.toFixed(2)})
                 </label>
-                <select
+                <select id={`${uid}-difficulty`}
                   value={difficulty}
                   onChange={(e) => setDifficulty(parseFloat(e.target.value))}
                   disabled={isTerminal}
@@ -538,10 +550,10 @@ export function QuestionEditorModal({
 
             {/* Explicación y Justificación Pedagógica */}
             <div className="space-y-1.5 pt-1">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-explanation`}>
                 Feedback y Justificación Formativa de la Respuesta
               </label>
-              <textarea
+              <textarea id={`${uid}-explanation`}
                 value={explanation}
                 onChange={(e) => setExplanation(e.target.value)}
                 disabled={isTerminal}
@@ -718,7 +730,7 @@ export function QuestionEditorModal({
 
                 {/* Rendered Document View (Captura 18 & 19) */}
                 <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between text-[11px] text-slate-400 border-b pb-2">
+                  <div className="flex items-center justify-between text-[11px] text-slate-600 border-b pb-2">
                     <span className="font-bold text-slate-700 truncate max-w-[200px]">
                       {draft.suggested_kc_name || "Material Curricular"}
                     </span>
@@ -732,7 +744,7 @@ export function QuestionEditorModal({
                     style={{ transform: `scale(${docZoom / 100})`, transformOrigin: "top left" }}
                     className="p-3 bg-amber-50/20 rounded-xl border border-amber-200/50 space-y-2 text-xs transition-transform"
                   >
-                    <p className="text-[11px] text-slate-400 italic">
+                    <p className="text-[11px] text-slate-600 italic">
                       Fragmento curricular extraído por el pipeline de generación:
                     </p>
 
@@ -746,7 +758,7 @@ export function QuestionEditorModal({
                       </p>
                     )}
 
-                    <div className="pt-2 text-[10px] text-slate-400 flex items-center justify-between">
+                    <div className="pt-2 text-[10px] text-slate-600 flex items-center justify-between">
                       <span>Fundamento: {selectedKcName}</span>
                       <span>Índice: #{docPage}</span>
                     </div>
@@ -848,7 +860,6 @@ export function QuestionEditorModal({
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </AccessibleModal>
   );
 }

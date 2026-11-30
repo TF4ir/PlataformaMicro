@@ -28,6 +28,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { AccessibleModal } from "@/components/ui/modal";
 import { SafeVideoEmbed } from "@/components/microcontent/safe-video-embed";
 import { MicrocontentPreviewModal } from "@/components/teacher/microcontent-preview-modal";
 import { extractErrorMessage } from "@/lib/api/learning";
@@ -576,24 +577,21 @@ function TeacherMicrocontentsWorkspace() {
   return (
     <div className="space-y-7 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#0A635F]">
-            GESTIÓN EDITORIAL · MICROLECCIONES
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 mt-1">
-            Microcontenidos adaptativos
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Microcontenidos
           </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Crea, edita, previsualiza y publica microlecciones con texto estructurado y video corto opcional.
+          <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
+            Crea, previsualiza y publica microlecciones con texto estructurado y video corto opcional.
           </p>
         </div>
 
         <Button
-          size="lg"
+          size="sm"
           onClick={() => openCreateForKc()}
           disabled={flatKcs.length === 0}
-          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
+          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[40px] px-4 text-xs"
         >
           <Plus className="w-4 h-4" />
           Nuevo microcontenido
@@ -691,8 +689,8 @@ function TeacherMicrocontentsWorkspace() {
       <Card className="rounded-3xl border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Asignatura</label>
-            <select
+            <label className="block font-semibold text-slate-600 mb-1" htmlFor="mc-filter-course">Asignatura</label>
+            <select id="mc-filter-course"
               value={courseFilter}
               onChange={(e) => {
                 setCourseFilter(e.target.value);
@@ -710,8 +708,8 @@ function TeacherMicrocontentsWorkspace() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Componente (KC)</label>
-            <select
+            <label className="block font-semibold text-slate-600 mb-1" htmlFor="mc-filter-kc">Componente (KC)</label>
+            <select id="mc-filter-kc"
               value={kcFilter}
               onChange={(e) => setKcFilter(e.target.value)}
               className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
@@ -726,8 +724,8 @@ function TeacherMicrocontentsWorkspace() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Estado</label>
-            <select
+            <label className="block font-semibold text-slate-600 mb-1" htmlFor="mc-filter-status">Estado</label>
+            <select id="mc-filter-status"
               value={publishFilter}
               onChange={(e) =>
                 setPublishFilter(e.target.value as "all" | "published" | "draft")
@@ -741,10 +739,10 @@ function TeacherMicrocontentsWorkspace() {
           </div>
 
           <div>
-            <label className="block font-semibold text-slate-600 mb-1">Buscar</label>
+            <label className="block font-semibold text-slate-600 mb-1" htmlFor="mc-filter-search">Buscar</label>
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
+              <Search className="w-4 h-4 text-slate-600 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input id="mc-filter-search"
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
@@ -785,7 +783,7 @@ function TeacherMicrocontentsWorkspace() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-100 text-slate-400 uppercase font-bold tracking-wider text-[10px] bg-slate-50/70">
+                <tr className="border-b border-slate-100 text-slate-600 uppercase font-bold tracking-wider text-[10px] bg-slate-50/70">
                   <th className="py-4 pl-6 pr-4">Microlección</th>
                   <th className="py-4 px-4">KC asociado</th>
                   <th className="py-4 px-4">Formato</th>
@@ -843,7 +841,7 @@ function TeacherMicrocontentsWorkspace() {
 
                       <td className="py-4 px-4 text-slate-600">
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <Clock className="w-3.5 h-3.5 text-slate-600" />
                           {Math.ceil(mc.estimated_duration_seconds / 60)} min
                         </span>
                       </td>
@@ -919,30 +917,30 @@ function TeacherMicrocontentsWorkspace() {
       </Card>
 
       {/* Authoring / Edit Modal */}
-      {editorOpen && (
-        <div
-          className="fixed inset-0 bg-slate-950/60 z-40 flex items-center justify-center p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-label={editingItem ? "Editar microcontenido" : "Crear microcontenido"}
-        >
-          <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200">
+      <AccessibleModal
+        isOpen={editorOpen}
+        onClose={() => setEditorOpen(false)}
+        labelledBy="mc-editor-dialog-title"
+        closeDisabled={saveMode !== null}
+        backdropClassName="bg-slate-950/60"
+        panelClassName="rounded-3xl w-full max-w-3xl max-h-[92vh] overflow-hidden flex flex-col"
+      >
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">
+                <h2 id="mc-editor-dialog-title" className="text-lg font-bold text-slate-900">
                   {editingItem ? "Editar microcontenido" : "Crear microcontenido"}
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600">
                   Texto estructurado obligatorio (3–5 min) con video corto embebido opcional.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                className="p-2 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
                 aria-label="Cerrar editor"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -966,8 +964,8 @@ function TeacherMicrocontentsWorkspace() {
               {/* Course & KC selectors */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">Asignatura</label>
-                  <select
+                  <label className="font-bold text-slate-700 block mb-1" htmlFor="mc-form-course">Asignatura</label>
+                  <select id="mc-form-course"
                     {...form.register("courseId", {
                       onChange: (e) => {
                         const nextCourse = e.target.value;
@@ -988,10 +986,10 @@ function TeacherMicrocontentsWorkspace() {
                 </div>
 
                 <div>
-                  <label className="font-bold text-slate-700 block mb-1">
+                  <label className="font-bold text-slate-700 block mb-1" htmlFor="mc-form-kc">
                     Componente de Conocimiento (KC)
                   </label>
-                  <select
+                  <select id="mc-form-kc"
                     {...form.register("knowledgeComponentId")}
                     className="w-full h-10 px-3 border border-slate-200 rounded-xl text-slate-800"
                   >
@@ -1027,18 +1025,18 @@ function TeacherMicrocontentsWorkspace() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0">
-                    <Link href="/teacher/questions">
-                      <Button type="button" variant="outline" size="sm" className="h-8 text-[11px] gap-1">
+                    <Button asChild variant="outline" size="sm" className="h-8 text-[11px] gap-1">
+                      <Link href="/teacher/questions">
                         <FileQuestion className="w-3.5 h-3.5" />
                         Preguntas
-                      </Button>
-                    </Link>
-                    <Link href="/teacher/activities">
-                      <Button type="button" variant="outline" size="sm" className="h-8 text-[11px] gap-1">
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm" className="h-8 text-[11px] gap-1">
+                      <Link href="/teacher/activities">
                         <ClipboardCheck className="w-3.5 h-3.5" />
                         Cuestionarios
-                      </Button>
-                    </Link>
+                      </Link>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -1046,10 +1044,10 @@ function TeacherMicrocontentsWorkspace() {
               {/* Title, Content Type, Duration */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="sm:col-span-2">
-                  <label className="font-bold text-slate-700 block mb-1">
+                  <label className="font-bold text-slate-700 block mb-1" htmlFor="mc-form-title">
                     Título de la microlección
                   </label>
-                  <input
+                  <input id="mc-form-title"
                     type="text"
                     {...form.register("title")}
                     placeholder="Ej. Síntesis esencial del tema"
@@ -1064,8 +1062,8 @@ function TeacherMicrocontentsWorkspace() {
 
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Formato</label>
-                    <select
+                    <label className="font-bold text-slate-700 block mb-1" htmlFor="mc-form-format">Formato</label>
+                    <select id="mc-form-format"
                       {...form.register("contentType")}
                       className="w-full h-10 px-2.5 border border-slate-200 rounded-xl text-slate-800"
                     >
@@ -1075,8 +1073,8 @@ function TeacherMicrocontentsWorkspace() {
                     </select>
                   </div>
                   <div>
-                    <label className="font-bold text-slate-700 block mb-1">Minutos</label>
-                    <input
+                    <label className="font-bold text-slate-700 block mb-1" htmlFor="mc-form-minutes">Minutos</label>
+                    <input id="mc-form-minutes"
                       type="number"
                       min={1}
                       max={30}
@@ -1089,10 +1087,10 @@ function TeacherMicrocontentsWorkspace() {
 
               {/* General Summary */}
               <div>
-                <label className="font-bold text-slate-700 block mb-1">
+                <label className="font-bold text-slate-700 block mb-1" htmlFor="mc-form-summary">
                   Resumen introductorio (texto pedagógico)
                 </label>
-                <textarea
+                <textarea id="mc-form-summary"
                   rows={2}
                   {...form.register("summary")}
                   placeholder="Resume en 2 o 3 líneas qué idea central reforzará el estudiante..."
@@ -1120,7 +1118,7 @@ function TeacherMicrocontentsWorkspace() {
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() =>
+                  onClick={() =>
                       append({
                         navTitle: `Paso ${fields.length + 1}`,
                         heading: "",
@@ -1188,20 +1186,20 @@ function TeacherMicrocontentsWorkspace() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
-                          <label className="font-semibold text-slate-600 block mb-1">
+                          <label className="font-semibold text-slate-600 block mb-1" htmlFor={`section-${idx}-navTitle`}>
                             Etiqueta lateral
                           </label>
-                          <input
+                          <input id={`section-${idx}-navTitle`}
                             type="text"
                             {...form.register(`sections.${idx}.navTitle`)}
                             className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl"
                           />
                         </div>
                         <div>
-                          <label className="font-semibold text-slate-600 block mb-1">
+                          <label className="font-semibold text-slate-600 block mb-1" htmlFor={`section-${idx}-heading`}>
                             Encabezado
                           </label>
-                          <input
+                          <input id={`section-${idx}-heading`}
                             type="text"
                             {...form.register(`sections.${idx}.heading`)}
                             className="w-full h-9 px-3 bg-white border border-slate-200 rounded-xl"
@@ -1209,20 +1207,22 @@ function TeacherMicrocontentsWorkspace() {
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <div>
-                            <label className="font-semibold text-slate-600 block mb-1">
+                            <label className="font-semibold text-slate-600 block mb-1" htmlFor={`section-${idx}-tag`}>
                               Etiqueta
                             </label>
                             <input
+                              id={`section-${idx}-tag`}
                               type="text"
                               {...form.register(`sections.${idx}.tag`)}
                               className="w-full h-9 px-2.5 bg-white border border-slate-200 rounded-xl"
                             />
                           </div>
                           <div>
-                            <label className="font-semibold text-slate-600 block mb-1">
+                            <label className="font-semibold text-slate-600 block mb-1" htmlFor={`section-${idx}-duration`}>
                               Min
                             </label>
                             <input
+                              id={`section-${idx}-duration`}
                               type="number"
                               min={1}
                               max={15}
@@ -1234,10 +1234,10 @@ function TeacherMicrocontentsWorkspace() {
                       </div>
 
                       <div>
-                        <label className="font-semibold text-slate-600 block mb-1">
+                        <label className="font-semibold text-slate-600 block mb-1" htmlFor={`section-${idx}-lead`}>
                           Idea principal
                         </label>
-                        <input
+                        <input id={`section-${idx}-lead`}
                           type="text"
                           {...form.register(`sections.${idx}.lead`)}
                           placeholder="Frase guía que introduce el concepto..."
@@ -1246,10 +1246,10 @@ function TeacherMicrocontentsWorkspace() {
                       </div>
 
                       <div>
-                        <label className="font-semibold text-slate-600 block mb-1">
+                        <label className="font-semibold text-slate-600 block mb-1" htmlFor={`section-${idx}-body`}>
                           Desarrollo / explicación clara
                         </label>
-                        <textarea
+                        <textarea id={`section-${idx}-body`}
                           rows={3}
                           {...form.register(`sections.${idx}.body`)}
                           placeholder="Explicación breve, ejemplo aplicado o pasos concretos..."
@@ -1258,10 +1258,10 @@ function TeacherMicrocontentsWorkspace() {
                       </div>
 
                       <div>
-                        <label className="font-semibold text-slate-600 block mb-1">
+                        <label className="font-semibold text-slate-600 block mb-1" htmlFor={`section-${idx}-formula`}>
                           Fórmula o regla clave (opcional)
                         </label>
-                        <input
+                        <input id={`section-${idx}-formula`}
                           type="text"
                           {...form.register(`sections.${idx}.formula`)}
                           placeholder="Ej. E = m · c²"
@@ -1291,8 +1291,8 @@ function TeacherMicrocontentsWorkspace() {
                       variant="ghost"
                       size="sm"
                       onClick={() => {
-                        form.setValue("videoUrl", "");
-                        form.setValue("videoDurationSeconds", "");
+                      form.setValue("videoUrl", "");
+                      form.setValue("videoDurationSeconds", "");
                       }}
                       className="text-xs text-slate-600"
                     >
@@ -1391,9 +1391,7 @@ function TeacherMicrocontentsWorkspace() {
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AccessibleModal>
 
       {/* Student-Faithful Preview Modal */}
       {previewState && (

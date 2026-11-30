@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Brain, Info, Lock } from "lucide-react";
+import { Brain, ChevronDown, Info, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { TeacherPredictiveSummary } from "@/lib/api/contracts";
@@ -40,22 +40,17 @@ export function PredictiveSummaryPanel({
   );
 
   return (
-    <Card className="rounded-3xl border-indigo-200/80 bg-gradient-to-br from-indigo-50/50 via-white to-slate-50/70 p-6 shadow-xs space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="h-8 w-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
-              <Brain className="h-4 w-4" />
-            </div>
-            <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-            <Badge variant="outline" className="text-[10px] gap-1 bg-white border-indigo-200 text-indigo-800">
-              <Lock className="h-3 w-3" />
-              Solo lectura
-            </Badge>
+    <Card className="rounded-2xl border-indigo-200/80 bg-gradient-to-br from-indigo-50/40 via-white to-slate-50/70 p-5 shadow-xs space-y-4">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="h-8 w-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center flex-shrink-0">
+            <Brain className="h-4 w-4" aria-hidden="true" />
           </div>
-          <p className="text-xs text-slate-600">
-            Separado estrictamente de la precisión observada. No modificable manualmente.
-          </p>
+          <h2 className="text-base font-bold text-slate-900">{title}</h2>
+          <Badge variant="outline" className="text-[10px] gap-1 bg-white border-indigo-200 text-indigo-800">
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            Solo lectura
+          </Badge>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
@@ -65,7 +60,7 @@ export function PredictiveSummaryPanel({
             </Badge>
           ) : (
             <Badge variant="secondary" className="text-[10px]">
-              Sin versión de modelo activa
+              Sin modelo activo
             </Badge>
           )}
           {lastEstimatedAt && (
@@ -77,28 +72,28 @@ export function PredictiveSummaryPanel({
       </div>
 
       {/* Read-only predictive metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl bg-white border border-indigo-100 p-4 space-y-1">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <div className="rounded-xl bg-white border border-indigo-100 px-4 py-3 space-y-0.5">
           <p className="text-[11px] font-semibold text-slate-500">
             Dominio estimado promedio
           </p>
           <p className="text-2xl font-extrabold text-indigo-950">{avgMastery}</p>
           <p className="text-[11px] text-slate-500">
-            {studentsWithEstimates} alumno(s) · {kcsWithEstimates} KC(s)
+            {studentsWithEstimates} alumno(s) · {kcsWithEstimates} tema(s)
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white border border-indigo-100 p-4 space-y-1">
+        <div className="rounded-xl bg-white border border-indigo-100 px-4 py-3 space-y-0.5">
           <p className="text-[11px] font-semibold text-slate-500">
             Retención proyectada promedio
           </p>
           <p className="text-2xl font-extrabold text-indigo-950">{avgRetention}</p>
           <p className="text-[11px] text-slate-500">
-            Estimación de recuperación probabilística
+            Estimación probabilística
           </p>
         </div>
 
-        <div className="rounded-2xl bg-white border border-indigo-100 p-4 space-y-2">
+        <div className="rounded-xl bg-white border border-indigo-100 px-4 py-3 space-y-1.5">
           <p className="text-[11px] font-semibold text-slate-500">
             Bandas de consolidación estimada
           </p>
@@ -123,11 +118,19 @@ export function PredictiveSummaryPanel({
         </div>
       </div>
 
-      {/* Explicit non-directive disclaimer */}
-      <div className="rounded-2xl bg-indigo-50/70 border border-indigo-200/70 px-4 py-3 flex items-start gap-2.5 text-xs text-indigo-950">
-        <Info className="h-4 w-4 text-indigo-700 flex-shrink-0 mt-0.5" />
-        <p className="text-[11px] leading-relaxed">{disclaimerText}</p>
-      </div>
+      {/* Collapsible non-directive methodology note */}
+      <details className="rounded-xl border border-indigo-200/70 bg-indigo-50/50 px-3.5 py-2 text-xs text-indigo-950">
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-2 font-medium text-[11px] text-indigo-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded-md">
+          <span className="inline-flex items-center gap-1.5">
+            <Info className="h-3.5 w-3.5 text-indigo-700 flex-shrink-0" aria-hidden="true" />
+            ¿Cómo interpretar estas estimaciones?
+          </span>
+          <ChevronDown className="h-3.5 w-3.5 text-indigo-700" aria-hidden="true" />
+        </summary>
+        <p className="mt-2 pt-2 border-t border-indigo-200/60 text-[11px] leading-relaxed text-indigo-950">
+          {disclaimerText}
+        </p>
+      </details>
     </Card>
   );
 }
