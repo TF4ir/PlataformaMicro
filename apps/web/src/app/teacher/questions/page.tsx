@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
   Sparkles,
   Search,
@@ -31,11 +32,14 @@ import {
   CanonicalQuestionItem,
   CourseItem,
   KnowledgeComponentItem,
+  ManualQuestionCreateRequest,
+  ManualQuestionUpdateRequest,
   UpdateDraftPayload,
 } from "@/lib/api/content-generation";
 import { MetricsCards } from "./components/MetricsCards";
 import { QuestionEditorModal } from "./components/QuestionEditorModal";
 import { GenerateQuestionsModal } from "./components/GenerateQuestionsModal";
+import { ManualQuestionModal } from "./components/ManualQuestionModal";
 import { RejectReasonDialog } from "./components/RejectReasonDialog";
 
 export default function TeacherQuestionsPage() {
@@ -62,6 +66,9 @@ export default function TeacherQuestionsPage() {
 
   // Modals state
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState<boolean>(false);
+  const [isManualModalOpen, setIsManualModalOpen] = useState<boolean>(false);
+  const [editingCanonicalQuestion, setEditingCanonicalQuestion] =
+    useState<CanonicalQuestionItem | null>(null);
   const [editingDraft, setEditingDraft] = useState<QuestionDraftItem | null>(null);
   const [rejectingDraftId, setRejectingDraftId] = useState<string | null>(null);
 
@@ -165,6 +172,22 @@ export default function TeacherQuestionsPage() {
     setDrafts((prev) => prev.map((d) => (d.id === draftId ? updated : d)));
     setEditingDraft(updated);
     showToast("success", "Borrador actualizado con éxito.");
+  };
+
+  const handleCreateManualQuestion = async (payload: ManualQuestionCreateRequest) => {
+    await contentGenerationApi.createManualQuestion(payload);
+    showToast("success", "Pregunta manual guardada en el banco institucional.");
+    setActiveTab("bank");
+    await loadData(true);
+  };
+
+  const handleUpdateCanonicalQuestion = async (
+    questionId: string,
+    payload: ManualQuestionUpdateRequest,
+  ) => {
+    await contentGenerationApi.updateCanonicalQuestion(questionId, payload);
+    showToast("success", "Pregunta del banco actualizada con éxito.");
+    await loadData(true);
   };
 
   const handleApproveDraft = async (draftId: string, kcId?: string) => {
@@ -300,7 +323,7 @@ export default function TeacherQuestionsPage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -311,6 +334,20 @@ export default function TeacherQuestionsPage() {
           >
             <RotateCw className={`w-3.5 h-3.5 mr-1.5 ${isRefreshing ? "animate-spin" : ""}`} />
             Actualizar
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setEditingCanonicalQuestion(null);
+              setIsManualModalOpen(true);
+            }}
+            className="rounded-xl h-10 px-3.5 text-xs border-teal-200 text-teal-800 hover:bg-teal-50 font-semibold gap-1.5"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Crear pregunta manual
           </Button>
 
           <Button
@@ -729,13 +766,34 @@ export default function TeacherQuestionsPage() {
          ========================================================================= */}
       {activeTab === "bank" && (
         <div className="space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-500">
-              Reactivos institucionales promovidos al banco canónico tras validación docente.
+              Reactivos institucionales listos para usarse al armar cuestionarios en{" "}
+              <Link
+                href="/teacher/activities"
+                className="font-semibold text-teal-700 underline hover:text-teal-900"
+              >
+                Actividades y Cuestionarios
+              </Link>
+              .
             </p>
-            <span className="text-xs font-bold text-slate-700">
-              {filteredCanonical.length} preguntas en el banco
-            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingCanonicalQuestion(null);
+                  setIsManualModalOpen(true);
+                }}
+                className="rounded-xl text-xs h-8 font-semibold border-teal-200 text-teal-800 hover:bg-teal-50"
+              >
+                Crear pregunta manual
+              </Button>
+              <span className="text-xs font-bold text-slate-700">
+                {filteredCanonical.length} preguntas en el banco
+              </span>
+            </div>
           </div>
 
           {isLoading ? (
@@ -776,11 +834,29 @@ export default function TeacherQuestionsPage() {
                       </span>
                     </div>
 
-                    {q.source_draft_id && (
-                      <span className="text-[10px] font-mono text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                        Origen: borrador verificado
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {q.source_draft_id ? (
+                        <span className="text-[10px] font-mono text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+                          Origen: borrador IA aprobado
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-mono text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
+                          Autoría docente
+                        </span>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setEditingCanonicalQuestion(q);
+                          setIsManualModalOpen(true);
+                        }}
+                        className="h-7 px-2.5 rounded-lg text-[11px] font-semibold border-slate-200 hover:bg-slate-50"
+                      >
+                        Editar
+                      </Button>
+                    </div>
                   </div>
 
                   <h3 className="text-sm font-bold text-slate-900 leading-snug">
@@ -936,20 +1012,33 @@ export default function TeacherQuestionsPage() {
         </div>
       )}
 
-      {/* Support & Academic Guidance Card (Captura 16: Need Help? We're here for you) */}
+      {/* Support & Academic Guidance Card */}
       <div className="bg-gradient-to-r from-[#0B2D34] to-[#0A635F] text-white rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm border border-teal-800/40">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
-              ¿Dudas con la calibración pedagógica?
+              Banco listo para tus cuestionarios
             </span>
           </div>
           <p className="text-xs text-teal-100/90 max-w-2xl leading-relaxed">
-            Las preguntas aprobadas aquí se resguardan en el banco institucional hasta la activación de los cuestionarios formativos en el Hito M4. Cada reactivo cuenta con trazabilidad completa de su evidencia documental.
+            Las preguntas aprobadas o creadas manualmente aquí quedan disponibles de inmediato para armar actividades y cuestionarios por curso. Cada reactivo IA conserva su trazabilidad documental.
           </p>
         </div>
-        <div className="shrink-0 flex items-center gap-2">
+        <div className="shrink-0 flex flex-wrap items-center gap-2">
           <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setEditingCanonicalQuestion(null);
+              setIsManualModalOpen(true);
+            }}
+            className="rounded-xl text-xs font-semibold bg-white/10 text-white hover:bg-white/20 border-white/25"
+          >
+            Crear pregunta manual
+          </Button>
+          <Button
+            type="button"
             size="sm"
             onClick={() => setIsGenerateModalOpen(true)}
             className="rounded-xl text-xs font-semibold bg-white text-slate-900 hover:bg-slate-100 border-0 shadow-xs"
@@ -957,10 +1046,16 @@ export default function TeacherQuestionsPage() {
             <Sparkles className="w-3.5 h-3.5 mr-1.5 text-teal-700" />
             + Generar preguntas con IA
           </Button>
+          <Link
+            href="/teacher/activities"
+            className="inline-flex items-center justify-center rounded-xl text-xs font-semibold bg-teal-400/20 hover:bg-teal-400/30 text-white border border-teal-300/30 px-3 h-8 transition-colors"
+          >
+            Ir a Actividades
+          </Link>
         </div>
       </div>
 
-      {/* Question Editor Modal */}
+      {/* Question Editor Modal (AI Drafts) */}
       <QuestionEditorModal
         isOpen={!!editingDraft}
         onClose={() => setEditingDraft(null)}
@@ -990,14 +1085,32 @@ export default function TeacherQuestionsPage() {
         }}
       />
 
+      {/* Manual Question Create / Canonical Edit Modal */}
+      <ManualQuestionModal
+        isOpen={isManualModalOpen}
+        onClose={() => {
+          setIsManualModalOpen(false);
+          setEditingCanonicalQuestion(null);
+        }}
+        canonicalQuestion={editingCanonicalQuestion}
+        knowledgeComponents={knowledgeComponents}
+        onCreate={handleCreateManualQuestion}
+        onUpdate={handleUpdateCanonicalQuestion}
+      />
+
       {/* Generate Questions Modal */}
       <GenerateQuestionsModal
         isOpen={isGenerateModalOpen}
         onClose={() => setIsGenerateModalOpen(false)}
         courses={courses}
         selectedCourseId={selectedCourseId}
-        onJobCreated={async (newJobId) => {
-          showToast("success", `Trabajo ${newJobId.slice(0, 8)}... iniciado. Procesando en segundo plano.`);
+        initialKnowledgeComponents={knowledgeComponents}
+        onJobCreated={async (_newJobId, result) => {
+          setActiveTab("drafts");
+          showToast(
+            "success",
+            result?.message || "Borradores generados y listos en la pestaña 'Borradores por revisar'.",
+          );
           await loadData(true);
         }}
       />

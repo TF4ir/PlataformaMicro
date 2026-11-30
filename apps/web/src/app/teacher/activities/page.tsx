@@ -46,6 +46,10 @@ import {
   SampleRigorBanner,
   SampleRigorCompactBadge,
 } from "@/components/teacher/sample-rigor-banner";
+import {
+  EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS,
+  mapActivityTypeMeta,
+} from "@/lib/activity-types";
 import { formatObservedMetric } from "@/lib/teacher-analytics";
 
 export default function TeacherActivitiesPage() {
@@ -53,12 +57,14 @@ export default function TeacherActivitiesPage() {
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   // Modals state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
+  const [editingActivity, setEditingActivity] = useState<ActivityDetailResponse | null>(null);
   const [selectedResultsActivity, setSelectedResultsActivity] = useState<ActivityResultsResponse | null>(null);
   const [isLoadingResults, setIsLoadingResults] = useState<boolean>(false);
 
@@ -130,12 +136,25 @@ export default function TeacherActivitiesPage() {
     }
   };
 
+  const handleEditDraftActivity = async (activityId: string) => {
+    try {
+      const detail = await learningApi.getActivity(activityId);
+      setEditingActivity(detail);
+      setIsCreateModalOpen(true);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "No se pudo cargar el borrador de la actividad.";
+      showToast("error", msg);
+    }
+  };
+
   // Filtered activities list
   const filteredActivities = activities.filter((act) => {
     const matchesSearch =
       act.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
       act.course_name.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
+    const matchesType =
+      typeFilter === "all" || act.activity_type === typeFilter;
+    return matchesSearch && matchesType;
   });
 
   return (
@@ -175,7 +194,10 @@ export default function TeacherActivitiesPage() {
         <div>
           <Button
             size="lg"
-            onClick={() => setIsCreateModalOpen(true)}
+            onClick={() => {
+              setEditingActivity(null);
+              setIsCreateModalOpen(true);
+            }}
             className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm transition-all"
           >
             <Plus className="w-4 h-4" />
@@ -218,6 +240,20 @@ export default function TeacherActivitiesPage() {
               </button>
             ))}
           </div>
+
+          <select
+            aria-label="Filtrar por propósito evaluativo"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3 py-2 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+          >
+            <option value="all">Todos los propósitos</option>
+            {EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.shortLabel}
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* Right: Search */}
@@ -264,6 +300,7 @@ export default function TeacherActivitiesPage() {
               <thead>
                 <tr className="border-b border-slate-100 text-slate-400 uppercase font-bold tracking-wider text-[10px] bg-slate-50/50">
                   <th className="py-4 pl-6 pr-4 font-semibold">CUESTIONARIO</th>
+                  <th className="py-4 px-4 font-semibold">PROPÓSITO</th>
                   <th className="py-4 px-4 font-semibold">ESTADO</th>
                   <th className="py-4 px-4 font-semibold">CURSO / SECCIONES</th>
                   <th className="py-4 px-4 font-semibold">PREGUNTAS</th>
@@ -273,7 +310,9 @@ export default function TeacherActivitiesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {filteredActivities.map((act) => (
+                {filteredActivities.map((act) => {
+                  const typeMeta = mapActivityTypeMeta(act.activity_type);
+                  return (
                   <tr key={act.id} className="hover:bg-slate-50/60 transition-colors">
                     {/* Title & Description */}
                     <td className="py-4 pl-6 pr-4 max-w-xs">
@@ -281,6 +320,17 @@ export default function TeacherActivitiesPage() {
                       {act.description && (
                         <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">{act.description}</p>
                       )}
+                    </td>
+
+                    {/* Experimental / Pedagogical Purpose Badge */}
+                    <td className="py-4 px-4">
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] font-semibold ${typeMeta.badgeClassName}`}
+                        title={typeMeta.description}
+                      >
+                        {typeMeta.shortLabel}
+                      </Badge>
                     </td>
 
                     {/* Status Badge */}
@@ -329,13 +379,23 @@ export default function TeacherActivitiesPage() {
                     {/* Actions */}
                     <td className="py-4 pr-6 pl-4 text-right space-x-2">
                       {act.status === "draft" && (
-                        <Button
-                          size="sm"
-                          onClick={() => handlePublish(act.id)}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold px-3 py-1 shadow-xs"
-                        >
-                          Publicar
-                        </Button>
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleEditDraftActivity(act.id)}
+                            className="rounded-xl text-xs font-semibold px-3 py-1"
+                          >
+                            Editar
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => handlePublish(act.id)}
+                            className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold px-3 py-1 shadow-xs"
+                          >
+                            Publicar
+                          </Button>
+                        </>
                       )}
 
                       <Button
@@ -350,21 +410,33 @@ export default function TeacherActivitiesPage() {
                       </Button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </Card>
 
-      {/* Modal 1: Create Questionnaire */}
+      {/* Modal 1: Create / Edit Questionnaire */}
       {isCreateModalOpen && (
         <CreateActivityModal
           courses={courses}
-          onClose={() => setIsCreateModalOpen(false)}
-          onSuccess={() => {
+          initialActivity={editingActivity}
+          onClose={() => {
             setIsCreateModalOpen(false);
-            showToast("success", "¡Cuestionario creado exitosamente!");
+            setEditingActivity(null);
+          }}
+          onSuccess={() => {
+            const wasEditing = Boolean(editingActivity);
+            setIsCreateModalOpen(false);
+            setEditingActivity(null);
+            showToast(
+              "success",
+              wasEditing
+                ? "Cuestionario actualizado exitosamente."
+                : "¡Cuestionario creado exitosamente!"
+            );
             loadActivities();
           }}
         />
@@ -387,25 +459,41 @@ export default function TeacherActivitiesPage() {
 
 function CreateActivityModal({
   courses,
+  initialActivity,
   onClose,
   onSuccess,
 }: {
   courses: CourseItem[];
+  initialActivity?: ActivityDetailResponse | null;
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [courseId, setCourseId] = useState(courses[0]?.id || "");
-  const [feedbackPolicy, setFeedbackPolicy] = useState<FeedbackPolicy>("immediate_with_explanation");
-  const [maxAttempts, setMaxAttempts] = useState(1);
-  const [timeLimitMinutes, setTimeLimitMinutes] = useState<number | undefined>(undefined);
+  const isEditMode = Boolean(initialActivity);
+  const [title, setTitle] = useState(initialActivity?.title || "");
+  const [description, setDescription] = useState(initialActivity?.description || "");
+  const [courseId, setCourseId] = useState(
+    initialActivity?.course_id || courses[0]?.id || "",
+  );
+  const [activityType, setActivityType] = useState<ActivityType>(
+    initialActivity?.activity_type || "practice",
+  );
+  const [feedbackPolicy, setFeedbackPolicy] = useState<FeedbackPolicy>(
+    initialActivity?.feedback_policy || "immediate_with_explanation",
+  );
+  const [maxAttempts, setMaxAttempts] = useState(initialActivity?.max_attempts || 1);
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState<number | undefined>(
+    initialActivity?.time_limit_minutes ?? undefined,
+  );
 
   // Available sections & Canonical questions
   const [availableQuestions, setAvailableQuestions] = useState<CanonicalQuestionItem[]>([]);
-  const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>([]);
+  const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>(
+    initialActivity?.questions?.map((q) => q.question_id) || [],
+  );
   const [availableSections, setAvailableSections] = useState<CourseSectionItem[]>([]);
-  const [sectionIds, setSectionIds] = useState<string[]>([]);
+  const [sectionIds, setSectionIds] = useState<string[]>(
+    initialActivity?.sections?.map((s) => s.section_id) || [],
+  );
   const [isLoadingBank, setIsLoadingBank] = useState(false);
   const [isLoadingSections, setIsLoadingSections] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -424,10 +512,12 @@ function CreateActivityModal({
         ]);
         setAvailableQuestions(questions);
         setAvailableSections(sections);
-        if (sections.length > 0) {
-          setSectionIds(sections.map((s) => s.id));
-        } else {
-          setSectionIds([]);
+        if (!isEditMode) {
+          if (sections.length > 0) {
+            setSectionIds(sections.map((s) => s.id));
+          } else {
+            setSectionIds([]);
+          }
         }
       } catch (err) {
         console.error("Error loading canonical questions bank and sections:", err);
@@ -437,7 +527,7 @@ function CreateActivityModal({
       }
     }
     loadBankAndSections();
-  }, [courseId]);
+  }, [courseId, isEditMode]);
 
 
   const toggleQuestionSelection = (qId: string) => {
@@ -471,13 +561,17 @@ function CreateActivityModal({
         course_id: courseId,
         section_ids: sectionIds,
         question_ids: selectedQuestionIds,
-        activity_type: "formative",
+        activity_type: activityType,
         feedback_policy: feedbackPolicy,
         max_attempts: maxAttempts,
         time_limit_minutes: timeLimitMinutes || null,
       };
 
-      await learningApi.createActivity(payload);
+      if (initialActivity) {
+        await learningApi.updateActivity(initialActivity.id, payload);
+      } else {
+        await learningApi.createActivity(payload);
+      }
       onSuccess();
     } catch (err: any) {
       setFormError(err.message || "Error al crear la actividad educativa.");
@@ -492,9 +586,11 @@ function CreateActivityModal({
         {/* Modal Header */}
         <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Crear nuevo cuestionario</h2>
+            <h2 className="text-lg font-bold text-slate-900">
+              {isEditMode ? "Editar borrador de cuestionario" : "Crear nuevo cuestionario"}
+            </h2>
             <p className="text-xs text-slate-500">
-              Selecciona preguntas aprobadas en el banco institucional y asigna secciones destinatarias.
+              Selecciona el propósito evaluativo, las preguntas aprobadas del banco y las secciones destinatarias.
             </p>
           </div>
           <button
@@ -532,8 +628,9 @@ function CreateActivityModal({
               <label className="text-xs font-semibold text-slate-700">Curso *</label>
               <select
                 value={courseId}
+                disabled={isEditMode}
                 onChange={(e) => setCourseId(e.target.value)}
-                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900 font-medium"
+                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900 font-medium disabled:bg-slate-100"
               >
                 {courses.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -542,6 +639,34 @@ function CreateActivityModal({
                 ))}
               </select>
             </div>
+          </div>
+
+          {/* Experimental / Pedagogical Purpose Selector */}
+          <div className="space-y-1.5">
+            <label className="text-xs font-semibold text-slate-700">
+              Propósito y tipo de evaluación *
+            </label>
+            <select
+              value={activityType}
+              onChange={(e) => setActivityType(e.target.value as ActivityType)}
+              className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900 font-medium"
+            >
+              {EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+              {!EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS.some(
+                (o) => o.value === activityType,
+              ) && (
+                <option value={activityType}>
+                  {mapActivityTypeMeta(activityType).label}
+                </option>
+              )}
+            </select>
+            <p className="text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+              {mapActivityTypeMeta(activityType).description}
+            </p>
           </div>
 
           {/* Description */}
@@ -727,9 +852,15 @@ function ActivityResultsModal({
         {/* Modal Header */}
         <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline" className="text-[10px] bg-teal-50 text-teal-800 border-teal-200">
                 {data.course_name}
+              </Badge>
+              <Badge
+                variant="outline"
+                className={`text-[10px] font-semibold ${mapActivityTypeMeta(data.activity_type).badgeClassName}`}
+              >
+                {mapActivityTypeMeta(data.activity_type).label}
               </Badge>
               <h2 className="text-lg font-bold text-slate-900">{data.activity_title}</h2>
             </div>

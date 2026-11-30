@@ -9,6 +9,7 @@ import {
   buildLearnNavigationUrl,
   formatStartConflictMessage,
 } from "@/lib/student-plan";
+import { RECOMMENDATIONS_CHANGED_EVENT } from "@/lib/review-announcements";
 
 interface UseStartRecommendationOptions {
   onConflictRefresh?: () => Promise<void> | void;
@@ -53,6 +54,9 @@ export function useStartRecommendation(
           recommendationId,
           idempotencyKey
         );
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event(RECOMMENDATIONS_CHANGED_EVENT));
+        }
         navigated = true;
         router.push(buildLearnNavigationUrl(result));
       } catch (err: unknown) {

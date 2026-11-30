@@ -11,6 +11,7 @@ import {
   Sparkles,
   Users,
   FileQuestion,
+  FileText,
   TrendingUp,
   LogOut,
   X,
@@ -18,12 +19,14 @@ import {
   ClipboardCheck,
 } from "lucide-react";
 import { useRole } from "@/lib/role-context";
+import { useStudentReviewAnnouncements } from "@/components/student/review-announcements-provider";
 import { cn } from "@/lib/utils";
 
 export function Sidebar() {
   const pathname = usePathname();
   const { role, isMobileMenuOpen, setIsMobileMenuOpen, logout, currentUser } =
     useRole();
+  const { activeCount } = useStudentReviewAnnouncements();
 
   const studentNavItems = [
     { label: "Inicio / Mi plan", href: "/dashboard", icon: Home },
@@ -36,6 +39,7 @@ export function Sidebar() {
   const teacherNavItems = [
     { label: "Dashboard", href: "/teacher/dashboard", icon: Home },
     { label: "Cursos", href: "/teacher/courses", icon: BookOpen },
+    { label: "Microcontenidos", href: "/teacher/microcontents", icon: FileText },
     { label: "Cuestionarios", href: "/teacher/activities", icon: ClipboardCheck },
     { label: "Banco de preguntas", href: "/teacher/questions", icon: FileQuestion },
     { label: "Estudiantes", href: "/teacher/students", icon: Users },
@@ -162,7 +166,17 @@ export function Sidebar() {
                       isActive ? "text-[#69D7C9]" : "text-slate-400"
                     )}
                   />
-                  <span>{item.label}</span>
+                  <span className="flex-1 truncate">{item.label}</span>
+                  {effectiveRole === "student" &&
+                    item.href === "/recommendations" &&
+                    activeCount > 0 && (
+                      <span
+                        aria-label={`${activeCount} repasos activos`}
+                        className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-[#69D7C9] text-[#0B2D34] shadow-2xs"
+                      >
+                        {activeCount > 99 ? "99+" : activeCount}
+                      </span>
+                    )}
                 </Link>
               );
             })}

@@ -6,6 +6,10 @@ import { FlaskConical } from "lucide-react";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { DEMO_BANNER_TEXT, isDemoModeEnabled } from "@/lib/data-provenance";
+import {
+  ReviewAnnouncementsProvider,
+  StudentReviewAnnouncementBanner,
+} from "@/components/student/review-announcements-provider";
 
 function DemoBanner() {
   if (!isDemoModeEnabled()) return null;
@@ -47,23 +51,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (isFocusedMode) {
     return (
-      <main className="min-h-screen bg-white text-slate-900 flex flex-col">
-        <DemoBanner />
-        {children}
-      </main>
+      <ReviewAnnouncementsProvider>
+        <main className="min-h-screen bg-white text-slate-900 flex flex-col">
+          <DemoBanner />
+          {children}
+        </main>
+      </ReviewAnnouncementsProvider>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] overflow-x-hidden">
-      <Sidebar />
-      <div className="lg:pl-64 flex flex-col min-h-screen min-w-0 w-full">
-        <Header />
-        <DemoBanner />
-        <main className="flex-1 p-4 sm:p-6 md:p-8 lg:p-10 max-w-7xl mx-auto w-full min-w-0">
-          {children}
-        </main>
+    <ReviewAnnouncementsProvider>
+      <div className="min-h-screen bg-[#f8fafc] overflow-x-hidden">
+        <Sidebar />
+        <div className="lg:pl-64 flex flex-col min-h-screen min-w-0 w-full">
+          <Header />
+          <DemoBanner />
+          <StudentReviewAnnouncementBanner />
+          <main className="flex-1 p-4 sm:p-6 md:p-8 lg:p-10 max-w-7xl mx-auto w-full min-w-0">
+            {children}
+          </main>
+        </div>
       </div>
-    </div>
+    </ReviewAnnouncementsProvider>
   );
 }

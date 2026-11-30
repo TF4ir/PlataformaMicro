@@ -3,6 +3,36 @@
  * Connects Next.js web application to FastAPI /api/v1/content-generation endpoints.
  */
 
+import type {
+  InlineExtractionSummary,
+  InlineGenerationJobResponse,
+  ManualQuestionCreateRequest,
+  ManualQuestionUpdateRequest,
+  TextGenerationRequest,
+} from "./contracts";
+
+export type {
+  InlineExtractionSummary,
+  InlineGenerationJobResponse,
+  ManualQuestionCreateRequest,
+  ManualQuestionUpdateRequest,
+  TextGenerationRequest,
+};
+
+export interface InlineDocumentUploadPayload {
+  file: File;
+  knowledgeComponentId: string;
+  courseId?: string;
+  questionCount?: number;
+  difficulty?: number;
+  instructions?: string;
+}
+
+export interface ApiProblemError extends Error {
+  status?: number;
+  code?: string;
+}
+
 export interface QuestionOptionDraft {
   text: string;
   is_correct: boolean;
@@ -167,6 +197,23 @@ async function getAuthHeaders(includeContentType: boolean = true): Promise<Recor
   // No identity fallback: requests without a verified session are sent
   // unauthenticated and the FastAPI backend rejects them with 401.
   return headers;
+}
+
+async function throwParsedApiError(res: Response): Promise<never> {
+  const errPayload = await res.json().catch(() => ({}));
+  const detailObj = typeof errPayload?.detail === "object" && errPayload.detail !== null
+    ? errPayload.detail
+    : null;
+  const message =
+    detailObj?.detail ||
+    (typeof errPayload?.detail === "string" ? errPayload.detail : null) ||
+    errPayload?.title ||
+    `Error HTTP ${res.status}`;
+  const rawCode = detailObj?.code ?? errPayload?.code;
+  const error = new Error(String(message)) as ApiProblemError;
+  error.status = res.status;
+  error.code = rawCode ? String(rawCode) : undefined;
+  throw error;
 }
 
 export const contentGenerationApi = {
@@ -461,5 +508,93 @@ export const contentGenerationApi = {
     } catch {
       return [];
     }
+  },
+
+  /**
+   * Upload a PDF/PPTX file (<= 10 MB) for inline serverless extraction and draft generation.
+   */
+  async generateQuestionsFromFile(
+    payload: InlineDocumentUploadPayload,
+  ): Promise<InlineGenerationJobResponse> {
+    const formData = new FormData();
+    formData.append("file", payload.file);
+    formData.append("knowledge_component_id", payload.knowledgeComponentId);
+    if (payload.courseId) {
+      formData.append("course_id", payload.courseId);
+    }
+    if (payload.questionCount !== undefined) {
+      formData.append("question_count", String(payload.questionCount));
+    }
+    if (payload.difficulty !== undefined) {
+      formData.append("difficulty", String(payload.difficulty));
+    }
+    if (payload.instructions && payload.instructions.trim()) {
+      formData.append("instructions", payload.instructions.trim());
+    }
+
+    const res = await fetch(`${API_BASE_URL}/api/v1/content-generation/jobs/from-file`, {
+      method: "POST",
+      headers: await getAuthHeaders(false),
+      body: formData,
+    });
+    if (!res.ok) {
+      return throwParsedApiError(res);
+    }
+    return await res.json();
+  },
+
+  /**
+   * Generate AI question drafts directly from teacher-provided curriculum text.
+   */
+  async generateQuestionsFromText(
+    payload: TextGenerationRequest,
+  ): Promise<InlineGenerationJobResponse> {
+    const res = await fetch(`${API_BASE_URL}/api/v1/content-generation/jobs/from-text`, {
+      method: "POST",
+      headers: await getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      return throwParsedApiError(res);
+    }
+    return await res.json();
+  },
+
+  /**
+   * Create and publish a canonical multiple-choice question authored manually by the teacher.
+   */
+  async createManualQuestion(
+    payload: ManualQuestionCreateRequest,
+  ): Promise<CanonicalQuestionItem> {
+    const res = await fetch(`${API_BASE_URL}/api/v1/content-generation/questions`, {
+      method: "POST",
+      headers: await getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      return throwParsedApiError(res);
+    }
+    return await res.json();
+  },
+
+  /**
+   * Update an existing canonical question in the teacher's course bank.
+   */
+  async updateCanonicalQuestion(
+    questionId: string,
+    payload: ManualQuestionUpdateRequest,
+  ): Promise<CanonicalQuestionItem> {
+    const res = await fetch(
+      `${API_BASE_URL}/api/v1/content-generation/questions/${encodeURIComponent(questionId)}`,
+      {
+        method: "PATCH",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify(payload),
+      },
+    );
+    if (!res.ok) {
+      return throwParsedApiError(res);
+    }
+    return await res.json();
   },
 };

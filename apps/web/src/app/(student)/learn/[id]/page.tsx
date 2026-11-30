@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { SafeVideoEmbed } from "@/components/microcontent/safe-video-embed";
 import { PhotosynthesisDiagram } from "@/components/student/photosynthesis-diagram";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/lib/api/client";
@@ -415,6 +416,9 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
       }
 
       await completeRecommendation(recommendationId);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("nexo:recommendations-changed"));
+      }
       setRecommendation((prev) =>
         prev
           ? {
@@ -784,6 +788,15 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
               {currentSection.lead}
             </p>
           </div>
+
+          {/* Validated Optional Short Video Embed */}
+          {activeStep === 1 && (
+            <SafeVideoEmbed
+              videoEmbed={microcontent.video_embed}
+              contentBody={microcontent.content_body}
+              title={microcontent.title}
+            />
+          )}
 
           {/* Specialised diagram selected strictly by content_type / diagram_key */}
           {contentRenderer === "photosynthesis" && <PhotosynthesisDiagram />}

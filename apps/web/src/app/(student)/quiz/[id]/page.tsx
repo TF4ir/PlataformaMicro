@@ -324,6 +324,9 @@ export default function QuizActivePage() {
 
       // Preserve evaluation, adaptation, and recommendation_transition for /results
       saveQuizSubmitContext(submitRes);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("nexo:recommendations-changed"));
+      }
       clearStoredKey(startKeyStorageName);
       clearStoredKey(
         `plataforma_micro:quiz_index:${attemptToSubmit.attempt_id}`
