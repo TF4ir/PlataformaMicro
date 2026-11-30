@@ -44,6 +44,7 @@ import { mapRetentionBand } from "@/lib/pedagogical-empathy";
 import { formatStudentDateTime } from "@/lib/student-plan";
 import {
   buildQuizResultsUrl,
+  mapPredictiveDisclaimer,
   normalizeProgressKCItem,
 } from "@/lib/student-flow";
 
@@ -137,11 +138,11 @@ export default function StudentProgressPage() {
               <RefreshCw className="w-4 h-4" />
               Reintentar
             </Button>
-            <Link href="/dashboard">
-              <Button variant="outline" className="rounded-xl min-h-[44px]">
+            <Button asChild variant="outline" className="rounded-xl min-h-[44px]">
+              <Link href="/dashboard">
                 Volver a Mi plan
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </Card>
       </div>
@@ -227,47 +228,52 @@ export default function StudentProgressPage() {
 
   const hasAnyEvaluations =
     activityHistory.length > 0 || (analytics?.total_answers ?? 0) > 0;
+  const canonicalDisclaimer = mapPredictiveDisclaimer(
+    normalizedKCs[0]?.predictive.disclaimerCode ??
+      "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE"
+  );
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-6 pb-12 max-w-5xl">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
-            Mi progreso y consolidación
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Mi progreso
           </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Comparamos tu rendimiento observado en cuestionarios por separado de las estimaciones de apoyo para planificar repasos.
+          <p className="text-slate-500 text-sm">
+            Tu rendimiento observado separado de las estimaciones de apoyo para planificar repasos.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+
+        <div className="flex items-center gap-2">
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="sm"
             onClick={() => void loadProgress()}
             disabled={loading}
-            className="rounded-xl text-xs gap-1.5 min-h-[40px]"
+            className="rounded-xl text-xs text-slate-500 gap-1.5 min-h-[40px]"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Actualizar
           </Button>
-          <Link href="/recommendations">
-            <Button
-              variant="outline"
-              className="rounded-xl text-xs gap-1.5 border-teal-200 text-teal-800 hover:bg-teal-50 min-h-[40px]"
-            >
-              <Sparkles className="w-4 h-4 text-teal-600" />
-              Mis repasos sugeridos
-            </Button>
-          </Link>
+          <Button asChild
+            variant="outline"
+            size="sm"
+            className="rounded-xl text-xs gap-1.5 border-teal-200 text-teal-800 hover:bg-teal-50 min-h-[40px]"
+          >
+            <Link href="/recommendations">
+              <Sparkles className="w-3.5 h-3.5 text-teal-600" />
+              Mis repasos
+            </Link>
+          </Button>
         </div>
       </div>
 
-      {/* Refresh Error Banner when stale data exists */}
       {error && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
             <span>No pudimos actualizar los datos más recientes ({error}).</span>
           </div>
@@ -276,133 +282,126 @@ export default function StudentProgressPage() {
             size="sm"
             variant="outline"
             onClick={() => void loadProgress()}
-            className="rounded-lg text-xs"
+            className="rounded-lg text-xs bg-white"
           >
             Reintentar
           </Button>
         </div>
       )}
 
-      {/* 4 Objective Observed Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-3">
-          <p className="text-xs font-semibold text-slate-500">
-            Actividades completadas
+      {/* 4 Compact Observed Summary Metrics */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+          <p className="text-xs font-medium text-slate-500">
+            Evaluaciones completadas
           </p>
-          <p className="text-3xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900">
             {completedActivitiesText}
           </p>
-          <p className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
-            <CheckCircle className="w-3.5 h-3.5" />
-            Cuestionarios evaluados
+          <p className="text-[11px] font-medium text-emerald-700 flex items-center gap-1">
+            <CheckCircle className="w-3 h-3" />
+            Observado
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-3">
-          <p className="text-xs font-semibold text-slate-500">
+        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+          <p className="text-xs font-medium text-slate-500">
             Precisión observada
           </p>
-          <p className="text-2xl sm:text-3xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900">
             {accuracyMetric.display}
           </p>
-          <p className="text-xs font-medium text-slate-400">
+          <p className="text-[11px] text-slate-600">
             {accuracyMetric.isObserved
-              ? `En ${analytics?.total_answers ?? 0} respuestas registradas`
-              : "Aún no hay respuestas observadas"}
+              ? `${analytics?.total_answers ?? 0} respuestas`
+              : "Sin respuestas aún"}
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-3">
-          <p className="text-xs font-semibold text-slate-500">
-            Conceptos consolidados
+        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+          <p className="text-xs font-medium text-slate-500">
+            Temas consolidados
           </p>
-          <p className="text-3xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900">
             {conceptsAreObserved ? (
               <>
                 {consolidatedText}
-                <span className="text-lg font-normal text-slate-400">
+                <span className="text-sm font-normal text-slate-600">
                   /{totalConceptsText}
                 </span>
               </>
             ) : (
-              <span className="text-lg font-semibold text-slate-600">
+              <span className="text-base font-semibold text-slate-600">
                 {consolidatedText}
               </span>
             )}
           </p>
-          <p className="text-xs font-medium text-teal-700">
-            Umbral observado: ≥ {MASTERY_THRESHOLDS.consolidated}% de precisión
+          <p className="text-[11px] text-teal-700">
+            Meta ≥ {MASTERY_THRESHOLDS.consolidated}%
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-5 shadow-xs bg-white space-y-3">
-          <p className="text-xs font-semibold text-slate-500">
-            Tiempo de microestudio
+        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+          <p className="text-xs font-medium text-slate-500">
+            Tiempo semanal
           </p>
-          <p className="text-3xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900">
             {weeklyMinutesText}
           </p>
-          <p className="text-xs font-medium text-slate-400 flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5 text-teal-600" />
-            Lectura activa y repasos (7 días)
+          <p className="text-[11px] text-slate-600 flex items-center gap-1">
+            <Clock className="w-3 h-3 text-teal-600" />
+            Últimos 7 días
           </p>
         </Card>
       </div>
 
       {/* Empty State when student has no evaluations yet */}
       {!hasAnyEvaluations && (
-        <Card className="rounded-3xl border-dashed border-slate-200 bg-white p-8 text-center space-y-4">
-          <div className="mx-auto h-12 w-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center">
-            <Sparkles className="w-6 h-6" />
-          </div>
-          <div className="space-y-1.5 max-w-lg mx-auto">
-            <h2 className="text-lg font-bold text-slate-900">
-              Aún no tienes evaluaciones registradas
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              Cuando completes tu diagnóstico o tus primeros cuestionarios verás aquí tus resultados observados y cómo evoluciona cada tema.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <Link href="/dashboard">
-              <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold min-h-[44px] gap-1.5">
+        <Card className="rounded-3xl border-dashed border-slate-200 bg-white p-6 text-center space-y-3">
+          <h2 className="text-base font-bold text-slate-900">
+            Aún no tienes evaluaciones registradas
+          </h2>
+          <p className="text-xs text-slate-500 max-w-md mx-auto">
+            Completa tu diagnóstico o primer cuestionario para ver aquí tu evolución.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold min-h-[40px] gap-1">
+              <Link href="/dashboard">
                 Ir a Mi plan
                 <ChevronRight className="w-4 h-4" />
-              </Button>
-            </Link>
-            <Link href="/courses">
-              <Button
-                variant="outline"
-                className="rounded-xl text-xs font-semibold min-h-[44px] gap-1.5"
-              >
+              </Link>
+            </Button>
+            <Button asChild
+              variant="outline"
+              className="rounded-xl text-xs font-semibold min-h-[40px] gap-1"
+            >
+              <Link href="/courses">
                 <Compass className="w-4 h-4" />
                 Explorar cursos
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </Card>
       )}
 
       {/* Evolution Chart */}
-      <Card className="rounded-3xl border-slate-200/80 p-6 md:p-8 shadow-xs bg-white space-y-6">
+      <Card className="rounded-3xl border-slate-200/80 p-5 sm:p-6 shadow-2xs bg-white space-y-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Evolución observada en cuestionarios
+          <h2 className="text-base font-bold text-slate-900">
+            Evolución en cuestionarios
           </h2>
           <p className="text-xs text-slate-500">
-            Puntajes reales obtenidos en tus actividades evaluadas cronológicamente
+            Puntajes observados cronológicamente
           </p>
         </div>
 
         {evolution.length === 0 ? (
-          <div className="py-10 text-center text-xs text-slate-500 space-y-2">
-            <TrendingUp className="w-9 h-9 text-slate-300 mx-auto" />
-            <p>
-              No hay evaluaciones completadas aún para graficar tu evolución.
-            </p>
+          <div className="py-8 text-center text-xs text-slate-500 space-y-1.5">
+            <TrendingUp className="w-8 h-8 text-slate-300 mx-auto" />
+            <p>Sin evaluaciones completadas aún.</p>
           </div>
         ) : (
-          <div className="h-64 w-full">
+          <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart
                 data={evolution}
@@ -444,33 +443,40 @@ export default function StudentProgressPage() {
         )}
       </Card>
 
-      {/* ===================================================================== */}
-      {/* Strict Semantic Separation: Observed Performance vs Predictive Estimate */}
-      {/* ===================================================================== */}
-      <section
-        aria-labelledby="kc-progress-heading"
-        className="space-y-4"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <div>
-            <h2
-              id="kc-progress-heading"
-              className="text-xl font-bold text-slate-900"
-            >
-              Progreso por componente de conocimiento (KC)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Separación clara entre tu rendimiento observado y las estimaciones de apoyo para planificar repasos
-            </p>
+      {/* Observed Performance vs Predictive Estimate (with single top progressive disclosure) */}
+      <section aria-labelledby="kc-progress-heading" className="space-y-3.5">
+        <div className="space-y-1.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2
+                id="kc-progress-heading"
+                className="text-lg font-bold text-slate-900"
+              >
+                Progreso por tema
+              </h2>
+              <p className="text-xs text-slate-500">
+                Datos observados en tus prácticas frente a la estimación actual de repaso
+              </p>
+            </div>
           </div>
+
+          <details className="text-xs text-slate-600 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+            <summary className="cursor-pointer list-none inline-flex items-center gap-1.5 font-semibold text-teal-800 hover:text-teal-950 select-none">
+              <Info className="w-3.5 h-3.5" />
+              ¿Qué significa la estimación?
+            </summary>
+            <p className="mt-2 text-slate-600 leading-relaxed">
+              {canonicalDisclaimer}
+            </p>
+          </details>
         </div>
 
         {normalizedKCs.length === 0 ? (
-          <Card className="rounded-3xl border-slate-200/80 p-8 text-center text-xs text-slate-500">
-            No se encontraron componentes de conocimiento asociados a tus cursos matriculados.
+          <Card className="rounded-2xl border-slate-200/80 p-6 text-center text-xs text-slate-500">
+            No se encontraron temas asociados a tus cursos matriculados.
           </Card>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {normalizedKCs.map((kc) => {
               const bandInfo = mapRetentionBand(kc.predictive.retentionBand);
               const lastActFormatted = formatStudentDateTime(
@@ -483,146 +489,101 @@ export default function StudentProgressPage() {
               return (
                 <Card
                   key={kc.kcId}
-                  className="rounded-3xl border-slate-200/80 p-5 sm:p-6 shadow-xs bg-white space-y-5"
+                  className="rounded-2xl border-slate-200/80 p-4 sm:p-5 shadow-2xs bg-white space-y-3"
                 >
-                  {/* KC Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-700">
+                      <p className="text-[11px] font-semibold text-teal-700">
                         {kc.courseName
                           ? `${kc.courseName} · ${kc.unitTitle}`
                           : kc.unitTitle}
                       </p>
-                      <h3 className="text-lg font-bold text-slate-900">
+                      <h3 className="text-base font-bold text-slate-900">
                         {kc.kcName}
                       </h3>
                     </div>
-
-                    <Badge
-                      variant={bandInfo.variant}
-                      className="text-xs self-start sm:self-auto"
-                    >
-                      {bandInfo.badgeLabel}
-                    </Badge>
                   </div>
 
-                  {/* Two Visually Differentiated Columns */}
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    {/* Column 1: Tu rendimiento observado */}
-                    <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 space-y-4">
+                  {/* Two Visually Differentiated Columns (No repeated disclaimer text inside each KC) */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {/* Columna 1: Tu rendimiento observado */}
+                    <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                        <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
                           Tu rendimiento observado
                         </h4>
-                        <Badge variant="outline" className="text-[10px] bg-white">
-                          Datos empíricos
-                        </Badge>
+                        <span className="text-sm font-bold text-slate-900">
+                          {kc.observed.accuracyPercentage !== null
+                            ? `${kc.observed.accuracyPercentage}%`
+                            : "Sin evidencia"}
+                        </span>
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3 text-xs">
-                        <div className="rounded-xl bg-white border border-slate-200/60 p-3 space-y-0.5">
-                          <p className="text-[11px] text-slate-500">
-                            Intentos realizados
-                          </p>
-                          <p className="text-base font-bold text-slate-900">
-                            {kc.observed.attemptsCount !== null
-                              ? kc.observed.attemptsCount
-                              : "—"}
-                          </p>
-                        </div>
+                      {kc.observed.accuracyPercentage !== null && (
+                        <Progress
+                          value={kc.observed.accuracyPercentage}
+                          className="h-1.5"
+                          indicatorClassName="bg-[#0A635F]"
+                        />
+                      )}
 
-                        <div className="rounded-xl bg-white border border-slate-200/60 p-3 space-y-0.5">
-                          <p className="text-[11px] text-slate-500">
-                            Respuestas correctas / totales
-                          </p>
-                          <p className="text-base font-bold text-slate-900">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 pt-0.5">
+                        <span>
+                          Intentos:{" "}
+                          <strong className="text-slate-800">
+                            {kc.observed.attemptsCount ?? "—"}
+                          </strong>
+                        </span>
+                        <span>
+                          Aciertos:{" "}
+                          <strong className="text-slate-800">
                             {kc.observed.correctAnswers !== null
-                              ? `${kc.observed.correctAnswers} / ${kc.observed.totalAnswers}`
+                              ? `${kc.observed.correctAnswers}/${kc.observed.totalAnswers}`
                               : `${kc.observed.totalAnswers} resp.`}
-                          </p>
-                        </div>
-
-                        <div className="rounded-xl bg-white border border-slate-200/60 p-3 space-y-1.5 col-span-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] text-slate-500">
-                              Precisión observada
-                            </span>
-                            <span className="text-sm font-bold text-slate-900">
-                              {kc.observed.accuracyPercentage !== null
-                                ? `${kc.observed.accuracyPercentage}%`
-                                : "Sin evidencia suficiente"}
-                            </span>
-                          </div>
-                          {kc.observed.accuracyPercentage !== null && (
-                            <Progress
-                              value={kc.observed.accuracyPercentage}
-                              className="h-1.5"
-                              indicatorClassName="bg-[#0A635F]"
-                            />
-                          )}
-                        </div>
-
-                        <div className="rounded-xl bg-white border border-slate-200/60 p-3 space-y-0.5">
-                          <p className="text-[11px] text-slate-500">
-                            Repasos completados
-                          </p>
-                          <p className="text-base font-bold text-slate-900">
-                            {kc.observed.completedReviews !== null
-                              ? kc.observed.completedReviews
-                              : "—"}
-                          </p>
-                        </div>
-
-                        <div className="rounded-xl bg-white border border-slate-200/60 p-3 space-y-0.5">
-                          <p className="text-[11px] text-slate-500">
-                            Última actividad
-                          </p>
-                          <p className="text-xs font-semibold text-slate-800 leading-snug">
-                            {lastActFormatted || "Sin actividad registrada"}
-                          </p>
-                        </div>
+                          </strong>
+                        </span>
+                        <span>
+                          Repasos:{" "}
+                          <strong className="text-slate-800">
+                            {kc.observed.completedReviews ?? "—"}
+                          </strong>
+                        </span>
+                        {lastActFormatted && (
+                          <span className="text-slate-600">
+                            · {lastActFormatted}
+                          </span>
+                        )}
                       </div>
                     </div>
 
-                    {/* Column 2: Estimación de consolidación (modelo predictivo) */}
-                    <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-br from-teal-50/70 to-sky-50/60 p-4 sm:p-5 flex flex-col justify-between space-y-4">
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-xs font-bold uppercase tracking-wider text-teal-900">
-                            Estimación de consolidación (modelo predictivo)
-                          </h4>
-                          <Badge
-                            variant={bandInfo.variant}
-                            className="text-[10px]"
-                          >
-                            {bandInfo.badgeLabel}
-                          </Badge>
-                        </div>
-
-                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
-                          {bandInfo.copy}
-                        </p>
-
-                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-600">
-                          <span className="inline-flex items-center gap-1">
-                            <CalendarClock className="w-3.5 h-3.5 text-teal-700" />
-                            Última actualización:{" "}
-                            <strong>
-                              {estimatedAtFormatted ||
-                                "Pendiente de evaluación"}
-                            </strong>
-                          </span>
-                          {kc.predictive.modelVersion && (
-                            <span className="inline-flex items-center gap-1 text-slate-500 font-mono text-[10px] bg-white/80 px-2 py-0.5 rounded-md border border-teal-100">
-                              Modelo: {kc.predictive.modelVersion}
-                            </span>
-                          )}
-                        </div>
+                    {/* Columna 2: Estimación de consolidación (modelo predictivo) */}
+                    <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-3.5 flex flex-col justify-between gap-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-[11px] font-bold uppercase tracking-wider text-teal-900">
+                          Estimación de consolidación (modelo predictivo)
+                        </h4>
+                        <Badge
+                          variant={bandInfo.variant}
+                          className="text-[10px] shrink-0"
+                        >
+                          {bandInfo.badgeLabel}
+                        </Badge>
                       </div>
 
-                      <div className="rounded-xl bg-white/85 border border-teal-200/60 p-3 flex items-start gap-2 text-[11px] text-slate-600 leading-relaxed">
-                        <Info className="w-4 h-4 text-teal-700 flex-shrink-0 mt-0.5" />
-                        <span>{kc.predictive.disclaimerText}</span>
+                      <p className="text-xs text-slate-700 leading-relaxed">
+                        {bandInfo.copy}
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                        <span className="inline-flex items-center gap-1">
+                          <CalendarClock className="w-3 h-3 text-teal-700" />
+                          {estimatedAtFormatted || "Pendiente de evaluación"}
+                        </span>
+                        {kc.predictive.modelVersion && (
+                          <span className="font-mono text-[10px] text-slate-500">
+                            {kc.predictive.modelVersion}
+                          </span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -634,19 +595,16 @@ export default function StudentProgressPage() {
       </section>
 
       {/* Evaluation History */}
-      <Card className="rounded-3xl border-slate-200/80 p-6 md:p-8 shadow-xs bg-white space-y-6">
+      <Card className="rounded-2xl border-slate-200/80 p-5 shadow-2xs bg-white space-y-4">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-base font-bold text-slate-900">
             Historial de evaluaciones
           </h2>
-          <p className="text-xs text-slate-500">
-            Registro cronológico de cuestionarios completados con tus puntajes observados
-          </p>
         </div>
 
         {activityHistory.length === 0 ? (
-          <div className="py-6 text-center space-y-3">
-            <BookOpen className="w-8 h-8 text-slate-300 mx-auto" />
+          <div className="py-5 text-center space-y-2">
+            <BookOpen className="w-7 h-7 text-slate-300 mx-auto" />
             <p className="text-xs text-slate-500">
               Aún no has completado evaluaciones en tus cursos.
             </p>
@@ -655,13 +613,13 @@ export default function StudentProgressPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-100 text-slate-400 uppercase font-bold tracking-wider text-[10px]">
-                  <th className="py-3 px-4 font-semibold">CUESTIONARIO</th>
-                  <th className="py-3 px-4 font-semibold">CURSO</th>
-                  <th className="py-3 px-4 font-semibold">FECHA</th>
-                  <th className="py-3 px-4 font-semibold">PUNTAJE OBSERVADO</th>
-                  <th className="py-3 px-4 text-right font-semibold">
-                    ACCIONES
+                <tr className="border-b border-slate-100 text-slate-600 uppercase font-bold tracking-wider text-[10px]">
+                  <th className="py-2.5 px-3 font-semibold">Cuestionario</th>
+                  <th className="py-2.5 px-3 font-semibold">Curso</th>
+                  <th className="py-2.5 px-3 font-semibold">Fecha</th>
+                  <th className="py-2.5 px-3 font-semibold">Puntaje</th>
+                  <th className="py-2.5 px-3 text-right font-semibold">
+                    Acciones
                   </th>
                 </tr>
               </thead>
@@ -674,38 +632,38 @@ export default function StudentProgressPage() {
                       key={item.attempt_id}
                       className="hover:bg-slate-50/60 transition-colors"
                     >
-                      <td className="py-3.5 px-4 font-semibold text-slate-900">
+                      <td className="py-3 px-3 font-semibold text-slate-900">
                         {item.activity_title}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-500">
+                      <td className="py-3 px-3 text-slate-500">
                         {item.course_name}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-500">
+                      <td className="py-3 px-3 text-slate-500">
                         {formattedDate}
                       </td>
-                      <td className="py-3.5 px-4">
+                      <td className="py-3 px-3">
                         <span className="font-bold text-slate-900">
                           {Math.round(item.score * 10) / 10}%
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3 px-3 text-right">
                         {item.activity_id && item.attempt_id ? (
-                          <Link
-                            href={buildQuizResultsUrl(
+                          <Button asChild
+                            variant="ghost"
+                            size="sm"
+                            className="text-xs text-teal-700 hover:text-teal-900 min-h-[34px]"
+                          >
+                            <Link
+                              href={buildQuizResultsUrl(
                               item.activity_id,
                               item.attempt_id
-                            )}
-                          >
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="text-xs text-teal-700 hover:text-teal-900 min-h-[36px]"
+                              )}
                             >
-                              Revisar respuestas
-                            </Button>
-                          </Link>
+                              Revisar
+                            </Link>
+                          </Button>
                         ) : (
-                          <span className="text-[11px] text-slate-400">—</span>
+                          <span className="text-[11px] text-slate-600">—</span>
                         )}
                       </td>
                     </tr>

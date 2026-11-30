@@ -79,6 +79,18 @@ describe("R4.3: Validación de subida documental y errores accionables", () => {
       status: 413,
     });
     assert.match(formatInlineGenerationError(bigErr), /10 MB/);
+
+    for (const [code, status, pattern] of [
+      ["LLM_AUTH_ERROR", 502, /credencial|manual/i],
+      ["LLM_MODEL_UNAVAILABLE", 502, /modelo.*no está disponible|manual/i],
+      ["LLM_RATE_LIMITED", 429, /límite de solicitudes/i],
+      ["LLM_TIMEOUT", 504, /tiempo límite/i],
+      ["LLM_INVALID_RESPONSE", 502, /formato inválido/i],
+      ["CONTENT_GENERATION_UNAVAILABLE", 503, /Crear pregunta manual/i],
+    ]) {
+      const msg = formatInlineGenerationError(Object.assign(new Error(""), { code, status }));
+      assert.match(msg, pattern, `Mensaje faltante para ${code}`);
+    }
   });
 });
 

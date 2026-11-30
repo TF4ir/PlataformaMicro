@@ -497,3 +497,65 @@ export function buildPseudonymousHeatmapCsv(params: {
   }
   return csvLines.join("\n");
 }
+
+export interface TeacherWorkflowTabItem<T extends string = string> {
+  id: T;
+  label: string;
+}
+
+export const TEACHER_DASHBOARD_TABS: readonly TeacherWorkflowTabItem<
+  "summary" | "adaptive" | "predictive"
+>[] = [
+  { id: "summary", label: "Resumen" },
+  { id: "adaptive", label: "Ciclo adaptativo" },
+  { id: "predictive", label: "Estado predictivo" },
+] as const;
+
+export const TEACHER_REPORTS_TABS: readonly TeacherWorkflowTabItem<
+  "performance" | "questions" | "adaptive"
+>[] = [
+  { id: "performance", label: "Rendimiento por tema" },
+  { id: "questions", label: "Preguntas y evolución" },
+  { id: "adaptive", label: "Ciclo adaptativo" },
+] as const;
+
+export const TEACHER_STUDENT_DETAIL_TABS: readonly TeacherWorkflowTabItem<
+  "topics" | "history"
+>[] = [
+  { id: "topics", label: "Progreso por tema" },
+  { id: "history", label: "Historial y repasos" },
+] as const;
+
+export const TEACHER_QUESTIONS_TABS: readonly TeacherWorkflowTabItem<
+  "drafts" | "bank" | "jobs"
+>[] = [
+  { id: "drafts", label: "Borradores por revisar" },
+  { id: "bank", label: "Banco aprobado" },
+  { id: "jobs", label: "Historial de trabajos" },
+] as const;
+
+export interface CompactSamplePillSummary extends FormattedSampleSummary {
+  compactLabel: string;
+  statusBadgeLabel: string;
+}
+
+/**
+ * Formats compact header sample pill copy while preserving sample rigor warning & temporal metadata.
+ */
+export function formatCompactSamplePill(
+  sample?: SampleMetadataInput | null
+): CompactSamplePillSummary {
+  const summary = formatSampleMetadataSummary(sample);
+  const statusBadgeLabel = summary.lowSampleWarning
+    ? summary.eventsCount === 0 || summary.studentsCount === 0
+      ? "Sin muestra"
+      : "Muestra pequeña"
+    : "Muestra suficiente";
+  const compactLabel = `n = ${summary.studentsCount} est. · ${summary.eventsCount} resp. · ${summary.periodLabel}`;
+
+  return {
+    ...summary,
+    compactLabel,
+    statusBadgeLabel,
+  };
+}

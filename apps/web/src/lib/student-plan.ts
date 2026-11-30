@@ -196,6 +196,24 @@ export function formatStudentDate(
 }
 
 /**
+ * Formats an ISO date concisely as DD/MM for compact card badges.
+ */
+export function formatStudentDayMonth(
+  isoString: string | null | undefined
+): string | null {
+  if (!isoString || typeof isoString !== "string") return null;
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return null;
+  try {
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    return `${day}/${month}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Formats estimated reading/study duration in minutes from seconds.
  */
 export function formatDurationMinutes(

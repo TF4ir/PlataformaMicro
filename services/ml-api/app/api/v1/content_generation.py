@@ -2328,7 +2328,31 @@ async def _execute_inline_generation(
                 provider=selected_provider,
             )
         except ContentGenerationError as exc:
+            logger.warning(
+                "Inline question generation domain error: code=%s status=%s job_id=%s",
+                exc.code,
+                exc.status_code,
+                job_id,
+            )
             raise _raise_domain_http_error(exc) from exc
+        except Exception as exc:
+            logger.error(
+                "Unexpected inline question generation failure: error_type=%s job_id=%s",
+                type(exc).__name__,
+                job_id,
+            )
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail={
+                    "type": "https://api.plataformamicro.edu.pe/errors/generation-provider-error",
+                    "title": "GENERATION_PROVIDER_ERROR",
+                    "status": 502,
+                    "detail": (
+                        "No se pudo completar la generación automática por un error inesperado del proveedor IA."
+                    ),
+                    "code": "GENERATION_PROVIDER_ERROR",
+                },
+            ) from exc
 
         storage_path = f"{tid}/{uid}/inline/{job_id}/{extraction.filename_sanitized}"
         file_checksum = hashlib.sha256(checksum_source).hexdigest()
@@ -2345,7 +2369,7 @@ async def _execute_inline_generation(
             or (
                 "gpt-4o-mini"
                 if provider_name == "openai"
-                else "gemini-2.0-flash"
+                else "gemini-3.5-flash-lite"
                 if provider_name == "gemini"
                 else "mock-generator-v1"
             )

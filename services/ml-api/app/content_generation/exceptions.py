@@ -371,7 +371,23 @@ class ProviderAuthenticationError(GenerationProviderError):
     ) -> None:
         super().__init__(
             message_safe=message_safe,
-            code="PROVIDER_AUTHENTICATION_ERROR",
+            code="LLM_AUTH_ERROR",
+            status_code=502,
+            details=details,
+        )
+
+
+class ProviderModelUnavailableError(GenerationProviderError):
+    """Raised when configured LLM model does not exist or is unavailable for the account."""
+
+    def __init__(
+        self,
+        message_safe: str = "El modelo LLM configurado no está disponible o no es válido para este proveedor.",
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message_safe=message_safe,
+            code="LLM_MODEL_UNAVAILABLE",
             status_code=502,
             details=details,
         )
@@ -387,7 +403,7 @@ class ProviderRateLimitError(GenerationProviderError):
     ) -> None:
         super().__init__(
             message_safe=message_safe,
-            code="PROVIDER_RATE_LIMIT_EXCEEDED",
+            code="LLM_RATE_LIMITED",
             status_code=429,
             details=details,
         )
@@ -403,7 +419,7 @@ class ProviderTimeoutError(GenerationProviderError):
     ) -> None:
         super().__init__(
             message_safe=message_safe,
-            code="PROVIDER_TIMEOUT",
+            code="LLM_TIMEOUT",
             status_code=504,
             details=details,
         )
@@ -419,7 +435,7 @@ class ProviderResponseFormatError(GenerationProviderError):
     ) -> None:
         super().__init__(
             message_safe=message_safe,
-            code="PROVIDER_RESPONSE_FORMAT_ERROR",
+            code="LLM_INVALID_RESPONSE",
             status_code=502,
             details=details,
         )

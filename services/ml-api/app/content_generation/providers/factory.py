@@ -49,8 +49,12 @@ def get_llm_provider(
             if real LLM provider/credentials are missing and mock fallback is not explicitly enabled.
     """
     env_provider = os.getenv("LLM_PROVIDER") or getattr(settings, "LLM_PROVIDER", "mock") or "mock"
-    env_model = os.getenv("LLM_MODEL_ID") or getattr(settings, "LLM_MODEL_ID", "") or None
+    raw_env_model = os.getenv("LLM_MODEL_ID")
     resolved_provider = (provider_name or env_provider).strip().lower()
+    if resolved_provider == "mock":
+        env_model = raw_env_model if raw_env_model is not None else None
+    else:
+        env_model = raw_env_model or getattr(settings, "LLM_MODEL_ID", "") or None
     resolved_model_id = (model_id or env_model or "").strip() or None
     is_prod = (os.getenv("ENVIRONMENT") or settings.ENVIRONMENT).strip().lower() == "production"
     allow_mock_prod = _is_truthy(os.getenv("ALLOW_MOCK_LLM_IN_PRODUCTION")) or bool(

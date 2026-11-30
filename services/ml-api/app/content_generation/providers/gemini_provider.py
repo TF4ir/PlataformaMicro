@@ -1,8 +1,8 @@
 """Google Gemini adapter for assisted question generation.
 
 Implements QuestionGenerationProvider using Google's official unified GenAI SDK (google-genai).
-Features structured JSON schema generation, exponential backoff with jitter,
-defensive validation, prompt-injection fencing, and execution telemetry.
+Features JSON Schema structured output (`response_json_schema`), exponential backoff with jitter,
+defensive validation, prompt-injection fencing, and secret-safe execution telemetry.
 """
 
 import asyncio
@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import random
+import re
 import time
 from typing import Any
 
@@ -22,6 +23,7 @@ from app.content_generation.exceptions import (
     GenerationProviderError,
     InvalidProviderConfigurationError,
     ProviderAuthenticationError,
+    ProviderModelUnavailableError,
     ProviderRateLimitError,
     ProviderResponseFormatError,
     ProviderTimeoutError,
@@ -42,9 +44,19 @@ from app.content_generation.schemas.generated_questions import (
     GenerationContext,
     LLMGenerationOutput,
 )
-from app.core.config import settings
+from app.core.config import settings, strip_optional_quotes
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_GEMINI_MODEL_ID = "gemini-3.5-flash-lite"
+_JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*(.*?)\s*```$", re.DOTALL | re.IGNORECASE)
+
+
+def _strip_json_code_fences(raw_text: str) -> str:
+    """Remove optional Markdown ```json fences if returned around JSON output."""
+    trimmed = raw_text.strip()
+    match = _JSON_FENCE_RE.match(trimmed)
+    return match.group(1).strip() if match else trimmed
 
 
 class GeminiQuestionsPayload(BaseModel):
@@ -77,31 +89,42 @@ class GoogleGeminiQuestionGenerationProvider(QuestionGenerationProvider):
         Args:
             api_key: Gemini API Key. If None, resolved from GEMINI_API_KEY environment variable.
             model_id: Model ID. Defaults to LLM_MODEL_ID or 'gemini-3.5-flash-lite'.
-            timeout_seconds: Timeout for API calls. Defaults to LLM_TIMEOUT_SECONDS or 30.0.
-            max_retries: Number of retries for transient errors. Defaults to LLM_MAX_RETRIES or 3.
+            timeout_seconds: Timeout for API calls. Defaults to LLM_TIMEOUT_SECONDS or 25.0.
+            max_retries: Number of retries for transient errors. Defaults to LLM_MAX_RETRIES or 1.
             max_output_tokens: Maximum output tokens. Defaults to LLM_MAX_OUTPUT_TOKENS or 4096.
             client: Optional pre-configured genai.Client instance (useful for testing and dependency injection).
             max_concurrency: Maximum concurrent generation requests.
         """
         env_key = os.getenv("GEMINI_API_KEY") or getattr(settings, "GEMINI_API_KEY", "")
-        resolved_key = (api_key if api_key is not None else env_key) or ""
+        raw_key = api_key if api_key is not None else env_key
+        resolved_key = strip_optional_quotes(raw_key)
 
-        if client is None and not resolved_key.strip():
+        if client is None and not resolved_key:
             raise InvalidProviderConfigurationError(
                 message_safe="No se encontró una clave de API válida para Google Gemini (GEMINI_API_KEY).",
                 details={"provider": self.provider_name},
             )
 
-        env_model = os.getenv("LLM_MODEL_ID") or getattr(settings, "LLM_MODEL_ID", "") or "gemini-3.5-flash-lite"
-        self.model_id = (model_id or env_model).strip()
+        env_model = (
+            strip_optional_quotes(os.getenv("LLM_MODEL_ID"))
+            or strip_optional_quotes(getattr(settings, "LLM_MODEL_ID", ""))
+            or DEFAULT_GEMINI_MODEL_ID
+        )
+        self.model_id = strip_optional_quotes(model_id) or env_model
 
-        env_timeout = float(os.getenv("LLM_TIMEOUT_SECONDS", str(getattr(settings, "LLM_TIMEOUT_SECONDS", 30.0))))
+        env_timeout = float(
+            os.getenv("LLM_TIMEOUT_SECONDS", str(getattr(settings, "LLM_TIMEOUT_SECONDS", 25.0)))
+        )
         self.timeout_seconds = timeout_seconds if timeout_seconds is not None else env_timeout
 
-        env_retries = int(os.getenv("LLM_MAX_RETRIES", str(getattr(settings, "LLM_MAX_RETRIES", 3))))
+        env_retries = int(
+            os.getenv("LLM_MAX_RETRIES", str(getattr(settings, "LLM_MAX_RETRIES", 1)))
+        )
         self.max_retries = max_retries if max_retries is not None else env_retries
 
-        env_max_tokens = int(os.getenv("LLM_MAX_OUTPUT_TOKENS", str(getattr(settings, "LLM_MAX_OUTPUT_TOKENS", 4096))))
+        env_max_tokens = int(
+            os.getenv("LLM_MAX_OUTPUT_TOKENS", str(getattr(settings, "LLM_MAX_OUTPUT_TOKENS", 4096)))
+        )
         self.max_output_tokens = (
             max_output_tokens if max_output_tokens is not None else env_max_tokens
         )
@@ -109,16 +132,56 @@ class GoogleGeminiQuestionGenerationProvider(QuestionGenerationProvider):
         self._client = client or genai.Client(api_key=resolved_key)
         self._semaphore = asyncio.Semaphore(max_concurrency)
 
+    def _classify_api_error(self, exc: genai_errors.APIError) -> tuple[str, int | None, str]:
+        """Classify Gemini APIError without logging secrets."""
+        code = getattr(exc, "code", None)
+        status = str(getattr(exc, "status", "") or "").lower()
+        message = str(getattr(exc, "message", "") or str(exc) or "").lower()
+        combined = f"{status} {message}"
+
+        if code in (401, 403) or (
+            code == 400
+            and (
+                "api key" in combined
+                or "api_key" in combined
+                or "unauthenticated" in combined
+                or "permission_denied" in combined
+            )
+        ):
+            return "auth", code, status
+
+        if code == 404 or (
+            code == 400
+            and "model" in combined
+            and (
+                "not found" in combined
+                or "not supported" in combined
+                or "is not valid" in combined
+                or "invalid model" in combined
+            )
+        ):
+            return "model_unavailable", code, status
+
+        if code == 429 or "resource_exhausted" in combined or "quota" in combined or "rate limit" in combined:
+            return "rate_limit", code, status
+
+        if code in (500, 502, 503, 504) or code is None:
+            return "transient", code, status
+
+        return "client_error", code, status
+
     async def _execute_with_retry(
         self,
         user_prompt: str,
         context: GenerationContext,
     ) -> tuple[Any, int, float]:
         """Execute Gemini request with exponential backoff, jitter, and timeout handling."""
+        # Use standard JSON Schema (`response_json_schema`) instead of OpenAPI `response_schema`,
+        # because Gemini's `response_schema` rejects Pydantic `additionalProperties: false`.
         config = types.GenerateContentConfig(
             system_instruction=build_system_prompt(),
             response_mime_type="application/json",
-            response_schema=GeminiQuestionsPayload,
+            response_json_schema=GeminiQuestionsPayload.model_json_schema(),
             temperature=0.2,
             max_output_tokens=self.max_output_tokens,
         )
@@ -131,7 +194,6 @@ class GoogleGeminiQuestionGenerationProvider(QuestionGenerationProvider):
             attempts += 1
             try:
                 async with self._semaphore:
-                    # Execute async call through client.aio.models.generate_content
                     response = await asyncio.wait_for(
                         self._client.aio.models.generate_content(
                             model=self.model_id,
@@ -149,58 +211,71 @@ class GoogleGeminiQuestionGenerationProvider(QuestionGenerationProvider):
                         message_safe=f"La llamada a Google Gemini excedió el tiempo límite de {self.timeout_seconds}s tras {self.max_retries} intentos.",
                         details={"model_id": self.model_id, "timeout_seconds": self.timeout_seconds},
                     ) from e
-                jitter = random.uniform(0.1, 0.5)
+                jitter = random.uniform(0.1, 0.4)
                 await asyncio.sleep(backoff + jitter)
                 backoff *= 2.0
 
             except genai_errors.APIError as e:
-                # Check status codes
-                code = getattr(e, "code", None)
-                if code in (401, 403):
-                    # Permanent authentication / authorization failure
+                category, code, status_str = self._classify_api_error(e)
+                logger.warning(
+                    "Gemini APIError classified: category=%s code=%s status=%s model=%s attempt=%d",
+                    category,
+                    code,
+                    status_str or "unknown",
+                    self.model_id,
+                    attempts,
+                )
+
+                if category == "auth":
                     raise ProviderAuthenticationError(
-                        message_safe="Error de autenticación o permisos con Google Gemini API.",
-                        details={"code": code},
+                        message_safe=(
+                            "La credencial de Google Gemini fue rechazada o carece de permisos activos."
+                        ),
+                        details={"code": code, "model_id": self.model_id},
                     ) from e
 
-                if code == 429:
-                    # Rate limit or quota exceeded
+                if category == "model_unavailable":
+                    raise ProviderModelUnavailableError(
+                        message_safe=(
+                            f"El modelo de Google Gemini '{self.model_id}' no está disponible o no soporta generación estructurada."
+                        ),
+                        details={"code": code, "model_id": self.model_id},
+                    ) from e
+
+                if category == "rate_limit":
                     if attempts > self.max_retries:
                         raise ProviderRateLimitError(
-                            message_safe="Se ha superado el límite de tasa de solicitudes de Google Gemini.",
-                            details={"code": code, "retries": attempts - 1},
+                            message_safe="Se superó temporalmente la cuota o límite de solicitudes de Google Gemini.",
+                            details={"code": code, "retries": attempts - 1, "model_id": self.model_id},
                         ) from e
-                    jitter = random.uniform(0.2, 0.8)
+                    jitter = random.uniform(0.2, 0.6)
                     await asyncio.sleep(backoff + jitter)
                     backoff *= 2.0
                     continue
 
-                if code in (500, 502, 503, 504) or code is None:
-                    # Transient server error
+                if category == "transient":
                     if attempts > self.max_retries:
                         raise GenerationProviderError(
-                            message_safe="Error del servidor de Google Gemini tras varios reintentos.",
-                            details={"code": code, "retries": attempts - 1},
+                            message_safe="Error temporal en el servicio de Google Gemini tras varios reintentos.",
+                            details={"code": code, "retries": attempts - 1, "model_id": self.model_id},
                         ) from e
-                    jitter = random.uniform(0.1, 0.5)
+                    jitter = random.uniform(0.1, 0.4)
                     await asyncio.sleep(backoff + jitter)
                     backoff *= 2.0
                     continue
 
-                # Permanent client error (400, etc.)
                 raise GenerationProviderError(
-                    message_safe="Petición rechazada por Google Gemini API.",
-                    details={"code": code},
+                    message_safe="Google Gemini rechazó los parámetros de la solicitud de generación.",
+                    details={"code": code, "model_id": self.model_id},
                 ) from e
 
             except Exception as e:
-                # Other transient or unexpected connection error
                 if attempts > self.max_retries:
                     raise GenerationProviderError(
                         message_safe=f"Error inesperado al comunicarse con Google Gemini: {type(e).__name__}",
-                        details={"error_type": type(e).__name__},
+                        details={"error_type": type(e).__name__, "model_id": self.model_id},
                     ) from e
-                jitter = random.uniform(0.1, 0.5)
+                jitter = random.uniform(0.1, 0.4)
                 await asyncio.sleep(backoff + jitter)
                 backoff *= 2.0
 
@@ -241,8 +316,14 @@ class GoogleGeminiQuestionGenerationProvider(QuestionGenerationProvider):
                 failed_validations=0,
                 estimated_cost=None,
                 generation_status="provider_error",
+                error_category=getattr(e, "code", type(e).__name__),
             )
-            logger.error("Gemini generation failed: %s (error: %s)", telemetry_err.to_dict(), type(e).__name__)
+            logger.error(
+                "Gemini generation failed: %s (error=%s, code=%s)",
+                telemetry_err.to_dict(),
+                type(e).__name__,
+                getattr(e, "code", None),
+            )
             raise
 
         # 1. Inspect finish reason
@@ -273,20 +354,21 @@ class GoogleGeminiQuestionGenerationProvider(QuestionGenerationProvider):
                 details={"model_id": self.model_id},
             )
 
+        cleaned_json_text = _strip_json_code_fences(raw_text)
+
         # 3. Parse JSON safely
         try:
-            parsed_json = json.loads(raw_text)
+            parsed_json = json.loads(cleaned_json_text)
         except json.JSONDecodeError as e:
             raise ProviderResponseFormatError(
                 message_safe="Google Gemini no devolvió un JSON válido.",
-                details={"error": str(e), "sample": raw_text[:200]},
+                details={"error": str(e), "sample": cleaned_json_text[:200]},
             ) from e
 
         # 4. Validate with Pydantic schema
         try:
             payload = GeminiQuestionsPayload.model_validate(parsed_json)
         except Exception as e:
-            # Check if failure is due to extra forbidden fields
             err_str = str(e)
             if "extra_forbidden" in err_str:
                 raise UnauthorizedFieldsError(

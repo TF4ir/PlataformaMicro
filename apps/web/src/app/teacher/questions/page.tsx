@@ -41,6 +41,11 @@ import { QuestionEditorModal } from "./components/QuestionEditorModal";
 import { GenerateQuestionsModal } from "./components/GenerateQuestionsModal";
 import { ManualQuestionModal } from "./components/ManualQuestionModal";
 import { RejectReasonDialog } from "./components/RejectReasonDialog";
+import {
+  getTabElementIds,
+  resolveTabKeyboardNavigation,
+} from "@/lib/a11y";
+import { TEACHER_QUESTIONS_TABS } from "@/lib/teacher-analytics";
 
 export default function TeacherQuestionsPage() {
   // Navigation tabs: 'drafts' (cuarentena), 'bank' (canónico), 'jobs' (historial)
@@ -307,29 +312,30 @@ export default function TeacherQuestionsPage() {
       )}
 
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0A635F] bg-teal-50 px-2.5 py-0.5 rounded-md border border-teal-200">
-              MÓDULO DOCENTE M3
-            </span>
-            <span className="text-xs text-slate-400">• Control Humano en el Bucle</span>
-          </div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 mt-1">
-            Editor y Banco de Preguntas
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Preguntas
           </h1>
-          <p className="text-slate-500 text-xs sm:text-sm mt-1 max-w-2xl">
-            Genera reactivos a partir de tus materiales curriculares, verifica su fundamento documental y apruébalos para el banco institucional.
+          <p className="text-slate-500 text-xs sm:text-sm mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span>Genera o crea → Aprueba → Úsalas en</span>
+            <Link
+              href="/teacher/activities"
+              className="font-semibold text-[#0A635F] hover:underline"
+            >
+              Cuestionarios →
+            </Link>
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="outline"
+            type="button"
+            variant="ghost"
             size="sm"
             onClick={() => loadData(true)}
             disabled={isRefreshing}
-            className="rounded-xl h-10 px-3 text-xs border-slate-200 text-slate-700 hover:bg-slate-50"
+            className="rounded-xl h-10 px-3 text-xs text-slate-600 hover:bg-slate-100"
             title="Recargar datos"
           >
             <RotateCw className={`w-3.5 h-3.5 mr-1.5 ${isRefreshing ? "animate-spin" : ""}`} />
@@ -341,22 +347,23 @@ export default function TeacherQuestionsPage() {
             variant="outline"
             size="sm"
             onClick={() => {
-              setEditingCanonicalQuestion(null);
-              setIsManualModalOpen(true);
+            setEditingCanonicalQuestion(null);
+            setIsManualModalOpen(true);
             }}
-            className="rounded-xl h-10 px-3.5 text-xs border-teal-200 text-teal-800 hover:bg-teal-50 font-semibold gap-1.5"
+            className="rounded-xl h-10 px-3.5 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             Crear pregunta manual
           </Button>
 
           <Button
+            type="button"
             size="sm"
             onClick={() => setIsGenerateModalOpen(true)}
             className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl h-10 px-4 text-xs gap-2 shadow-xs transition-all"
           >
             <Sparkles className="w-4 h-4" />
-            + Generar preguntas con IA
+            Generar con IA (PDF/PPTX)
           </Button>
         </div>
       </div>
@@ -421,7 +428,7 @@ export default function TeacherQuestionsPage() {
                     <p className="text-[11px] text-slate-500 font-mono">
                       {course.code}
                     </p>
-                    <p className="text-[10px] text-slate-400 pt-1">
+                    <p className="text-[10px] text-slate-600 pt-1">
                       {courseJobs.length} materiales • {courseDrafts.length} borradores
                     </p>
                   </div>
@@ -435,7 +442,7 @@ export default function TeacherQuestionsPage() {
       {/* Course & KC Filter Row */}
       <div className="flex flex-col sm:flex-row items-center gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
         <div className="relative flex-1 w-full">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={searchTerm}
@@ -474,17 +481,39 @@ export default function TeacherQuestionsPage() {
       </div>
 
       {/* Navigation Tabs Header */}
-      <div className="flex items-center justify-between border-b border-slate-200">
-        <div className="flex items-center gap-1 sm:gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2">
+        <div
+          role="tablist"
+          aria-label="Flujo de gestión de preguntas"
+          className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 overflow-x-auto"
+        >
           <button
+            id={getTabElementIds("teacher-questions", "drafts").tabDomId}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "drafts"}
+            aria-controls={getTabElementIds("teacher-questions", "drafts").panelDomId}
+            tabIndex={activeTab === "drafts" ? 0 : -1}
             onClick={() => setActiveTab("drafts")}
-            className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+            onKeyDown={(e) => {
+              const { nextTabId, shouldPreventDefault } = resolveTabKeyboardNavigation({
+                key: e.key,
+                tabs: TEACHER_QUESTIONS_TABS,
+                currentTabId: activeTab,
+              });
+              if (shouldPreventDefault) e.preventDefault();
+              if (nextTabId) {
+                setActiveTab(nextTabId);
+                document.getElementById(getTabElementIds("teacher-questions", nextTabId).tabDomId)?.focus();
+              }
+            }}
+            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-2 min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
               activeTab === "drafts"
-                ? "border-teal-600 text-teal-800"
-                : "border-transparent text-slate-500 hover:text-slate-800"
+                ? "bg-white text-[#0A635F] shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Clock className="w-4 h-4" />
+            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Borradores por revisar</span>
             {pendingDraftsCount > 0 && (
               <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full font-bold">
@@ -494,29 +523,65 @@ export default function TeacherQuestionsPage() {
           </button>
 
           <button
+            id={getTabElementIds("teacher-questions", "bank").tabDomId}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "bank"}
+            aria-controls={getTabElementIds("teacher-questions", "bank").panelDomId}
+            tabIndex={activeTab === "bank" ? 0 : -1}
             onClick={() => setActiveTab("bank")}
-            className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+            onKeyDown={(e) => {
+              const { nextTabId, shouldPreventDefault } = resolveTabKeyboardNavigation({
+                key: e.key,
+                tabs: TEACHER_QUESTIONS_TABS,
+                currentTabId: activeTab,
+              });
+              if (shouldPreventDefault) e.preventDefault();
+              if (nextTabId) {
+                setActiveTab(nextTabId);
+                document.getElementById(getTabElementIds("teacher-questions", nextTabId).tabDomId)?.focus();
+              }
+            }}
+            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-2 min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
               activeTab === "bank"
-                ? "border-teal-600 text-teal-800"
-                : "border-transparent text-slate-500 hover:text-slate-800"
+                ? "bg-white text-[#0A635F] shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>Banco publicado</span>
+            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Banco aprobado</span>
             <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold">
               {canonicalCount}
             </span>
           </button>
 
           <button
+            id={getTabElementIds("teacher-questions", "jobs").tabDomId}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "jobs"}
+            aria-controls={getTabElementIds("teacher-questions", "jobs").panelDomId}
+            tabIndex={activeTab === "jobs" ? 0 : -1}
             onClick={() => setActiveTab("jobs")}
-            className={`px-4 py-2.5 text-xs sm:text-sm font-bold border-b-2 transition-all flex items-center gap-2 ${
+            onKeyDown={(e) => {
+              const { nextTabId, shouldPreventDefault } = resolveTabKeyboardNavigation({
+                key: e.key,
+                tabs: TEACHER_QUESTIONS_TABS,
+                currentTabId: activeTab,
+              });
+              if (shouldPreventDefault) e.preventDefault();
+              if (nextTabId) {
+                setActiveTab(nextTabId);
+                document.getElementById(getTabElementIds("teacher-questions", nextTabId).tabDomId)?.focus();
+              }
+            }}
+            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-2 min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
               activeTab === "jobs"
-                ? "border-teal-600 text-teal-800"
-                : "border-transparent text-slate-500 hover:text-slate-800"
+                ? "bg-white text-[#0A635F] shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
             }`}
           >
-            <Layers className="w-4 h-4" />
+            <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Historial de trabajos</span>
             {activeJobsCount > 0 && (
               <span className="text-[10px] bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded-full font-bold animate-pulse">
@@ -543,10 +608,16 @@ export default function TeacherQuestionsPage() {
           TAB 1: BORRADORES POR REVISAR (Quarantine)
          ========================================================================= */}
       {activeTab === "drafts" && (
-        <div className="space-y-4">
+        <div
+          role="tabpanel"
+          id={getTabElementIds("teacher-questions", "drafts").panelDomId}
+          aria-labelledby={getTabElementIds("teacher-questions", "drafts").tabDomId}
+          tabIndex={0}
+          className="space-y-4 focus:outline-none"
+        >
           {/* Status filter pills */}
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-400 font-semibold text-[11px] uppercase mr-1">
+            <span className="text-slate-600 font-semibold text-[11px] uppercase mr-1">
               Estado:
             </span>
             {[
@@ -557,9 +628,10 @@ export default function TeacherQuestionsPage() {
               { id: "rejected", label: "Descartados" },
             ].map((st) => (
               <button
+                type="button"
                 key={st.id}
                 onClick={() => setDraftStatusFilter(st.id)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors border ${
+                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
                   draftStatusFilter === st.id
                     ? "bg-slate-900 text-white border-slate-900"
                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
@@ -572,7 +644,7 @@ export default function TeacherQuestionsPage() {
 
           {/* Drafts Cards List */}
           {isLoading ? (
-            <div className="p-12 text-center text-slate-400 text-xs font-medium space-y-2">
+            <div className="p-12 text-center text-slate-600 text-xs font-medium space-y-2">
               <RotateCw className="w-6 h-6 animate-spin mx-auto text-teal-600" />
               <p>Cargando borradores generados...</p>
             </div>
@@ -584,7 +656,7 @@ export default function TeacherQuestionsPage() {
               <h3 className="text-sm font-bold text-slate-900">
                 No hay borradores pendientes para el filtro actual
               </h3>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              <p className="text-xs text-slate-600 max-w-sm mx-auto">
                 Sube una guía de clase o presentación PPTX con el botón &quot;+ Generar preguntas con IA&quot; para iniciar un nuevo lote.
               </p>
               <Button
@@ -662,7 +734,7 @@ export default function TeacherQuestionsPage() {
                             Dificultad: {(d.difficulty || d.suggested_difficulty || 0.5).toFixed(2)}
                           </span>
 
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-[11px] text-slate-600">
                             Bloom: {d.bloom_taxonomy || d.suggested_bloom_level}
                           </span>
                         </div>
@@ -684,7 +756,7 @@ export default function TeacherQuestionsPage() {
                                     : "bg-slate-50 text-slate-600 border-slate-100"
                                 }`}
                               >
-                                <span className="font-mono text-[10px] font-bold text-slate-400">
+                                <span className="font-mono text-[10px] font-bold text-slate-600">
                                   {String.fromCharCode(65 + oIdx)}.
                                 </span>
                                 <span className="truncate flex-1">{opt.text}</span>
@@ -743,11 +815,13 @@ export default function TeacherQuestionsPage() {
                             </Button>
 
                             <button
+                              type="button"
+                              aria-label="Descartar borrador"
                               onClick={() => setRejectingDraftId(d.id)}
-                              className="p-2 text-slate-400 hover:text-rose-600 transition-colors rounded-lg"
+                              className="p-2 text-slate-600 hover:text-rose-600 transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
                               title="Descartar borrador"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
                             </button>
                           </>
                         )}
@@ -765,7 +839,13 @@ export default function TeacherQuestionsPage() {
           TAB 2: BANCO PUBLICADO (Canonical questions)
          ========================================================================= */}
       {activeTab === "bank" && (
-        <div className="space-y-4">
+        <div
+          role="tabpanel"
+          id={getTabElementIds("teacher-questions", "bank").panelDomId}
+          aria-labelledby={getTabElementIds("teacher-questions", "bank").tabDomId}
+          tabIndex={0}
+          className="space-y-4 focus:outline-none"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-500">
               Reactivos institucionales listos para usarse al armar cuestionarios en{" "}
@@ -783,8 +863,8 @@ export default function TeacherQuestionsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  setEditingCanonicalQuestion(null);
-                  setIsManualModalOpen(true);
+                setEditingCanonicalQuestion(null);
+                setIsManualModalOpen(true);
                 }}
                 className="rounded-xl text-xs h-8 font-semibold border-teal-200 text-teal-800 hover:bg-teal-50"
               >
@@ -797,7 +877,7 @@ export default function TeacherQuestionsPage() {
           </div>
 
           {isLoading ? (
-            <div className="p-12 text-center text-slate-400 text-xs">
+            <div className="p-12 text-center text-slate-600 text-xs">
               <RotateCw className="w-6 h-6 animate-spin mx-auto text-teal-600 mb-2" />
               Cargando banco canónico...
             </div>
@@ -807,7 +887,7 @@ export default function TeacherQuestionsPage() {
               <h4 className="text-sm font-bold text-slate-800">
                 Aún no hay preguntas aprobadas en este curso
               </h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              <p className="text-xs text-slate-600 max-w-sm mx-auto">
                 Revisa los borradores generados en la pestaña &quot;Borradores por revisar&quot; y apruébalos para incorporarlos aquí.
               </p>
             </div>
@@ -829,14 +909,14 @@ export default function TeacherQuestionsPage() {
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
                         Dificultad: {q.difficulty.toFixed(2)}
                       </span>
-                      <span className="text-[11px] text-slate-400">
+                      <span className="text-[11px] text-slate-600">
                         {new Date(q.created_at).toLocaleDateString()}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
                       {q.source_draft_id ? (
-                        <span className="text-[10px] font-mono text-slate-400 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
+                        <span className="text-[10px] font-mono text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
                           Origen: borrador IA aprobado
                         </span>
                       ) : (
@@ -849,8 +929,8 @@ export default function TeacherQuestionsPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => {
-                          setEditingCanonicalQuestion(q);
-                          setIsManualModalOpen(true);
+                        setEditingCanonicalQuestion(q);
+                        setIsManualModalOpen(true);
                         }}
                         className="h-7 px-2.5 rounded-lg text-[11px] font-semibold border-slate-200 hover:bg-slate-50"
                       >
@@ -875,7 +955,7 @@ export default function TeacherQuestionsPage() {
                           }`}
                         >
                           <div className="flex items-center gap-2 truncate">
-                            <span className="font-mono text-[10px] text-slate-400">
+                            <span className="font-mono text-[10px] text-slate-600">
                               {String.fromCharCode(65 + i)}.
                             </span>
                             <span className="truncate">{opt.option_text}</span>
@@ -903,7 +983,13 @@ export default function TeacherQuestionsPage() {
           TAB 3: HISTORIAL DE TRABAJOS (Jobs Telemetry)
          ========================================================================= */}
       {activeTab === "jobs" && (
-        <div className="space-y-4">
+        <div
+          role="tabpanel"
+          id={getTabElementIds("teacher-questions", "jobs").panelDomId}
+          aria-labelledby={getTabElementIds("teacher-questions", "jobs").tabDomId}
+          tabIndex={0}
+          className="space-y-4 focus:outline-none"
+        >
           <div className="flex items-center justify-between">
             <p className="text-xs text-slate-500">
               Registro histórico y trazabilidad de los procesos de extracción y generación estructurada.
@@ -919,7 +1005,7 @@ export default function TeacherQuestionsPage() {
               <h4 className="text-sm font-bold text-slate-800">
                 Aún no has generado trabajos de preguntas
               </h4>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              <p className="text-xs text-slate-600 max-w-sm mx-auto">
                 Haz clic en &quot;+ Generar preguntas con IA&quot; para subir tu primer material de clase.
               </p>
             </div>
@@ -962,7 +1048,7 @@ export default function TeacherQuestionsPage() {
                           {j.original_filename}
                         </span>
 
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-[11px] text-slate-600">
                           {(j.file_size_bytes / 1024 / 1024).toFixed(2)} MB
                         </span>
                       </div>
@@ -985,7 +1071,7 @@ export default function TeacherQuestionsPage() {
                         <p className="text-xs font-bold text-slate-900">
                           {j.drafts_count} borradores
                         </p>
-                        <p className="text-[11px] text-slate-400">
+                        <p className="text-[11px] text-slate-600">
                           producidos
                         </p>
                       </div>
@@ -994,8 +1080,8 @@ export default function TeacherQuestionsPage() {
                         <Button
                           size="sm"
                           onClick={() => {
-                            setActiveTab("drafts");
-                            setDraftStatusFilter("all");
+                          setActiveTab("drafts");
+                          setDraftStatusFilter("all");
                           }}
                           className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs h-9 font-semibold gap-1.5"
                         >
@@ -1011,49 +1097,6 @@ export default function TeacherQuestionsPage() {
           )}
         </div>
       )}
-
-      {/* Support & Academic Guidance Card */}
-      <div className="bg-gradient-to-r from-[#0B2D34] to-[#0A635F] text-white rounded-2xl p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm border border-teal-800/40">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
-              Banco listo para tus cuestionarios
-            </span>
-          </div>
-          <p className="text-xs text-teal-100/90 max-w-2xl leading-relaxed">
-            Las preguntas aprobadas o creadas manualmente aquí quedan disponibles de inmediato para armar actividades y cuestionarios por curso. Cada reactivo IA conserva su trazabilidad documental.
-          </p>
-        </div>
-        <div className="shrink-0 flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setEditingCanonicalQuestion(null);
-              setIsManualModalOpen(true);
-            }}
-            className="rounded-xl text-xs font-semibold bg-white/10 text-white hover:bg-white/20 border-white/25"
-          >
-            Crear pregunta manual
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setIsGenerateModalOpen(true)}
-            className="rounded-xl text-xs font-semibold bg-white text-slate-900 hover:bg-slate-100 border-0 shadow-xs"
-          >
-            <Sparkles className="w-3.5 h-3.5 mr-1.5 text-teal-700" />
-            + Generar preguntas con IA
-          </Button>
-          <Link
-            href="/teacher/activities"
-            className="inline-flex items-center justify-center rounded-xl text-xs font-semibold bg-teal-400/20 hover:bg-teal-400/30 text-white border border-teal-300/30 px-3 h-8 transition-colors"
-          >
-            Ir a Actividades
-          </Link>
-        </div>
-      </div>
 
       {/* Question Editor Modal (AI Drafts) */}
       <QuestionEditorModal

@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   ChevronRight,
   Clock,
-  Compass,
+  Info,
   Loader2,
   RefreshCw,
 } from "lucide-react";
@@ -128,58 +128,43 @@ export default function CoursesPage() {
   });
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-6 pb-12 max-w-6xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
-            EXPLORACIÓN DE CATÁLOGO Y CURSOS
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 mt-1">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Mis cursos y contenidos
           </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Explora voluntariamente tus cursos, lecturas publicadas y cuestionarios disponibles.
+          <p className="text-slate-500 text-sm">
+            Explora lecturas y cuestionarios disponibles sin alterar tu plan adaptativo.
           </p>
         </div>
 
-        <Link href="/dashboard">
-          <Button
-            variant="outline"
-            size="sm"
-            className="rounded-xl text-xs gap-1.5 min-h-[40px]"
-          >
-            Ir a Mi plan adaptativo
+        <Button asChild
+          variant="outline"
+          size="sm"
+          className="rounded-xl text-xs gap-1 min-h-[40px]"
+        >
+          <Link href="/dashboard">
+            Mi plan adaptativo
             <ChevronRight className="w-3.5 h-3.5" />
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
 
-      {/* Explicit Voluntary Catalog Notice */}
-      <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="h-9 w-9 rounded-xl bg-white border border-slate-200 text-teal-700 flex items-center justify-center flex-shrink-0">
-            <Compass className="w-4 h-4" />
-          </div>
-          <div className="space-y-0.5 text-xs">
-            <p className="font-bold text-slate-900">
-              Exploración voluntaria del catálogo
-            </p>
-            <p className="text-slate-600 leading-relaxed">
-              Las lecturas y cuestionarios abiertos desde esta sección se registran como exploración del curso, diferenciados de tus repasos adaptativos sugeridos.
-            </p>
-          </div>
-        </div>
-        <Link href="/recommendations" className="flex-shrink-0">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="text-xs font-semibold text-teal-800 hover:bg-teal-50 rounded-xl min-h-[36px]"
-          >
-            Ver mis repasos sugeridos
-          </Button>
-        </Link>
-      </div>
+      <details className="text-xs text-slate-600 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+        <summary className="cursor-pointer list-none inline-flex items-center gap-1.5 font-semibold text-teal-800 hover:text-teal-950 select-none">
+          <Info className="w-3.5 h-3.5" />
+          ¿En qué se diferencia de Mis repasos?
+        </summary>
+        <p className="mt-2 text-slate-600 leading-relaxed">
+          Exploración voluntaria del catálogo escolar sin alterar tu plan. Tus repasos personalizados y en curso siguen en{" "}
+          <Link href="/recommendations" className="font-semibold text-teal-700 underline">
+            Mis repasos sugeridos
+          </Link>
+          .
+        </p>
+      </details>
 
       {loadError && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
@@ -267,7 +252,7 @@ export default function CoursesPage() {
           </div>
         ) : filteredActivities.length === 0 ? (
           <Card className="p-8 rounded-3xl border-slate-200/80 text-center space-y-2 bg-slate-50/50">
-            <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
+            <BookOpen className="w-8 h-8 text-slate-600 mx-auto" />
             <h3 className="text-sm font-bold text-slate-800">
               No hay cuestionarios en este filtro
             </h3>
@@ -334,14 +319,14 @@ export default function CoursesPage() {
 
                     <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 pt-1">
                       <div className="flex items-center gap-1">
-                        <BookOpen className="w-3.5 h-3.5 text-slate-400" />
+                        <BookOpen className="w-3.5 h-3.5 text-slate-600" />
                         <span>
                           Intentos: {act.attempts_count}/{act.max_attempts}
                         </span>
                       </div>
                       {act.time_limit_minutes && (
                         <div className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <Clock className="w-3.5 h-3.5 text-slate-600" />
                           <span>{act.time_limit_minutes} min</span>
                         </div>
                       )}
@@ -356,60 +341,61 @@ export default function CoursesPage() {
                   </div>
 
                   <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-400 font-medium">
+                    <span className="text-[11px] text-slate-600 font-medium">
                       {act.section_name}
                     </span>
 
                     {isCompleted && act.latest_attempt_id && !act.can_attempt ? (
-                      <Link
-                        href={buildQuizResultsUrl(
+                      <Button asChild
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl font-semibold text-xs border-teal-200 text-teal-800 hover:bg-teal-50 gap-1.5 min-h-[40px]"
+                      >
+                        <Link
+                          href={buildQuizResultsUrl(
                           act.activity_id,
                           act.latest_attempt_id
-                        )}
-                      >
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="rounded-xl font-semibold text-xs border-teal-200 text-teal-800 hover:bg-teal-50 gap-1.5 min-h-[40px]"
+                          )}
                         >
                           Ver resultados
                           <ChevronRight className="w-3.5 h-3.5" />
-                        </Button>
-                      </Link>
+                        </Link>
+                      </Button>
                     ) : act.can_attempt || isInProgress ? (
                       <div className="flex items-center gap-2">
                         {isCompleted && act.latest_attempt_id && (
-                          <Link
-                            href={buildQuizResultsUrl(
+                          <Button asChild
+                            variant="ghost"
+                            size="sm"
+                            className="rounded-xl text-xs text-teal-800 min-h-[40px]"
+                          >
+                            <Link
+                              href={buildQuizResultsUrl(
                               act.activity_id,
                               act.latest_attempt_id
-                            )}
-                          >
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="rounded-xl text-xs text-teal-800 min-h-[40px]"
+                              )}
                             >
                               Ver último
-                            </Button>
-                          </Link>
+                            </Link>
+                          </Button>
                         )}
-                        <Link href={buildCatalogQuizUrl(act.activity_id)}>
-                          <Button
-                            size="sm"
-                            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs gap-1.5 shadow-xs min-h-[40px]"
-                          >
+                        <Button asChild
+                          size="sm"
+                          variant="outline"
+                          className="border-teal-300 text-teal-900 hover:bg-teal-50 bg-white font-semibold rounded-xl text-xs gap-1.5 min-h-[40px]"
+                        >
+                          <Link href={buildCatalogQuizUrl(act.activity_id)}>
                             {isInProgress
                               ? "Continuar intento"
                               : act.attempts_count > 0
                               ? "Practicar de nuevo"
                               : "Iniciar cuestionario"}
                             <ArrowRight className="w-3.5 h-3.5" />
-                          </Button>
-                        </Link>
+                          </Link>
+                        </Button>
                       </div>
                     ) : (
-                      <span className="text-xs text-slate-400 font-medium">
+                      <span className="text-xs text-slate-600 font-medium">
                         Intentos agotados
                       </span>
                     )}
@@ -439,7 +425,7 @@ export default function CoursesPage() {
           </div>
         ) : catalogMicrocontents.length === 0 ? (
           <Card className="p-8 rounded-3xl border-slate-200/80 text-center space-y-2 bg-slate-50/50">
-            <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
+            <BookOpen className="w-8 h-8 text-slate-600 mx-auto" />
             <h3 className="text-sm font-bold text-slate-800">
               No hay microlecciones publicadas en catálogo aún
             </h3>
@@ -484,20 +470,20 @@ export default function CoursesPage() {
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                   <span className="text-xs text-slate-500 inline-flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-slate-400" />
+                    <Clock className="w-3.5 h-3.5 text-slate-600" />
                     {formatDurationMinutes(mc.estimated_duration_seconds)}
                   </span>
 
-                  <Link href={buildCatalogLearnUrl(mc.id)}>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="rounded-xl text-xs font-semibold border-teal-200 text-teal-900 hover:bg-teal-50 gap-1.5 min-h-[40px]"
-                    >
+                  <Button asChild
+                    size="sm"
+                    variant="outline"
+                    className="rounded-xl text-xs font-semibold border-teal-200 text-teal-900 hover:bg-teal-50 gap-1.5 min-h-[40px]"
+                  >
+                    <Link href={buildCatalogLearnUrl(mc.id)}>
                       Explorar lectura
                       <ChevronRight className="w-3.5 h-3.5" />
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </div>
               </Card>
             ))}
@@ -523,7 +509,7 @@ export default function CoursesPage() {
           </div>
         ) : courses.length === 0 ? (
           <Card className="p-8 rounded-3xl border-slate-200/80 text-center space-y-2 bg-slate-50/50">
-            <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
+            <BookOpen className="w-8 h-8 text-slate-600 mx-auto" />
             <h3 className="text-sm font-bold text-slate-800">
               No tienes cursos matriculados
             </h3>
@@ -567,7 +553,7 @@ export default function CoursesPage() {
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span className="text-[11px] font-medium text-slate-400">
+                  <span className="text-[11px] font-medium text-slate-600">
                     Sección: {course.section_name}
                   </span>
                   <div className="flex items-center gap-1 font-semibold text-teal-800">

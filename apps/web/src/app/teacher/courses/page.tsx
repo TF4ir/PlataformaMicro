@@ -20,6 +20,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { AccessibleModal } from "@/components/ui/modal";
 import {
   getTeacherCourses,
   TeacherCourseDetail,
@@ -158,24 +159,21 @@ export default function TeacherCoursesPage() {
   return (
     <div className="space-y-8 pb-12">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#0A635F]">
-            CONTENIDO EDUCATIVO & MALLA CURRICULAR
-          </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 mt-1">
-            Gestión de cursos y microcontenidos
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+            Cursos
           </h1>
-          <p className="text-slate-500 text-sm mt-1">
-            Organiza unidades, componentes de conocimiento (KC) y microlecciones para la política adaptativa.
+          <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
+            Unidades, temas (KC) y microlecciones vinculadas a tus secciones.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <Button
-            size="lg"
+            size="sm"
             onClick={() => setIsModalOpen(true)}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm transition-all"
+            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[40px] px-4 text-xs transition-all"
           >
             <Plus className="w-4 h-4" />
             Nuevo microcontenido
@@ -194,9 +192,11 @@ export default function TeacherCoursesPage() {
       <div className="flex items-center justify-between border-b border-slate-200 pb-2">
         <div className="flex items-center gap-6 text-sm font-semibold">
           <button
+            type="button"
             onClick={() => setActiveTab("courses")}
-            className={`pb-2 transition-colors relative ${
-              activeTab === "courses" ? "text-teal-800 font-bold" : "text-slate-400 hover:text-slate-700"
+            aria-pressed={activeTab === "courses"}
+            className={`pb-2 transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded ${
+              activeTab === "courses" ? "text-teal-800 font-bold" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Cursos y estructura curricular ({courses.length})
@@ -204,9 +204,11 @@ export default function TeacherCoursesPage() {
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab("microcontents")}
-            className={`pb-2 transition-colors relative ${
-              activeTab === "microcontents" ? "text-teal-800 font-bold" : "text-slate-400 hover:text-slate-700"
+            aria-pressed={activeTab === "microcontents"}
+            className={`pb-2 transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded ${
+              activeTab === "microcontents" ? "text-teal-800 font-bold" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             Microcontenidos de repaso ({microcontents.length})
@@ -216,7 +218,7 @@ export default function TeacherCoursesPage() {
 
         {/* Search */}
         <div className="relative w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-600" />
           <input
             type="text"
             value={searchTerm}
@@ -237,7 +239,7 @@ export default function TeacherCoursesPage() {
             </div>
           ) : filteredCourses.length === 0 ? (
             <Card className="p-8 text-center rounded-2xl border-dashed">
-              <p className="text-xs text-slate-400">No se encontraron cursos asignados.</p>
+              <p className="text-xs text-slate-600">No se encontraron cursos asignados.</p>
             </Card>
           ) : (
             filteredCourses.map((c) => (
@@ -257,11 +259,11 @@ export default function TeacherCoursesPage() {
                   </div>
 
                   <div className="flex items-center gap-3">
-                    <Link href="/teacher/activities">
-                      <Button variant="outline" size="sm" className="rounded-xl text-xs">
+                    <Button asChild variant="outline" size="sm" className="rounded-xl text-xs">
+                      <Link href="/teacher/activities">
                         {c.published_activities_count} Actividades
-                      </Button>
-                    </Link>
+                      </Link>
+                    </Button>
                   </div>
                 </div>
 
@@ -278,7 +280,7 @@ export default function TeacherCoursesPage() {
                           <h4 className="text-sm font-bold text-slate-900">
                             Unidad {unit.order_index}: {unit.title}
                           </h4>
-                          <span className="text-[11px] text-slate-400 font-medium">
+                          <span className="text-[11px] text-slate-600 font-medium">
                             {(unit.kcs ?? []).length} KCs
                           </span>
                         </div>
@@ -291,7 +293,7 @@ export default function TeacherCoursesPage() {
                             >
                               <div>
                                 <p className="font-semibold text-slate-800">{kc.name}</p>
-                                <p className="text-[10px] text-slate-400">
+                                <p className="text-[10px] text-slate-600">
                                   Dificultad prior: {kc.difficulty_prior} · {kc.questions_count} preguntas
                                 </p>
                               </div>
@@ -317,7 +319,7 @@ export default function TeacherCoursesPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-100 text-slate-400 uppercase font-bold tracking-wider text-[10px] bg-slate-50/50">
+                <tr className="border-b border-slate-100 text-slate-600 uppercase font-bold tracking-wider text-[10px] bg-slate-50/50">
                   <th className="py-4 pl-6 pr-4 font-semibold">TÍTULO DEL MICROCONTENIDO</th>
                   <th className="py-4 px-4 font-semibold">COMPONENTE DE CONOCIMIENTO (KC)</th>
                   <th className="py-4 px-4 font-semibold">FORMATO</th>
@@ -329,7 +331,7 @@ export default function TeacherCoursesPage() {
               <tbody className="divide-y divide-slate-100">
                 {filteredMicrocontents.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400">
+                    <td colSpan={6} className="py-8 text-center text-slate-600">
                       No hay microcontenidos registrados aún. Crea uno con el botón superior.
                     </td>
                   </tr>
@@ -343,7 +345,7 @@ export default function TeacherCoursesPage() {
                           </div>
                           <div>
                             <p className="font-bold text-slate-900">{mc.title}</p>
-                            <p className="text-[10px] text-slate-400">
+                            <p className="text-[10px] text-slate-600">
                               {mc.course_name ? `${mc.course_name} · ` : ""}{mc.unit_title || ""}
                             </p>
                           </div>
@@ -361,7 +363,7 @@ export default function TeacherCoursesPage() {
                       </td>
 
                       <td className="py-4 px-4 text-slate-600 flex items-center gap-1.5 pt-5">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
+                        <Clock className="w-3.5 h-3.5 text-slate-600" />
                         {Math.ceil(mc.estimated_duration_seconds / 60)} min
                       </td>
 
@@ -376,12 +378,12 @@ export default function TeacherCoursesPage() {
 
                       <td className="py-4 pr-6 pl-4 text-right">
                         <div className="flex items-center justify-end gap-2">
-                          <Link href={`/learn/${mc.id}`} target="_blank">
-                            <Button variant="ghost" size="sm" className="h-8 text-xs text-teal-700 hover:text-teal-900 gap-1">
+                          <Button asChild variant="ghost" size="sm" className="h-8 text-xs text-teal-700 hover:text-teal-900 gap-1">
+                            <Link href={`/learn/${mc.id}`} target="_blank">
                               <Eye className="w-3.5 h-3.5" />
                               Previsualizar
-                            </Button>
-                          </Link>
+                            </Link>
+                          </Button>
 
                           {!mc.is_published && (
                             <Button
@@ -405,19 +407,28 @@ export default function TeacherCoursesPage() {
       )}
 
       {/* Modal: Nuevo Microcontenido */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-slate-950/60 z-50 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 shadow-2xl relative">
+      <AccessibleModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        labelledBy="course-new-mc-title"
+        closeDisabled={creating}
+        backdropClassName="bg-slate-950/60"
+        panelClassName="rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 relative"
+      >
             <div className="flex items-center justify-between border-b border-slate-100 pb-4">
               <div>
-                <h3 className="text-xl font-bold text-slate-900">Crear microcontenido</h3>
-                <p className="text-xs text-slate-500">Diseñado para sesiones de 3 a 5 minutos</p>
+                <h3 id="course-new-mc-title" className="text-xl font-bold text-slate-900">
+                  Crear microcontenido
+                </h3>
+                <p className="text-xs text-slate-600">Diseñado para sesiones de 3 a 5 minutos</p>
               </div>
               <button
+                type="button"
+                aria-label="Cerrar modal de microcontenido"
                 onClick={() => setIsModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700 p-1"
+                className="text-slate-600 hover:text-slate-800 p-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
               >
-                <X className="w-5 h-5" />
+                <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
@@ -429,8 +440,8 @@ export default function TeacherCoursesPage() {
 
             <form onSubmit={handleCreateMicrocontent} className="space-y-4 text-xs">
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Título de la lección</label>
-                <input
+                <label className="font-bold text-slate-700 block mb-1" htmlFor="lesson-title">Título de la lección</label>
+                <input id="lesson-title"
                   type="text"
                   required
                   value={newTitle}
@@ -441,8 +452,8 @@ export default function TeacherCoursesPage() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Componente de Conocimiento (KC)</label>
-                <select
+                <label className="font-bold text-slate-700 block mb-1" htmlFor="lesson-kc">Componente de Conocimiento (KC)</label>
+                <select id="lesson-kc"
                   value={selectedKCId}
                   onChange={(e) => setSelectedKCId(e.target.value)}
                   className="w-full h-10 px-3 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
@@ -456,8 +467,8 @@ export default function TeacherCoursesPage() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Duración estimada (minutos)</label>
-                <input
+                <label className="font-bold text-slate-700 block mb-1" htmlFor="lesson-duration">Duración estimada (minutos)</label>
+                <input id="lesson-duration"
                   type="number"
                   min={1}
                   max={15}
@@ -468,8 +479,8 @@ export default function TeacherCoursesPage() {
               </div>
 
               <div>
-                <label className="font-bold text-slate-700 block mb-1">Resumen o concepto central</label>
-                <textarea
+                <label className="font-bold text-slate-700 block mb-1" htmlFor="lesson-summary">Resumen o concepto central</label>
+                <textarea id="lesson-summary"
                   rows={3}
                   value={newSummary}
                   onChange={(e) => setNewSummary(e.target.value)}
@@ -496,9 +507,7 @@ export default function TeacherCoursesPage() {
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </AccessibleModal>
     </div>
   );
 }

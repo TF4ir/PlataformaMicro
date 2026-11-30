@@ -108,15 +108,15 @@ export default function PasswordRecoveryPage() {
           </div>
 
           <div className="pt-1">
-            <Link href="/login" className="block">
-              <Button className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs h-11 transition-all">
+            <Button asChild className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs h-11 transition-all">
+              <Link href="/login">
                 Volver a iniciar sesión
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </Card>
 
-        <p className="text-[11px] text-slate-400 text-center leading-relaxed">
+        <p className="text-[11px] text-slate-600 text-center leading-relaxed">
           Si ya tienes una contraseña vigente, puedes iniciar sesión normalmente.
           No compartas tu contraseña con otras personas.
         </p>

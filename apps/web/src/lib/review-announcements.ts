@@ -76,40 +76,25 @@ export interface ReviewBannerVisibilityInput {
 
 /**
  * Determine whether the contextual top review announcement banner should be rendered.
- * - Never shown to non-students or on teacher/auth/focused routes (/quiz, /learn).
- * - Shown on secondary routes (/courses, /progress, /recommendations, etc.) when activeCount > 0.
- * - Shown on /dashboard ONLY when a review is already `in_progress` to resume cleanly
- *   without visually duplicating the main pending recommendations card in /dashboard.
+ * - Never shown to non-students, teacher/auth routes, /dashboard, /recommendations, or focused routes (/quiz, /learn).
+ * - Shown strictly as a thin reminder strip on secondary exploration views (/courses, /progress) when activeCount > 0.
  */
 export function shouldShowReviewAnnouncementBanner({
   pathname,
   role,
   activeCount,
-  hasInProgress,
   dismissedInSession,
 }: ReviewBannerVisibilityInput): boolean {
   if (role !== "student") return false;
   if (activeCount <= 0 || dismissedInSession) return false;
-  if (!pathname || pathname.startsWith("/teacher")) return false;
+  if (!pathname) return false;
 
-  if (
-    pathname === "/login" ||
-    pathname.startsWith("/login/") ||
-    pathname === "/recovery" ||
-    pathname.startsWith("/recovery/") ||
-    pathname === "/learn" ||
-    pathname.startsWith("/learn/") ||
-    pathname === "/quiz" ||
-    pathname.startsWith("/quiz/")
-  ) {
-    return false;
-  }
-
-  if (pathname === "/dashboard" || pathname.startsWith("/dashboard/")) {
-    return hasInProgress;
-  }
-
-  return true;
+  return (
+    pathname === "/courses" ||
+    pathname.startsWith("/courses/") ||
+    pathname === "/progress" ||
+    pathname.startsWith("/progress/")
+  );
 }
 
 export interface ReviewAnnouncementCopy {
@@ -146,8 +131,8 @@ export function buildReviewAnnouncementCopy(
     : `${rawBadgeLabel}: ${coursePrefix}${kcTitle}`;
 
   const baseDesc = isInProgress
-    ? "Ya iniciaste esta actividad breve. Retómala cuando estés listo para consolidarla."
-    : reason.description || band.copy;
+    ? "Ya iniciaste esta lectura. Retómala para completarla."
+    : reason.shortDescription || reason.description || band.copy;
 
   const safeBadge = empathy.containsForbiddenPedagogicalLanguage(rawBadgeLabel)
     ? "Repaso sugerido"

@@ -425,7 +425,7 @@ function LoginFormContent() {
           {/* Quick Demo Pre-fill helper (Strictly hidden in production or when demo auth is disabled) */}
           {isDemoAllowed && (
             <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between gap-2">
-              <span className="text-[10px] uppercase font-bold text-slate-400">
+              <span className="text-[10px] uppercase font-bold text-slate-600">
                 ACCESO DEMO 1-CLIC:
               </span>
               <div className="flex items-center gap-1.5">
@@ -459,8 +459,12 @@ function LoginFormContent() {
 
           {/* Error Message Box */}
           {errorMessage && (
-            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-800 animate-in fade-in">
-              <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" />
+            <div
+              id="login-error-banner"
+              role="alert"
+              className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-800 animate-in fade-in"
+            >
+              <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
               <span className="leading-relaxed">{errorMessage}</span>
             </div>
           )}
@@ -476,11 +480,13 @@ function LoginFormContent() {
                 Correo institucional
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   id="identifier"
                   type="text"
                   required
+                  aria-invalid={Boolean(errorMessage)}
+                  aria-describedby={errorMessage ? "login-error-banner" : undefined}
                   value={identifier}
                   onChange={(e) => {
                     setIdentifier(e.target.value);
@@ -491,7 +497,7 @@ function LoginFormContent() {
                       ? "lucia@nexo.edu"
                       : "ana@nexo.edu"
                   }
-                  className="w-full h-11 pl-10 pr-4 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 text-slate-800 transition-all placeholder:text-slate-400 shadow-2xs"
+                  className="w-full h-11 pl-10 pr-4 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] focus:border-teal-600 text-slate-800 transition-all placeholder:text-slate-500 shadow-2xs"
                 />
               </div>
             </div>
@@ -505,29 +511,31 @@ function LoginFormContent() {
                 Contraseña
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Lock className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   id="password"
                   type={showPassword ? "text" : "password"}
                   required
+                  aria-invalid={Boolean(errorMessage)}
+                  aria-describedby={errorMessage ? "login-error-banner" : undefined}
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
                     if (errorMessage) setErrorMessage(null);
                   }}
                   placeholder="••••••••"
-                  className="w-full h-11 pl-10 pr-10 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 text-slate-800 transition-all shadow-2xs"
+                  className="w-full h-11 pl-10 pr-10 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] focus:border-teal-600 text-slate-800 transition-all shadow-2xs"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
                   aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
                 >
                   {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
+                    <EyeOff className="w-4 h-4" aria-hidden="true" />
                   ) : (
-                    <Eye className="w-4 h-4" />
+                    <Eye className="w-4 h-4" aria-hidden="true" />
                   )}
                 </button>
               </div>
@@ -577,10 +585,10 @@ function LoginFormContent() {
           {/* Institutional note */}
           <div className="space-y-3 pt-2 text-center">
             <p className="text-xs text-slate-500 flex items-center justify-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-slate-400" />
+              <ShieldCheck className="w-4 h-4 text-slate-600" />
               Acceso protegido para tu comunidad educativa
             </p>
-            <p className="text-[11px] text-slate-400 leading-relaxed">
+            <p className="text-[11px] text-slate-600 leading-relaxed">
               Al continuar, aceptas los{" "}
               <span className="text-teal-700 underline cursor-pointer">
                 Términos de uso
@@ -608,8 +616,9 @@ function LoginFormContent() {
 
         {/* Floating help question button (bottom right) */}
         <button
+          type="button"
           aria-label="Ayuda"
-          className="fixed bottom-5 right-5 h-9 w-9 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-lg hover:bg-slate-800 transition-colors z-30 text-xs font-bold"
+          className="fixed bottom-5 right-5 h-9 w-9 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-lg hover:bg-slate-800 transition-colors z-30 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] focus-visible:ring-offset-2"
         >
           ?
         </button>

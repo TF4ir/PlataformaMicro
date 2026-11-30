@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useId, useMemo, useState } from "react";
 import {
   Check,
   ChevronLeft,
@@ -13,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import { AccessibleModal } from "@/components/ui/modal";
 import { SafeVideoEmbed } from "@/components/microcontent/safe-video-embed";
 import { normalizeMicrocontentSections } from "@/lib/student-flow";
 import type { VideoEmbedMetadata } from "@/lib/api/contracts";
@@ -41,6 +42,7 @@ export function MicrocontentPreviewModal({
   videoEmbed,
   isPublished,
 }: MicrocontentPreviewModalProps) {
+  const uid = useId();
   const [activeStep, setActiveStep] = useState(1);
 
   const sections = useMemo(
@@ -53,27 +55,26 @@ export function MicrocontentPreviewModal({
     [contentBody, title, estimatedDurationSeconds]
   );
 
-  if (!open) {
-    return null;
-  }
-
   const safeStep = Math.min(Math.max(1, activeStep), sections.length);
   const currentSection = sections[safeStep - 1] ?? sections[0];
   const durationMin = Math.max(1, Math.ceil(estimatedDurationSeconds / 60));
 
   return (
-    <div
-      className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Vista previa del lector estudiantil"
+    <AccessibleModal
+      isOpen={open}
+      onClose={onClose}
+      labelledBy={`${uid}-preview-title`}
+      backdropClassName="bg-slate-950/70"
+      panelClassName="rounded-3xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col"
     >
-      <div className="bg-white rounded-3xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200">
         {/* Preview Top Chrome */}
         <div className="px-6 py-4 bg-[#0B2D34] text-white flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
+            <h2 id={`${uid}-preview-title`} className="sr-only">
+              Vista previa de microcontenido: {title || "Microlección sin título"}
+            </h2>
             <Badge className="bg-[#69D7C9] text-[#0B2D34] text-[10px] font-bold">
-              <Eye className="w-3 h-3 mr-1" />
+              <Eye className="w-3 h-3 mr-1" aria-hidden="true" />
               Vista previa estudiante (/learn/[id])
             </Badge>
             <Badge
@@ -86,10 +87,10 @@ export function MicrocontentPreviewModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10"
+            className="p-2 rounded-lg text-slate-200 hover:text-white hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             aria-label="Cerrar vista previa"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" aria-hidden="true" />
           </button>
         </div>
 
@@ -229,7 +230,7 @@ export function MicrocontentPreviewModal({
               {safeStep < sections.length ? (
                 <Button
                   type="button"
-                  onClick={() =>
+                onClick={() =>
                     setActiveStep((s) => Math.min(sections.length, s + 1))
                   }
                   className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs gap-1.5"
@@ -249,7 +250,6 @@ export function MicrocontentPreviewModal({
             </div>
           </div>
         </div>
-      </div>
-    </div>
+    </AccessibleModal>
   );
 }

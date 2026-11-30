@@ -6,10 +6,9 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
-  Compass,
+  Info,
   Loader2,
   RefreshCw,
-  Sparkles,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +22,7 @@ import {
   type StudentActivityDetail,
   type StudentQuestionItem,
 } from "@/lib/api/learning";
-import { EmpatheticCallout } from "@/components/student/empathetic-callout";
+import { StudentFlowStepper } from "@/components/student/flow-stepper";
 import {
   buildQuizResultsUrl,
   buildStartAttemptPayload,
@@ -500,11 +499,11 @@ export default function QuizActivePage() {
               <RefreshCw className="w-4 h-4" />
               Reintentar
             </Button>
-            <Link href={exitHref} className="flex-1">
-              <Button className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl min-h-[44px]">
+            <Button asChild className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl min-h-[44px]">
+              <Link href={exitHref} className="flex-1">
                 {exitLabel}
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </Card>
       </div>
@@ -514,125 +513,99 @@ export default function QuizActivePage() {
   // 3. Pre-Quiz Instructions Landing View
   if (!hasStarted && activity) {
     return (
-      <div className="min-h-screen bg-slate-50/50 flex flex-col justify-between py-12 px-6">
-        <header className="max-w-2xl mx-auto w-full flex items-center justify-between pb-6">
-          <Link
-            href={exitHref}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors py-2"
-          >
-            <X className="w-4 h-4" />
-            {exitLabel}
-          </Link>
-          <Badge
-            variant="outline"
-            className="text-xs text-teal-800 border-teal-200 bg-teal-50"
-          >
-            {activity.course_name}
-          </Badge>
+      <div className="min-h-screen bg-slate-50/40 flex flex-col py-8 px-4 sm:px-6">
+        <header className="max-w-2xl mx-auto w-full space-y-4 pb-6">
+          <div className="flex items-center justify-between">
+            <Link
+              href={exitHref}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors py-2"
+            >
+              <X className="w-4 h-4" />
+              {exitLabel}
+            </Link>
+            <Badge
+              variant="outline"
+              className="text-xs text-teal-800 border-teal-200 bg-teal-50"
+            >
+              {activity.course_name}
+            </Badge>
+          </div>
+
+          <StudentFlowStepper currentStep="quiz" requiresQuiz />
         </header>
 
         <main className="max-w-2xl mx-auto w-full my-auto">
-          <Card className="p-8 md:p-10 rounded-3xl border-slate-200/80 shadow-xs space-y-6 bg-white">
+          <Card className="p-6 sm:p-8 rounded-3xl border-slate-200/80 shadow-xs space-y-5 bg-white">
             <div className="space-y-2">
               <Badge
                 variant={effectiveOrigin === "recommendation" ? "info" : "secondary"}
-                className="text-[10px] font-bold uppercase tracking-wider px-3 py-1"
+                className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5"
               >
                 {originBadgeLabel}
               </Badge>
-              <h1 className="text-2xl md:text-3xl font-extrabold text-slate-900 tracking-tight">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                 {activity.title}
               </h1>
+              <p className="text-xs sm:text-sm text-slate-600">
+                {totalQuestions} {totalQuestions === 1 ? "pregunta" : "preguntas"} ·{" "}
+                {activity.max_attempts}{" "}
+                {activity.max_attempts === 1 ? "intento permitido" : "intentos permitidos"}
+              </p>
               {activity.description && (
-                <p className="text-sm text-slate-600 leading-relaxed pt-1">
+                <p className="text-xs text-slate-500 leading-relaxed pt-1">
                   {activity.description}
                 </p>
               )}
             </div>
 
-            {effectiveOrigin === "catalog" && (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600 flex items-center gap-2.5">
-                <Compass className="w-4 h-4 text-teal-700 flex-shrink-0" />
-                <span>
-                  Práctica voluntaria desde el catálogo de cursos.
-                </span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-center space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Preguntas
-                </p>
-                <p className="text-xl font-extrabold text-slate-900">
-                  {totalQuestions}
-                </p>
-              </div>
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-center space-y-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Intentos permitidos
-                </p>
-                <p className="text-xl font-extrabold text-slate-900">
-                  {activity.max_attempts}
-                </p>
-              </div>
-              <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-center space-y-1 col-span-2 sm:col-span-1">
-                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Retroalimentación
-                </p>
-                <p className="text-xs font-bold text-teal-800 pt-1">
-                  {activity.feedback_policy === "after_deadline"
-                    ? "Al cierre del plazo"
-                    : "Al finalizar el intento"}
-                </p>
-              </div>
-            </div>
-
-            <EmpatheticCallout title="Aprende a tu propio ritmo">
-              Esta sesión te ayuda a identificar fortalezas y consolidar conceptos clave. Al enviar tus respuestas actualizaremos tu plan de repaso.
-            </EmpatheticCallout>
+            <details className="text-xs text-slate-500">
+              <summary className="cursor-pointer list-none inline-flex items-center gap-1 font-medium text-teal-800 hover:text-teal-950 select-none">
+                <Info className="w-3.5 h-3.5" />
+                ¿Cómo funciona?
+              </summary>
+              <p className="mt-2 text-slate-600 leading-relaxed">
+                {activity.feedback_policy === "after_deadline"
+                  ? "Verás tu retroalimentación al cierre del plazo."
+                  : "Verás tus resultados y explicaciones al finalizar."}{" "}
+                Al enviar tus respuestas actualizaremos tu plan de repaso.
+              </p>
+            </details>
 
             {error && (
               <div
                 role="alert"
-                className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium flex items-start gap-2.5"
+                className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-800 font-medium flex items-start gap-2"
               >
                 <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                 <span>{error}</span>
               </div>
             )}
 
-            <div className="pt-2">
-              <Button
-                type="button"
-                onClick={() => void handleStartAttempt()}
-                disabled={
-                  isSubmittingAnswer ||
-                  !activity.questions ||
-                  activity.questions.length === 0
-                }
-                size="lg"
-                className="w-full h-12 bg-[#0A635F] hover:bg-[#0B2D34] text-white font-bold rounded-xl shadow-sm text-sm flex items-center justify-center gap-2 min-h-[48px]"
-              >
-                {isSubmittingAnswer ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Iniciando intento...
-                  </>
-                ) : (
-                  <>
-                    Comenzar cuestionario
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </Button>
-            </div>
+            <Button
+              type="button"
+              onClick={() => void handleStartAttempt()}
+              disabled={
+              isSubmittingAnswer ||
+              !activity.questions ||
+              activity.questions.length === 0
+              }
+              size="lg"
+              className="w-full h-12 bg-[#0A635F] hover:bg-[#0B2D34] text-white font-bold rounded-xl shadow-sm text-sm flex items-center justify-center gap-2 min-h-[48px]"
+            >
+              {isSubmittingAnswer ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Iniciando intento...
+                </>
+              ) : (
+                <>
+                  Comenzar cuestionario
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </Button>
           </Card>
         </main>
-
-        <footer className="max-w-2xl mx-auto w-full text-center text-xs text-slate-400 pt-6">
-          Plataforma de Microaprendizaje Adaptativo · 5to Secundaria
-        </footer>
       </div>
     );
   }
@@ -654,79 +627,62 @@ export default function QuizActivePage() {
       </div>
 
       {/* Top Header */}
-      <header className="px-4 sm:px-8 py-4 sm:py-5 flex items-center justify-between border-b border-slate-100 max-w-5xl mx-auto w-full gap-3">
-        <Link
-          href={exitHref}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors py-2"
-        >
-          <X className="w-4 h-4" />
-          Salir
-        </Link>
+      <header className="px-4 sm:px-6 py-4 border-b border-slate-100 max-w-3xl mx-auto w-full space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <Link
+            href={exitHref}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors py-1"
+          >
+            <X className="w-4 h-4" />
+            Salir
+          </Link>
 
-        <div className="text-center min-w-0">
-          <h2 className="text-xs font-bold text-slate-900 truncate">
-            {activity?.title || "Cuestionario de aprendizaje"}
-          </h2>
-          <p className="text-[11px] text-slate-500 font-medium truncate">
-            {activity?.course_name || "Curso"} · Intento #{attempt?.attempt_number ?? 1}
+          <p className="text-xs font-semibold text-slate-700 truncate">
+            {activity?.title || "Cuestionario"}
           </p>
+
+          <div className="text-xs font-bold text-slate-700 bg-slate-100 px-3 py-1 rounded-full flex-shrink-0">
+            Pregunta {currentIndex + 1} de {totalQuestions}
+          </div>
         </div>
 
-        <div className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full flex-shrink-0">
-          Pregunta {currentIndex + 1} de {totalQuestions}
-        </div>
+        <StudentFlowStepper currentStep="quiz" requiresQuiz />
       </header>
 
       {/* Main Question Area */}
-      <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-8 sm:py-10 flex flex-col justify-center">
+      <main className="flex-1 max-w-3xl mx-auto w-full px-4 sm:px-6 py-8 flex flex-col justify-center">
         {isFinalizing ? (
           <Card
             role="status"
             aria-live="polite"
-            className="p-8 sm:p-10 rounded-3xl border-teal-200 bg-gradient-to-br from-teal-50/80 to-sky-50/50 text-center space-y-5 shadow-xs"
+            className="p-8 rounded-3xl border-teal-200 bg-teal-50/70 text-center space-y-4 shadow-xs"
           >
-            <div className="mx-auto h-14 w-14 rounded-2xl bg-white border border-teal-200 text-[#0A635F] flex items-center justify-center shadow-xs">
-              <Loader2 className="w-7 h-7 animate-spin" />
-            </div>
-            <div className="space-y-2 max-w-md mx-auto">
-              <h2 className="text-xl font-bold text-slate-900">
-                Enviando y evaluando tus respuestas...
+            <Loader2 className="w-8 h-8 animate-spin text-[#0A635F] mx-auto" />
+            <div className="space-y-1">
+              <h2 className="text-lg font-bold text-slate-900">
+                Calificando tus respuestas...
               </h2>
-              <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                Estamos calificando tu intento y actualizando tu plan de aprendizaje. Esto tomará solo unos instantes.
+              <p className="text-xs text-slate-600">
+                Estamos actualizando tu plan de aprendizaje.
               </p>
             </div>
           </Card>
         ) : currentQuestion ? (
-          <div className="space-y-6">
-            {/* Badge & Origin */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Badge
-                variant="secondary"
-                className="text-[10px] font-bold uppercase tracking-wider px-3 py-1"
-              >
-                {currentQuestion.question_type === "multiple_choice"
-                  ? "SELECCIÓN MÚLTIPLE"
-                  : "SELECCIÓN ÚNICA"}
-              </Badge>
-              <span className="text-xs font-medium text-slate-500 inline-flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5 text-teal-700" />
+          <div className="space-y-5">
+            <div className="space-y-1.5">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-700">
                 {originBadgeLabel}
               </span>
-            </div>
-
-            {/* Question Text */}
-            <div className="space-y-2">
               <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
                 {currentQuestion.question_text}
               </h1>
-              <p className="text-xs text-slate-500 font-medium">
-                Selecciona la alternativa que consideres correcta. Verás la retroalimentación completa al finalizar el intento.
+              <p className="text-xs text-slate-500">
+                Selecciona una alternativa para continuar.
               </p>
             </div>
 
             {/* Sanitized options list provided by backend without correctness flags or solutions */}
-            <div className="space-y-3 pt-2">
+            <div className="space-y-3 pt-1">
               {currentQuestion.options.map((opt, optIdx) => {
                 const isSelected = selectedOptionId === opt.id;
                 const letter = String.fromCharCode(65 + optIdx);
@@ -738,13 +694,13 @@ export default function QuizActivePage() {
                     disabled={isSubmittingAnswer || isFinalizing || pendingFinalize}
                     onClick={() => handleSelectOption(opt.id)}
                     className={cn(
-                      "w-full flex items-center justify-between p-4 md:p-5 rounded-2xl border text-left transition-all min-h-[56px]",
+                      "w-full flex items-center justify-between p-4 rounded-2xl border text-left transition-all min-h-[56px]",
                       isSelected
                         ? "border-[#0A635F] bg-[#f0fdfa] shadow-xs ring-1 ring-[#0A635F]"
                         : "border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50/50"
                     )}
                   >
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3.5">
                       <div
                         className={cn(
                           "h-8 w-8 rounded-xl font-bold text-xs flex items-center justify-center flex-shrink-0 transition-colors",
@@ -755,7 +711,7 @@ export default function QuizActivePage() {
                       >
                         {letter}
                       </div>
-                      <span className="text-xs md:text-sm font-medium text-slate-800 leading-relaxed">
+                      <span className="text-sm font-medium text-slate-800 leading-relaxed">
                         {opt.option_text}
                       </span>
                     </div>
@@ -777,11 +733,10 @@ export default function QuizActivePage() {
               })}
             </div>
 
-            {/* Network / Submit error banner with safe retry */}
             {error && (
               <div
                 role="alert"
-                className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-start gap-2.5"
+                className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium flex items-start gap-2"
               >
                 <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
                 <span>{error}</span>
@@ -797,38 +752,38 @@ export default function QuizActivePage() {
 
       {/* Bottom Action Footer */}
       {!isFinalizing && (
-        <footer className="border-t border-slate-100 px-4 sm:px-8 py-5 bg-white">
+        <footer className="border-t border-slate-100 px-4 sm:px-6 py-4 bg-white">
           <div className="max-w-3xl mx-auto w-full flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <p className="text-xs text-slate-500">
               {pendingFinalize
-                ? "Tus respuestas ya están registradas. Presiona el botón para finalizar y calificar."
+                ? "Respuestas guardadas. Reintenta finalizar para ver tu resultado."
                 : selectedOptionId
-                ? "Opción seleccionada. Puedes confirmar tu respuesta."
-                : "Selecciona una opción para continuar"}
+                ? "Opción lista para confirmar."
+                : "Elige una respuesta para continuar"}
             </p>
 
             <Button
               type="button"
               size="lg"
               disabled={
-                (!selectedOptionId && !pendingFinalize) ||
-                isSubmittingAnswer ||
-                isFinalizing
+              (!selectedOptionId && !pendingFinalize) ||
+              isSubmittingAnswer ||
+              isFinalizing
               }
               onClick={() => void handleSubmitAnswer()}
               className={cn(
-                "font-semibold rounded-xl px-6 min-h-[44px] transition-all gap-2 w-full sm:w-auto",
-                (selectedOptionId || pendingFinalize) &&
-                  !isSubmittingAnswer &&
-                  !isFinalizing
-                  ? "bg-[#0A635F] hover:bg-[#0B2D34] text-white shadow-sm"
-                  : "bg-slate-200 text-slate-400 cursor-not-allowed"
+              "font-semibold rounded-xl px-6 min-h-[44px] transition-all gap-2 w-full sm:w-auto",
+              (selectedOptionId || pendingFinalize) &&
+              !isSubmittingAnswer &&
+              !isFinalizing
+              ? "bg-[#0A635F] hover:bg-[#0B2D34] text-white shadow-sm"
+              : "bg-slate-200 text-slate-600 cursor-not-allowed"
               )}
             >
               {isSubmittingAnswer ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Guardando respuesta...
+                  Guardando...
                 </>
               ) : pendingFinalize ? (
                 <>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   AlertCircle,
   BookOpen,
@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AccessibleModal } from "@/components/ui/modal";
 import {
   contentGenerationApi,
   type CourseItem,
@@ -48,6 +49,7 @@ export function GenerateQuestionsModal({
   initialKnowledgeComponents = [],
   onJobCreated,
 }: GenerateQuestionsModalProps) {
+  const uid = useId();
   const [inputMode, setInputMode] = useState<InputMode>("file");
   const [targetCourseId, setTargetCourseId] = useState<string>(
     selectedCourseId || (courses.length > 0 ? courses[0].id : ""),
@@ -210,35 +212,41 @@ export function GenerateQuestionsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-xl w-full overflow-hidden my-auto">
-        {/* Modal Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-[#0B2D34] to-[#0A635F] text-white flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
-              <Sparkles className="w-4 h-4 text-teal-300" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold leading-tight">
-                Generar preguntas con IA
-              </h2>
-              <p className="text-[11px] text-teal-100/80">
-                Extracción segura en memoria • Revisión docente obligatoria
-              </p>
-            </div>
+    <AccessibleModal
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy={`${uid}-dialog-title`}
+      closeDisabled={isSubmitting}
+      backdropClassName="overflow-y-auto"
+      panelClassName="max-w-xl w-full overflow-hidden my-auto"
+    >
+      {/* Modal Header */}
+      <div className="px-6 py-4 bg-gradient-to-r from-[#0B2D34] to-[#0A635F] text-white flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
+            <Sparkles className="w-4 h-4 text-teal-300" aria-hidden="true" />
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            className="text-teal-200 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-50"
-            aria-label="Cerrar modal"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div>
+            <h2 id={`${uid}-dialog-title`} className="text-base font-bold leading-tight">
+              Generar preguntas con IA
+            </h2>
+            <p className="text-[11px] text-teal-100">
+              Extracción segura en memoria • Revisión docente obligatoria
+            </p>
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={isSubmitting}
+          className="text-teal-100 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          aria-label="Cerrar modal"
+        >
+          <X className="w-4 h-4" aria-hidden="true" />
+        </button>
+      </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {/* Source Mode Tabs */}
           <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
             <button
@@ -303,10 +311,10 @@ export function GenerateQuestionsModal({
           {/* Course + Knowledge Component Selectors */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-course`}>
                 Curso
               </label>
-              <select
+              <select id={`${uid}-course`}
                 value={targetCourseId}
                 disabled={isSubmitting}
                 onChange={(e) => setTargetCourseId(e.target.value)}
@@ -321,11 +329,11 @@ export function GenerateQuestionsModal({
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1" htmlFor={`${uid}-kc`}>
                 <BookOpen className="w-3 h-3 text-teal-700" />
                 <span>Componente (KC)</span>
               </label>
-              <select
+              <select id={`${uid}-kc`}
                 value={selectedKcId}
                 disabled={isSubmitting || isLoadingKcs}
                 onChange={(e) => setSelectedKcId(e.target.value)}
@@ -351,7 +359,7 @@ export function GenerateQuestionsModal({
           {/* Input Source Area */}
           {inputMode === "file" ? (
             <div className="space-y-1.5">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-file`}>
                 Documento base (.pdf o .pptx, máx. 10 MB)
               </label>
               <div
@@ -366,7 +374,7 @@ export function GenerateQuestionsModal({
                       : "border-slate-200 hover:border-teal-400 hover:bg-slate-50/50 cursor-pointer"
                 }`}
               >
-                <input
+                <input id={`${uid}-file`}
                   ref={fileInputRef}
                   type="file"
                   accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"
@@ -401,7 +409,7 @@ export function GenerateQuestionsModal({
                           explora tus archivos
                         </span>
                       </p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
+                      <p className="text-[11px] text-slate-600 mt-0.5">
                         Hasta 30 páginas/diapositivas • El archivo binario no se almacena en el servidor
                       </p>
                     </div>
@@ -412,21 +420,21 @@ export function GenerateQuestionsModal({
           ) : (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-source-text`}>
                   Texto curricular de referencia
                 </label>
                 <span
                   className={`text-[11px] font-medium ${
                     usefulTextCount >= MIN_SOURCE_TEXT_USEFUL_CHARS
                       ? "text-teal-700"
-                      : "text-slate-400"
+                      : "text-slate-600"
                   }`}
                 >
                   {usefulTextCount} / {MIN_SOURCE_TEXT_USEFUL_CHARS} mín. útiles (máx.{" "}
                   {MAX_SOURCE_TEXT_CHARS.toLocaleString("es-PE")})
                 </span>
               </div>
-              <textarea
+              <textarea id={`${uid}-source-text`}
                 value={sourceText}
                 onChange={(e) => setSourceText(e.target.value)}
                 disabled={isSubmitting}
@@ -442,12 +450,12 @@ export function GenerateQuestionsModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div className="space-y-1">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-count`}>
                   Cantidad de reactivos
                 </label>
                 <span className="font-bold text-teal-700 text-xs">{questionCount}</span>
               </div>
-              <input
+              <input id={`${uid}-count`}
                 type="range"
                 min={1}
                 max={10}
@@ -456,7 +464,7 @@ export function GenerateQuestionsModal({
                 onChange={(e) => setQuestionCount(parseInt(e.target.value, 10))}
                 className="w-full accent-teal-600 cursor-pointer"
               />
-              <div className="flex justify-between text-[10px] text-slate-400">
+              <div className="flex justify-between text-[10px] text-slate-600">
                 <span>1</span>
                 <span>5 (recomendado)</span>
                 <span>10</span>
@@ -464,10 +472,10 @@ export function GenerateQuestionsModal({
             </div>
 
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-difficulty`}>
                 Dificultad sugerida (opcional)
               </label>
-              <select
+              <select id={`${uid}-difficulty`}
                 value={difficultyOption}
                 disabled={isSubmitting}
                 onChange={(e) => setDifficultyOption(e.target.value)}
@@ -483,10 +491,10 @@ export function GenerateQuestionsModal({
 
           {/* Optional Teacher Instructions */}
           <div className="space-y-1">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+            <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-instructions`}>
               Indicaciones pedagógicas (opcional)
             </label>
-            <input
+            <input id={`${uid}-instructions`}
               type="text"
               value={instructions}
               disabled={isSubmitting}
@@ -546,7 +554,6 @@ export function GenerateQuestionsModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </AccessibleModal>
   );
 }

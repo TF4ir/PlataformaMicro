@@ -5,8 +5,6 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import {
   AlertCircle,
-  BookOpen,
-  CalendarClock,
   Check,
   CheckCircle2,
   ChevronRight,
@@ -29,7 +27,7 @@ import {
   type SubmitAttemptResponse,
 } from "@/lib/api/learning";
 import { AdaptationRecoveryBanner } from "@/components/student/adaptation-recovery-banner";
-import { EmpatheticCallout } from "@/components/student/empathetic-callout";
+import { StudentFlowStepper } from "@/components/student/flow-stepper";
 import { MASTERY_THRESHOLDS } from "@/lib/data-provenance";
 import { formatStudentDateTime } from "@/lib/student-plan";
 import {
@@ -198,11 +196,11 @@ export default function QuizResultsFeedbackPage() {
                 Reintentar
               </Button>
             )}
-            <Link href="/dashboard" className="flex-1">
-              <Button className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl min-h-[44px]">
+            <Button asChild className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl min-h-[44px]">
+              <Link href="/dashboard" className="flex-1">
                 Ir a Mi plan
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           </div>
         </Card>
       </div>
@@ -210,10 +208,6 @@ export default function QuizResultsFeedbackPage() {
   }
 
   const scorePercent = Math.round(results.score * 10) / 10;
-  const incorrectCount = Math.max(
-    0,
-    results.total_questions - results.correct_answers
-  );
   const isHighMastery = scorePercent >= MASTERY_THRESHOLDS.consolidated;
   const isMediumMastery =
     scorePercent >= MASTERY_THRESHOLDS.inProgress &&
@@ -223,256 +217,143 @@ export default function QuizResultsFeedbackPage() {
   const durationText = formatDurationSeconds(
     adaptationState?.durationSeconds ?? null
   );
-  const topicNames = Array.from(
-    new Set(
-      (results.kc_summaries || [])
-        .map((kc) => kc.knowledge_component_name)
-        .filter(Boolean)
-    )
-  );
 
   return (
-    <div className="min-h-screen bg-white flex flex-col justify-between py-10 px-4 sm:px-6">
-      <main className="max-w-3xl mx-auto w-full space-y-10 my-auto">
-        {/* ============================================================ */}
-        {/* BLOQUE 1: Resultado de evaluación                            */}
-        {/* ============================================================ */}
-        <section
-          aria-labelledby="evaluation-result-heading"
-          className="space-y-6"
-        >
-          <div className="text-center space-y-3">
-            <div
-              className={cn(
-                "mx-auto h-16 w-16 rounded-full flex items-center justify-center shadow-sm",
-                isHighMastery
-                  ? "bg-[#d1fae5] text-[#059669]"
-                  : isMediumMastery
-                  ? "bg-teal-50 text-[#0A635F]"
-                  : "bg-amber-50 text-amber-700"
-              )}
-            >
-              {isHighMastery ? (
-                <Check className="h-8 w-8 stroke-[3]" />
-              ) : (
-                <Sparkles className="h-8 w-8" />
-              )}
-            </div>
+    <div className="min-h-screen bg-white py-8 px-4 sm:px-6">
+      <main className="max-w-3xl mx-auto w-full space-y-6">
+        <StudentFlowStepper currentStep="results" requiresQuiz />
 
-            <div>
-              <Badge
-                variant={
+        {/* BLOQUE 1: Puntaje + confirmación de repaso completado */}
+        <Card className="rounded-3xl border-slate-200/80 p-6 sm:p-8 shadow-xs bg-white space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5">
+              <div
+                className={cn(
+                  "h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0",
                   isHighMastery
-                    ? "success"
+                    ? "bg-[#d1fae5] text-[#059669]"
                     : isMediumMastery
-                    ? "info"
-                    : "warning"
-                }
-                className="px-3.5 py-1 text-[11px] font-bold tracking-wider uppercase"
+                    ? "bg-teal-50 text-[#0A635F]"
+                    : "bg-amber-50 text-amber-700"
+                )}
               >
-                {isHighMastery
-                  ? "CONSOLIDADO EN ESTA PRÁCTICA"
-                  : isMediumMastery
-                  ? "BUEN AVANCE"
-                  : "REFUERZO SUGERIDO"}
-              </Badge>
+                {isHighMastery ? (
+                  <Check className="h-6 w-6 stroke-[3]" />
+                ) : (
+                  <Sparkles className="h-6 w-6" />
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <Badge
+                  variant={
+                    isHighMastery
+                      ? "success"
+                      : isMediumMastery
+                      ? "info"
+                      : "warning"
+                  }
+                  className="text-[10px] font-bold uppercase tracking-wider"
+                >
+                  {isHighMastery
+                    ? "Consolidado en esta práctica"
+                    : isMediumMastery
+                    ? "Buen avance"
+                    : "Refuerzo sugerido"}
+                </Badge>
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                  {isHighMastery
+                    ? `¡Excelente trabajo, ${results.student_name.split(" ")[0]}!`
+                    : isMediumMastery
+                    ? `¡Buen esfuerzo, ${results.student_name.split(" ")[0]}!`
+                    : `¡Buen intento, ${results.student_name.split(" ")[0]}!`}
+                </h1>
+                <p className="text-xs sm:text-sm text-slate-500">
+                  {results.activity_title} · {results.course_name}
+                </p>
+              </div>
             </div>
 
-            <h1
-              id="evaluation-result-heading"
-              className="text-3xl font-extrabold text-slate-900 tracking-tight"
-            >
-              {isHighMastery
-                ? `¡Excelente trabajo, ${results.student_name.split(" ")[0]}!`
-                : isMediumMastery
-                ? `¡Buen esfuerzo, ${results.student_name.split(" ")[0]}!`
-                : `¡Buen intento, ${results.student_name.split(" ")[0]}!`}
-            </h1>
-            <p className="text-sm text-slate-600 max-w-xl mx-auto">
-              {results.activity_title} · {results.course_name}
-            </p>
-            {topicNames.length > 0 && (
-              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-                {topicNames.map((topic) => (
-                  <Badge
-                    key={topic}
-                    variant="outline"
-                    className="text-[11px] bg-slate-50 text-slate-700"
-                  >
-                    {topic}
-                  </Badge>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
-            <Card className="rounded-2xl border-slate-200/80 p-4 text-center space-y-1 shadow-xs bg-slate-50/60">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                PUNTUACIÓN
-              </p>
-              <p className="text-2xl sm:text-3xl font-black text-slate-900">
+            <div className="sm:text-right bg-slate-50 sm:bg-transparent rounded-2xl p-3 sm:p-0 flex sm:block items-baseline justify-between">
+              <p className="text-3xl sm:text-4xl font-black text-slate-900">
                 {scorePercent}%
               </p>
-              <p className="text-[11px] text-slate-500 font-medium">
-                Nota observada
+              <p className="text-xs font-semibold text-[#0A635F]">
+                {results.correct_answers}/{results.total_questions} aciertos
               </p>
-            </Card>
-
-            <Card className="rounded-2xl border-slate-200/80 p-4 text-center space-y-1 shadow-xs bg-slate-50/60">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                ACIERTOS / POR REFORZAR
-              </p>
-              <p className="text-2xl sm:text-3xl font-black text-[#0A635F]">
-                {results.correct_answers}
-                <span className="text-base font-semibold text-slate-400">
-                  /{results.total_questions}
-                </span>
-              </p>
-              <p className="text-[11px] text-slate-500 font-medium">
-                {incorrectCount === 0
-                  ? "Todas acertadas"
-                  : `${incorrectCount} por reforzar`}
-              </p>
-            </Card>
-
-            <Card className="rounded-2xl border-slate-200/80 p-4 text-center space-y-1 shadow-xs bg-slate-50/60">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                FECHA DE CIERRE
-              </p>
-              <p className="text-xs sm:text-sm font-bold text-slate-800 pt-1.5 inline-flex items-center justify-center gap-1">
-                <CalendarClock className="w-3.5 h-3.5 text-teal-700 flex-shrink-0" />
-                <span>{completedDateText || "Completado"}</span>
-              </p>
-              <p className="text-[11px] text-slate-500 font-medium">
-                Intento registrado
-              </p>
-            </Card>
-
-            <Card className="rounded-2xl border-slate-200/80 p-4 text-center space-y-1 shadow-xs bg-slate-50/60">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                TIEMPO EMPLEADO
-              </p>
-              <p className="text-lg sm:text-xl font-black text-slate-800 pt-1 inline-flex items-center justify-center gap-1">
-                <Clock className="w-4 h-4 text-teal-700 flex-shrink-0" />
-                <span>{durationText || "No registrado"}</span>
-              </p>
-              <p className="text-[11px] text-slate-500 font-medium">
-                Duración de sesión
-              </p>
-            </Card>
+            </div>
           </div>
-        </section>
 
-        {/* ============================================================ */}
-        {/* BLOQUE 3 (Top Callout if adaptation failed or rec completed)  */}
-        {/* Estado de actualización del plan y próxima acción            */}
-        {/* ============================================================ */}
-        <section
-          aria-labelledby="plan-update-heading"
-          className="space-y-4"
-        >
-          <div className="flex items-center justify-between">
-            <div>
-              <h2
-                id="plan-update-heading"
-                className="text-lg font-bold text-slate-900"
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
+            {durationText && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 text-teal-700" />
+                {durationText}
+              </span>
+            )}
+            {completedDateText && <span>Completado: {completedDateText}</span>}
+            {adaptationState?.recommendationTransition?.current_status ===
+              "completed" && (
+              <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold ml-auto">
+                <CheckCircle2 className="w-4 h-4" />
+                Repaso completado en tu plan
+              </span>
+            )}
+          </div>
+        </Card>
+
+        {/* BLOQUE 2: Próxima acción única o recuperación */}
+        {adaptationState?.needsRecovery && attemptId ? (
+          <AdaptationRecoveryBanner
+            attemptId={attemptId}
+            onRecovered={handleAdaptationRecovered}
+          />
+        ) : (
+          <Card className="rounded-2xl border-slate-200/80 bg-slate-50/70 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold text-slate-900">
+                {adaptationState?.isCompleted
+                  ? "Plan de aprendizaje actualizado"
+                  : "Evaluación registrada"}
+              </p>
+              <p className="text-xs text-slate-600">
+                {adaptationState?.isCompleted &&
+                (adaptationState.adaptation?.new_recommendations_count ?? 0) > 0
+                  ? `${adaptationState.adaptation?.new_recommendations_count} nueva(s) sugerencia(s) listas en tu plan.`
+                  : "Continúa con tus siguientes pasos cuando estés listo."}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs gap-1.5 min-h-[44px] px-5">
+                <Link href="/dashboard">
+                  {adaptationState?.isCompleted
+                    ? "Ver mi plan actualizado"
+                    : "Volver a mi plan"}
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </Button>
+              <Button asChild
+                variant="ghost"
+                className="rounded-xl text-xs text-slate-600 min-h-[40px]"
               >
-                Estado de actualización de tu plan
-              </h2>
-              <p className="text-xs text-slate-500">
-                Sincronización de tu repaso y próximas recomendaciones
-              </p>
+                <Link href="/progress">
+                  Mi progreso
+                </Link>
+              </Button>
             </div>
-          </div>
+          </Card>
+        )}
 
-          {/* Recommendation completion confirmation (independent of score) */}
-          {adaptationState?.recommendationTransition?.current_status ===
-            "completed" && (
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 flex items-start gap-3">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <p className="text-xs sm:text-sm font-bold text-slate-900">
-                  Tu repaso quedó completado en tu plan
-                </p>
-                <p className="text-xs text-slate-600">
-                  Esta actividad de repaso fue marcada como finalizada y tu respuesta ayudará a programar el mejor momento para volver a practicar.
-                </p>
-              </div>
-            </div>
-          )}
+        {/* BLOQUE 3: Temas y revisión colapsable de preguntas */}
+        <section aria-labelledby="pedagogical-feedback-heading" className="space-y-4">
+          <h2
+            id="pedagogical-feedback-heading"
+            className="text-base font-bold text-slate-900"
+          >
+            Resumen por tema
+          </h2>
 
-          {/* Partial failure / pending recovery using shared AdaptationRecoveryBanner */}
-          {adaptationState?.needsRecovery && attemptId ? (
-            <AdaptationRecoveryBanner
-              attemptId={attemptId}
-              onRecovered={handleAdaptationRecovered}
-            />
-          ) : adaptationState?.isCompleted ? (
-            <Card className="rounded-2xl border border-teal-200 bg-gradient-to-r from-teal-50/80 to-emerald-50/50 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="h-10 w-10 rounded-xl bg-white border border-teal-200 text-emerald-700 flex items-center justify-center flex-shrink-0">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Tu plan de aprendizaje ya está actualizado
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    {(adaptationState.adaptation?.new_recommendations_count ?? 0) >
-                    0
-                      ? `Se incorporaron ${adaptationState.adaptation?.new_recommendations_count} nueva(s) sugerencia(s) de repaso según tu desempeño.`
-                      : "Tus métricas y próximos repasos ya reflejan esta evaluación."}
-                  </p>
-                </div>
-              </div>
-              <Link href="/dashboard" className="flex-shrink-0">
-                <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs gap-2 min-h-[44px] w-full sm:w-auto">
-                  Ver mi plan actualizado
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </Link>
-            </Card>
-          ) : (
-            <Card className="rounded-2xl border border-slate-200 bg-slate-50/70 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <h3 className="text-sm font-bold text-slate-900">
-                  Evaluación registrada en tu historial
-                </h3>
-                <p className="text-xs text-slate-600">
-                  Consulta tu plan de aprendizaje para revisar tus próximas actividades sugeridas.
-                </p>
-              </div>
-              <Link href="/dashboard" className="flex-shrink-0">
-                <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs gap-2 min-h-[44px] w-full sm:w-auto">
-                  Ver mi plan
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </Link>
-            </Card>
-          )}
-        </section>
-
-        {/* ============================================================ */}
-        {/* BLOQUE 2: Retroalimentación pedagógica                       */}
-        {/* ============================================================ */}
-        <section
-          aria-labelledby="pedagogical-feedback-heading"
-          className="space-y-6"
-        >
-          <div>
-            <h2
-              id="pedagogical-feedback-heading"
-              className="text-lg font-bold text-slate-900"
-            >
-              Retroalimentación pedagógica
-            </h2>
-            <p className="text-xs text-slate-500">
-              Desglose por tema y explicaciones aprobadas para cada pregunta completada
-            </p>
-          </div>
-
-          {/* Knowledge Component Breakdown */}
           {results.kc_summaries && results.kc_summaries.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {results.kc_summaries.map((kc) => {
@@ -486,7 +367,7 @@ export default function QuizResultsFeedbackPage() {
                 return (
                   <Card
                     key={kc.knowledge_component_id}
-                    className="p-4 rounded-2xl border-slate-200/80 shadow-xs space-y-2 bg-white"
+                    className="p-4 rounded-2xl border-slate-200/80 shadow-2xs space-y-2 bg-white"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-900 line-clamp-1">
@@ -502,165 +383,93 @@ export default function QuizResultsFeedbackPage() {
                         }
                         className="text-[10px] flex-shrink-0"
                       >
-                        {isConsolidated
-                          ? "Consolidado"
-                          : isConsolidating
-                          ? "En consolidación"
-                          : "Refuerzo sugerido"}
+                        {masteryRate}%
                       </Badge>
                     </div>
-
-                    <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-                      <span>
-                        {kc.correct_answers} de {kc.total_questions} respuestas acertadas
-                      </span>
-                      <span className="font-bold text-slate-800">
-                        {masteryRate}%
-                      </span>
-                    </div>
-
-                    <div className="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                      <div
-                        className={cn(
-                          "h-1.5 rounded-full transition-all",
-                          isConsolidated
-                            ? "bg-emerald-500"
-                            : isConsolidating
-                            ? "bg-[#0A635F]"
-                            : "bg-amber-500"
-                        )}
-                        style={{ width: `${masteryRate}%` }}
-                      />
-                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      {kc.correct_answers} de {kc.total_questions} respuestas correctas
+                    </p>
                   </Card>
                 );
               })}
             </div>
           )}
 
-          {/* Detailed Question Review */}
           {results.questions && results.questions.length > 0 && (
-            <div className="space-y-4">
-              {results.questions.map((q, index) => (
-                <Card
-                  key={q.question_id}
-                  className="p-5 md:p-6 rounded-2xl border-slate-200/80 shadow-xs space-y-4 bg-white"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] font-semibold text-slate-600"
-                    >
-                      Pregunta {index + 1}
-                    </Badge>
-                    <Badge
-                      variant={q.is_correct ? "success" : "warning"}
-                      className="text-[10px] font-bold"
-                    >
-                      {q.is_correct ? "CORRECTA" : "POR CONSOLIDAR"}
-                    </Badge>
-                  </div>
+            <details className="rounded-2xl border border-slate-200/80 bg-white overflow-hidden">
+              <summary className="cursor-pointer px-5 py-4 text-sm font-bold text-slate-900 hover:bg-slate-50 flex items-center justify-between select-none">
+                <span>Revisión de preguntas ({results.questions.length})</span>
+                <span className="text-xs font-semibold text-teal-700">
+                  Mostrar / ocultar
+                </span>
+              </summary>
 
-                  <p className="text-sm font-bold text-slate-900 leading-snug">
-                    {q.question_text}
-                  </p>
+              <div className="p-4 sm:p-5 pt-1 space-y-3 border-t border-slate-100">
+                {results.questions.map((q, index) => (
+                  <div
+                    key={q.question_id}
+                    className="p-4 rounded-2xl border border-slate-200/80 bg-slate-50/40 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-slate-500">
+                        Pregunta {index + 1}
+                        {q.knowledge_component_name
+                          ? ` · ${q.knowledge_component_name}`
+                          : ""}
+                      </span>
+                      <Badge
+                        variant={q.is_correct ? "success" : "warning"}
+                        className="text-[10px] font-bold"
+                      >
+                        {q.is_correct ? "Correcta" : "Por reforzar"}
+                      </Badge>
+                    </div>
 
-                  {/* Answers Comparison */}
-                  <div className="space-y-2 pt-1 text-xs">
-                    <div
-                      className={cn(
-                        "p-3 rounded-xl border flex items-center justify-between",
-                        q.is_correct
-                          ? "bg-emerald-50/60 border-emerald-200 text-emerald-900"
-                          : "bg-amber-50/70 border-amber-200 text-amber-950"
-                      )}
-                    >
-                      <div className="flex items-center gap-2">
+                    <p className="text-sm font-bold text-slate-900 leading-snug">
+                      {q.question_text}
+                    </p>
+
+                    <div className="space-y-1.5 text-xs">
+                      <div
+                        className={cn(
+                          "px-3 py-2 rounded-xl border flex items-center gap-2",
+                          q.is_correct
+                            ? "bg-emerald-50/70 border-emerald-200 text-emerald-900"
+                            : "bg-amber-50/70 border-amber-200 text-amber-950"
+                        )}
+                      >
                         {q.is_correct ? (
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
                         ) : (
-                          <X className="w-4 h-4 text-amber-700 flex-shrink-0" />
+                          <X className="w-3.5 h-3.5 text-amber-700 flex-shrink-0" />
                         )}
                         <span>
                           <strong>Tu respuesta:</strong>{" "}
                           {q.selected_option_text || "No respondida"}
                         </span>
                       </div>
+
+                      {!q.is_correct && q.correct_option_text && (
+                        <div className="px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                          <span>
+                            <strong>Correcta:</strong> {q.correct_option_text}
+                          </span>
+                        </div>
+                      )}
                     </div>
 
-                    {!q.is_correct && q.correct_option_text && (
-                      <div className="p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 text-emerald-900 flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                        <span>
-                          <strong>Respuesta correcta:</strong>{" "}
-                          {q.correct_option_text}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Backend-approved explanation */}
-                  {q.explanation && (
-                    <div className="pt-2 border-t border-slate-100">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">
-                        EXPLICACIÓN PEDAGÓGICA
-                      </p>
-                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {q.explanation && (
+                      <p className="text-xs text-slate-600 leading-relaxed pt-1">
                         {q.explanation}
                       </p>
-                    </div>
-                  )}
-
-                  {q.knowledge_component_name && (
-                    <div className="text-[11px] text-teal-700 font-medium">
-                      Tema: {q.knowledge_component_name}
-                    </div>
-                  )}
-                </Card>
-              ))}
-            </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </details>
           )}
-
-          <EmpatheticCallout title="Tus respuestas fortalecen tu aprendizaje">
-            Cada práctica registrada permite que el sistema ajuste tus repasos oportunos según tu avance real.
-          </EmpatheticCallout>
         </section>
-
-        {/* Bottom Navigation Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
-          <Link href="/dashboard" className="w-full sm:w-auto">
-            <Button
-              size="lg"
-              className="w-full sm:w-auto bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl px-6 gap-2 shadow-sm min-h-[44px]"
-            >
-              {adaptationState?.isCompleted
-                ? "Ver mi plan actualizado"
-                : "Ir a Mi plan"}
-              <ChevronRight className="w-4 h-4" />
-            </Button>
-          </Link>
-
-          <Link href="/progress" className="w-full sm:w-auto">
-            <Button
-              variant="outline"
-              size="lg"
-              className="w-full sm:w-auto rounded-xl px-6 font-semibold text-slate-700 min-h-[44px]"
-            >
-              Ver mi progreso
-            </Button>
-          </Link>
-
-          <Link href="/courses" className="w-full sm:w-auto">
-            <Button
-              variant="ghost"
-              size="lg"
-              className="w-full sm:w-auto rounded-xl px-6 font-semibold text-slate-600 gap-2 min-h-[44px]"
-            >
-              <BookOpen className="w-4 h-4" />
-              Ir a mis cursos
-            </Button>
-          </Link>
-        </div>
       </main>
     </div>
   );

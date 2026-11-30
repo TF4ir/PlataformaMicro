@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useState } from "react";
 import {
   AlertCircle,
   Bookmark,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AccessibleModal } from "@/components/ui/modal";
 import {
   type CanonicalQuestionItem,
   type KnowledgeComponentItem,
@@ -94,6 +95,7 @@ export function ManualQuestionModal({
   onCreate,
   onUpdate,
 }: ManualQuestionModalProps) {
+  const uid = useId();
   const isEditMode = Boolean(canonicalQuestion);
 
   const [knowledgeComponentId, setKnowledgeComponentId] = useState<string>("");
@@ -213,17 +215,23 @@ export function ManualQuestionModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-5xl w-full flex flex-col max-h-[94vh] overflow-hidden my-auto">
+    <AccessibleModal
+      isOpen={isOpen}
+      onClose={onClose}
+      labelledBy={`${uid}-dialog-title`}
+      closeDisabled={isSaving}
+      backdropClassName="p-3 sm:p-5 overflow-y-auto"
+      panelClassName="max-w-5xl w-full flex flex-col max-h-[94vh] overflow-hidden my-auto"
+    >
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-[#0B2D34] to-[#0A635F] text-white flex items-center justify-between shrink-0">
           <div>
-            <h2 className="text-base font-bold leading-tight">
+            <h2 id={`${uid}-dialog-title`} className="text-base font-bold leading-tight">
               {isEditMode
                 ? "Editar pregunta del banco institucional"
                 : "Crear pregunta manual"}
             </h2>
-            <p className="text-[11px] text-teal-100/80">
+            <p className="text-[11px] text-teal-100">
               {isEditMode
                 ? "Los cambios se reflejarán en el banco canónico del curso."
                 : "Se publicará directamente en el banco del curso lista para /teacher/activities."}
@@ -233,10 +241,10 @@ export function ManualQuestionModal({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="text-teal-200 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors"
+            className="text-teal-100 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             aria-label="Cerrar modal"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -254,11 +262,11 @@ export function ManualQuestionModal({
               {/* KC + Difficulty */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1" htmlFor={`${uid}-kc`}>
                     <Bookmark className="w-3.5 h-3.5 text-teal-600" />
                     <span>Concepto (KC) *</span>
                   </label>
-                  <select
+                  <select id={`${uid}-kc`}
                     value={knowledgeComponentId}
                     disabled={isSaving}
                     onChange={(e) => setKnowledgeComponentId(e.target.value)}
@@ -275,10 +283,10 @@ export function ManualQuestionModal({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700">
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-difficulty`}>
                     Dificultad ({difficulty.toFixed(2)})
                   </label>
-                  <select
+                  <select id={`${uid}-difficulty`}
                     value={String(difficulty)}
                     disabled={isSaving}
                     onChange={(e) => setDifficulty(parseFloat(e.target.value))}
@@ -300,10 +308,10 @@ export function ManualQuestionModal({
 
               {/* Question Stem */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-stem`}>
                   Enunciado de la pregunta *
                 </label>
-                <textarea
+                <textarea id={`${uid}-stem`}
                   value={questionText}
                   disabled={isSaving}
                   onChange={(e) => setQuestionText(e.target.value)}
@@ -316,9 +324,9 @@ export function ManualQuestionModal({
               {/* Options */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-700">
                     Alternativas ({options.length} / 6) *
-                  </label>
+                  </p>
                   {options.length < 6 && (
                     <Button
                       type="button"
@@ -328,7 +336,7 @@ export function ManualQuestionModal({
                       onClick={handleAddOption}
                       className="h-7 text-[11px] rounded-lg gap-1 border-slate-200"
                     >
-                      <Plus className="w-3 h-3" />
+                      <Plus className="w-3 h-3" aria-hidden="true" />
                       Añadir alternativa
                     </Button>
                   )}
@@ -350,10 +358,11 @@ export function ManualQuestionModal({
                         checked={opt.is_correct}
                         disabled={isSaving}
                         onChange={() => handleMarkCorrect(idx)}
-                        className="w-4 h-4 accent-teal-600 cursor-pointer shrink-0"
+                        className="w-4 h-4 accent-teal-600 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                        aria-label={`Marcar alternativa ${String.fromCharCode(65 + idx)} como correcta`}
                         title="Marcar como respuesta correcta"
                       />
-                      <span className="font-mono text-xs font-bold text-slate-400 w-5 shrink-0">
+                      <span className="font-mono text-xs font-bold text-slate-600 w-5 shrink-0">
                         {String.fromCharCode(65 + idx)}.
                       </span>
                       <input
@@ -361,8 +370,9 @@ export function ManualQuestionModal({
                         value={opt.text}
                         disabled={isSaving}
                         onChange={(e) => handleOptionTextChange(idx, e.target.value)}
+                        aria-label={`Texto de la alternativa ${String.fromCharCode(65 + idx)}`}
                         placeholder={`Texto de la alternativa ${String.fromCharCode(65 + idx)}...`}
-                        className="flex-1 text-xs sm:text-sm bg-transparent border-0 focus:outline-none text-slate-900"
+                        className="flex-1 text-xs sm:text-sm bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] text-slate-900"
                       />
                       {opt.is_correct && (
                         <Badge className="bg-teal-600 hover:bg-teal-600 text-[10px] text-white shrink-0">
@@ -374,7 +384,7 @@ export function ManualQuestionModal({
                           type="button"
                           disabled={isSaving}
                           onClick={() => handleRemoveOption(idx)}
-                          className="text-slate-400 hover:text-rose-600 p-1 rounded-md"
+                          className="text-slate-600 hover:text-rose-600 p-1 rounded-md"
                           title="Eliminar alternativa"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -387,10 +397,10 @@ export function ManualQuestionModal({
 
               {/* Explanation */}
               <div className="space-y-1.5">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                <label className="text-xs font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-explanation`}>
                   Explicación formativa de la respuesta *
                 </label>
-                <textarea
+                <textarea id={`${uid}-explanation`}
                   value={explanation}
                   disabled={isSaving}
                   onChange={(e) => setExplanation(e.target.value)}
@@ -428,7 +438,7 @@ export function ManualQuestionModal({
                           : "bg-slate-50 text-slate-700 border-slate-200"
                       }`}
                     >
-                      <span className="font-mono text-[10px] text-slate-400">
+                      <span className="font-mono text-[10px] text-slate-600">
                         {String.fromCharCode(65 + idx)}.
                       </span>
                       <span className="flex-1">
@@ -478,7 +488,6 @@ export function ManualQuestionModal({
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </AccessibleModal>
   );
 }

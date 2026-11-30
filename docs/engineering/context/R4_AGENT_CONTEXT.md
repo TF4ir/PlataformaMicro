@@ -79,3 +79,72 @@
 3. **Linaje predictivo en producción y seguridad LLM para AWS Lambda:**
    - [inference_service.py](file:///root/PlataformaMicro/services/ml-api/app/prediction/inference_service.py) y [adaptation_engine.py](file:///root/PlataformaMicro/services/ml-api/app/adaptation/adaptation_engine.py) aseguran que `Calibrated-DAS3H` (`calibrated-das3h-2.0.0`, estado `SYNTHETIC_TEST_MODE`) emita `selection_method = "predictive_model"`, `model_version = "calibrated-das3h-2.0.0"`, `predicted_forgetting_time_seconds` no nulo y linaje `predictions.model_version_id` -> `recommendations.prediction_id`.
    - [factory.py](file:///root/PlataformaMicro/services/ml-api/app/content_generation/providers/factory.py) y [template.yaml](file:///root/PlataformaMicro/deploy/aws/template.yaml) garantizan que en `ENVIRONMENT="production"` la ausencia de proveedor/API key LLM devuelva `503 CONTENT_GENERATION_UNAVAILABLE` en lugar de generar borradores ficticios de `mock_provider`.
+
+---
+
+## 6. R4.6A — Simplificación UX/UI y Claridad de Flujo (Portal Estudiantil)
+
+1. **Reducción de densidad visual y regla de 1 CTA primario por pantalla:**
+   - `/dashboard` reorganizado en 3 zonas limpias: tarjeta protagonista `"Tu siguiente paso"` (solo prioridad #1 destacada + máximo 2 filas secundarias y enlace `"Ver todo mi plan (N) →"`), tira horizontal compacta de 3 indicadores clave, y actividad reciente compacta con enlace directo a `/courses` (sin duplicar la grilla de cursos ni cuestionarios asignados).
+   - `RecommendationCard` simplificado a 4 elementos escaneables (`retention_band` + estado, título, línea meta `Curso · Tema · duración · tipo` y `shortDescription <= 12 palabras` en [pedagogical-empathy.ts](file:///root/PlataformaMicro/apps/web/src/lib/pedagogical-empathy.ts)), moviendo fechas/métodos técnicos a divulgación progresiva `<details>`.
+   - `StudentReviewAnnouncementBanner` suprimido en `/dashboard`, `/recommendations`, `/learn/[id]` y `/quiz/[id]` mediante [review-announcements.ts](file:///root/PlataformaMicro/apps/web/src/lib/review-announcements.ts); visible únicamente como franja de 1 línea en `/courses` y `/progress` conservando el badge global en [sidebar.tsx](file:///root/PlataformaMicro/apps/web/src/components/layout/sidebar.tsx).
+2. **Flujo paso a paso visible (`StudentFlowStepper`):**
+   - [student-flow.ts](file:///root/PlataformaMicro/apps/web/src/lib/student-flow.ts) (`buildStudentFlowSteps`) y [flow-stepper.tsx](file:///root/PlataformaMicro/apps/web/src/components/student/flow-stepper.tsx) muestran el recorrido `1. Repaso → 2. Cuestionario → 3. Resultado` (o `1. Repaso → 2. Completado` cuando `requires_quiz === false`) en `/learn/[id]`, `/quiz/[id]`, `/quiz/[id]/results` y `/recommendations/[id]`.
+   - `/progress` muestra el disclaimer predictivo una sola vez bajo `<details>` (`¿Qué significa la estimación?`) preservando intacta la separación visual entre `Tu rendimiento observado` y `Estimación de consolidación (modelo predictivo)` por cada KC.
+   - Sin cambios en backend (`services/ml-api/`), migraciones SQL ni contratos OpenAPI/TypeScript.
+
+---
+
+## 7. R4.6B — Simplificación UX/UI y Claridad Operativa (Portal Docente)
+
+1. **Regla de 1 CTA primario, headers limpios y barra lateral orientada al flujo:**
+   - [sidebar.tsx](file:///root/PlataformaMicro/apps/web/src/components/layout/sidebar.tsx) ordena `teacherNavItems` según el flujo natural de autoría a seguimiento: `Inicio` → `Cursos` → `Microcontenidos` → `Preguntas` → `Cuestionarios` → `Estudiantes` → `Reportes` → `Estados del sistema`.
+   - Todas las vistas docentes (`/teacher/dashboard`, `/teacher/questions`, `/teacher/microcontents`, `/teacher/activities`, `/teacher/courses`, `/teacher/students`, `/teacher/reports`) conservan un único botón primario sólido (`#0A635F`), dejando acciones secundarias (`Crear pregunta manual`, `Exportar CSV`, filtros y `Actualizar`) como `outline` o `ghost`.
+2. **Rigor muestral compacto y disclaimer predictivo colapsable (estricto solo lectura):**
+   - `formatCompactSamplePill` en [teacher-analytics.ts](file:///root/PlataformaMicro/apps/web/src/lib/teacher-analytics.ts) y [sample-rigor-banner.tsx](file:///root/PlataformaMicro/apps/web/src/components/teacher/sample-rigor-banner.tsx) condensan la metadata de muestra en una franja de 1 línea (`n = X est. · Y resp. · periodo` + badge `Muestra pequeña`/`Sin muestra`) con detalle completo en `<details>` sin ocultar jamás `low_sample_warning`.
+   - [predictive-disclaimer-card.tsx](file:///root/PlataformaMicro/apps/web/src/components/teacher/predictive-disclaimer-card.tsx) y `/teacher/students/[id]` presentan la nota metodológica (`mapTeacherPredictiveDisclaimer`) bajo divulgación progresiva `<details>` manteniendo intacta la separación estricta de solo lectura entre precisión observada y estimación del modelo.
+3. **Vistas tabuladas para eliminar scroll vertical excesivo sin pérdida funcional:**
+   - `/teacher/dashboard`: cabecera compacta + tira de 4 KPIs + pestañas `Resumen` | `Ciclo adaptativo` | `Estado predictivo` (`TEACHER_DASHBOARD_TABS`) + alerta directa de brechas `no_content_available_kcs` hacia `/teacher/microcontents?kcId=...`.
+   - `/teacher/reports`: filtros compactos + `Exportar CSV` seudonimizado (`outline`) + pestañas `Rendimiento por tema` | `Preguntas y evolución` | `Ciclo adaptativo` (`TEACHER_REPORTS_TABS`) preservando `Comparativa por propósito evaluativo`, `topErrorQuestions`, trayectoria semanal y mapa de calor.
+   - `/teacher/students/[id]` y `/teacher/questions`: pestañas limpias (`Progreso por tema` | `Historial y repasos` y `Borradores por revisar` | `Banco aprobado` | `Historial de trabajos`), manteniendo `ManualQuestionModal`, `"Crear pregunta manual"` y enlace directo a `/teacher/activities`.
+   - Sin cambios en backend (`services/ml-api/`), migraciones SQL, contratos OpenAPI ni portal estudiantil (`apps/web/src/app/(student)/`).
+
+---
+
+## 8. R4.6C — Diagnóstico y Corrección de Generación IA con Gemini y Preparación Pre-Release
+
+1. **Causa raíz exacta identificada en vivo (`400 INVALID_ARGUMENT` en `response_schema` + timeout Lambda):**
+   - La clave `GEMINI_API_KEY` en entorno (`len=53`) y el modelo `gemini-3.5-flash-lite` son válidos frente a la API oficial de Google (`client.models.list()` devolvió 49 modelos `generateContent` incluido `models/gemini-3.5-flash-lite`).
+   - El fallo ocurría porque [gemini_provider.py](file:///root/PlataformaMicro/services/ml-api/app/content_generation/providers/gemini_provider.py) enviaba `response_schema=GeminiQuestionsPayload` (Pydantic con `extra="forbid"`, que serializa `additionalProperties: false`) y Gemini rechaza `additional_properties` en `generation_config.response_schema` con `400 INVALID_ARGUMENT`.
+   - Además, el stack Lambda tenía `Timeout=30` mientras el cliente usaba `LLM_TIMEOUT_SECONDS=30.0` y `LLM_MAX_RETRIES=3`.
+2. **Correcciones implementadas en `services/ml-api/`, `deploy/aws/` y `apps/web/`:**
+   - [gemini_provider.py](file:///root/PlataformaMicro/services/ml-api/app/content_generation/providers/gemini_provider.py) usa ahora `response_json_schema=GeminiQuestionsPayload.model_json_schema()` (validado en vivo contra `gemini-3.5-flash-lite` produciendo borradores válidos con citas textuales exactas), limpia cercas Markdown JSON opcionales y sanitiza claves/modelos (`strip_optional_quotes` en [config.py](file:///root/PlataformaMicro/services/ml-api/app/core/config.py)).
+   - Mapeo explícito RFC 7807 sin exposición de secretos en [exceptions.py](file:///root/PlataformaMicro/services/ml-api/app/content_generation/exceptions.py), [gemini_provider.py](file:///root/PlataformaMicro/services/ml-api/app/content_generation/providers/gemini_provider.py) y [content_generation.py](file:///root/PlataformaMicro/services/ml-api/app/api/v1/content_generation.py): `LLM_AUTH_ERROR` (502), `LLM_MODEL_UNAVAILABLE` (502), `LLM_RATE_LIMITED` (429), `LLM_TIMEOUT` (504), `LLM_INVALID_RESPONSE` (502) y `GENERATION_PROVIDER_ERROR` (502), con traducción amigable en [document-upload.ts](file:///root/PlataformaMicro/apps/web/src/lib/document-upload.ts).
+   - Coherencia serverless en [template.yaml](file:///root/PlataformaMicro/deploy/aws/template.yaml): `Timeout=60`, `LlmModelId=gemini-3.5-flash-lite`, `LLM_TIMEOUT_SECONDS=25`, `LLM_MAX_RETRIES=1`.
+   - [SKILL.md](file:///root/PlataformaMicro/.agents/skills/controlled-release-deploy/SKILL.md) actualizado con las notas operativas de R4.5/R4.6C (`public.recommendations.knowledge_component_id`, `curl -sI` con `User-Agent` estándar frente a Cloudflare WAF, y verificación de `LlmModelId` + `Timeout >= 60`).
+
+---
+
+## 9. R4.6D — Fase 0: Endurecimiento de Accesibilidad y Semántica HTML (P0 Completado)
+
+1. **Botones, enlaces y formularios semánticamente válidos:**
+   - [button.tsx](file:///root/PlataformaMicro/apps/web/src/components/ui/button.tsx) implementa `asChild` real mediante `Slot`/`React.cloneElement` y `type={type ?? "button"}`; los 59 anidamientos `<Link><Button>` fueron migrados a `<Button asChild><Link>` (cero elementos interactivos anidados).
+   - Asociados todos los `<label>` con `htmlFor`/`id` únicos (con `useId()` en modales reutilizables y `aria-invalid`/`aria-describedby` en `/login`), y añadidos `type="button"`/`type="submit"` explícitos en todos los `<button>` nativos.
+2. **Navegación, skip-link, tabs WAI-ARIA, modales y contraste WCAG AA:**
+   - [app-shell.tsx](file:///root/PlataformaMicro/apps/web/src/components/layout/app-shell.tsx) agrega skip-link `"Saltar al contenido principal"` hacia `<main id="main-content" tabIndex={-1}>`; [sidebar.tsx](file:///root/PlataformaMicro/apps/web/src/components/layout/sidebar.tsx) incluye `aria-current="page"`, cierre con `Escape` en móvil y texto activo blanco sobre `#0A635F` (7.09:1).
+   - [a11y.ts](file:///root/PlataformaMicro/apps/web/src/lib/a11y.ts) y [modal.tsx](file:///root/PlataformaMicro/apps/web/src/components/ui/modal.tsx) proveen `AccessibleModal` (`role="dialog"`, `aria-modal="true"`, `aria-labelledby`, `Escape`, focus trap y retorno de foco) aplicado a los 8 diálogos docentes y navegación completa por teclado (`ArrowLeft`/`ArrowRight`/`Home`/`End` + `role="tabpanel"` + `aria-controls`) en los 4 `role="tablist"`.
+   - Eliminadas todas las instancias de `text-slate-400` sobre fondos claros en favor de `text-slate-600`/`placeholder:text-slate-500` y restaurado anillo de foco visible en controles `focus:outline-none`.
+3. **Alcance y backlog diferido:**
+   - **Fase 0 completada y verificada** ([r4_6d_accessibility_p0.test.mjs](file:///root/PlataformaMicro/apps/web/src/tests/r4_6d_accessibility_p0.test.mjs)).
+   - **Fases 1, 2 y 3** de [R4_6D_FRONTEND_UX_AUDIT.md](file:///root/PlataformaMicro/docs/engineering/context/R4_6D_FRONTEND_UX_AUDIT.md) (tokens globales/hex, división de monolitos/RSC y pulido P3) permanecen explícitamente en el **backlog post-piloto**.
+
+---
+
+## 9. R4.6D — Auditoría UX/UI y de Escalabilidad del Frontend (solo diagnóstico)
+
+1. **Informe completo y plan por fases:** [R4_6D_FRONTEND_UX_AUDIT.md](file:///root/PlataformaMicro/docs/engineering/context/R4_6D_FRONTEND_UX_AUDIT.md). No se modificó código de producción en esta fase.
+2. **Base instalada para la auditoría:** skills `web-design-guidelines`, `ux-heuristics`, `accessibility`, `fixing-accessibility`, `tailwind-design-system`, `kpi-dashboard-design`, `optimized-nextjs-typescript` en `.agents/skills/`, registradas en `skills-lock.json`.
+3. **Hallazgos P0 (accesibilidad semántica):** 59 `<Link><Button>` anidados porque `Button` declara `asChild` sin implementarlo; 51 de 53 `<label>` sin `htmlFor`; 4 `role="tablist"` sin `tabpanel`/`aria-controls`; 5 de 7 modales sin `role="dialog"`; `text-slate-400` sobre fondo claro = 2.56:1 (123 usos); 8 `focus:outline-none` sin anillo; sidebar sin `aria-current` y sin skip-link.
+4. **Hallazgos P1 (sistema de diseño):** 382 hex hardcodeados / 50 distintos y tokens `--nexo-*` con 0 usos; tres teales de marca coexistiendo (`#0f766e`, `#0d9488`, `#0A635F`); 101 `min-h-[…]` arbitrarios; radios y sombras inflados; gradiente hero duplicado en línea.
+5. **Hallazgos P2 (escalabilidad):** 19/20 páginas `"use client"`; 0 `loading.tsx`/`error.tsx`; patrón de carga duplicado en 14 archivos; 21 archivos > 500 líneas; `lib/api/learning.ts` 1722 líneas; 0 `next/dynamic`; 129 `any`.
+6. **Secuencia recomendada:** Fase 0 (accesibilidad, 1–2 días) → Fase 1 (tokens y primitivas, 2–3 días) → Fase 2 (RSC, fronteras de ruta y partición, 5–7 días) → Fase 3 (pulido, 1–2 días). Sin cambios en backend, migraciones ni contratos.
