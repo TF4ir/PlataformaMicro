@@ -24,6 +24,7 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { SafeVideoEmbed } from "@/components/microcontent/safe-video-embed";
 import { PhotosynthesisDiagram } from "@/components/student/photosynthesis-diagram";
+import { StudentFlowStepper } from "@/components/student/flow-stepper";
 import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/lib/api/client";
 import { extractErrorMessage } from "@/lib/api/learning";
@@ -46,7 +47,6 @@ import {
 } from "@/lib/data-provenance";
 import {
   mapReasonCode,
-  mapRecommendationStatus,
   mapRetentionBand,
 } from "@/lib/pedagogical-empathy";
 import {
@@ -555,11 +555,11 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
             <RefreshCw className="w-4 h-4" />
             Reintentar
           </Button>
-          <Link href={exitHref}>
-            <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl min-h-[44px]">
+          <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl min-h-[44px]">
+            <Link href={exitHref}>
               {origin === "catalog" ? "Ir al catálogo" : "Regresar al panel"}
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </div>
       </div>
     );
@@ -583,587 +583,476 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
   const bandInfo = recommendation
     ? mapRetentionBand(recommendation.retention_band)
     : null;
-  const recStatusInfo = recommendation
-    ? mapRecommendationStatus(recommendation.status)
-    : null;
 
-  const originBadgeLabel =
+  const contextLabel =
     origin === "recommendation"
-      ? "REPASO ADAPTATIVO"
+      ? bandInfo?.badgeLabel || "Repaso sugerido"
       : origin === "catalog"
-      ? "EXPLORACIÓN DE CATÁLOGO"
-      : "LECTURA GUIADA";
+      ? "Catálogo"
+      : "Lectura guiada";
 
   const analogyText =
     currentSection.analogy?.text || currentSection.analogy?.body || "";
 
-  return (
-    <div className="flex flex-col md:flex-row min-h-screen bg-white">
-      {/* Left Stepper Sidebar (Desktop) */}
-      <aside className="hidden md:flex w-72 border-r border-slate-200 p-6 flex-col justify-between flex-shrink-0 bg-slate-50/50">
-        <div className="space-y-6">
-          <Link
-            href={exitHref}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors py-1"
-          >
-            <ChevronLeft className="w-4 h-4" />
-            {exitLabel}
-          </Link>
+  const showStepper =
+    origin === "recommendation" &&
+    completionAction.kind !== "recommendation_mismatch";
 
-          <div className="space-y-2">
-            <Badge
-              variant={origin === "recommendation" ? "info" : "secondary"}
-              className="text-[10px] uppercase font-bold tracking-wider"
+  return (
+    <div className="min-h-screen bg-white flex flex-col">
+      {/* Thin Top Progress Bar */}
+      <Progress
+        value={(activeStep / sections.length) * 100}
+        className="h-1.5 rounded-none"
+        indicatorClassName="bg-[#0A635F]"
+      />
+
+      {/* Focused Minimal Header */}
+      <header className="border-b border-slate-200/80 px-4 sm:px-6 py-3.5 bg-white">
+        <div className="max-w-3xl mx-auto flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              href={exitHref}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors py-1 min-h-[36px]"
             >
-              {originBadgeLabel}
+              <ChevronLeft className="w-4 h-4" />
+              {exitLabel}
+            </Link>
+
+            <span className="text-xs font-medium text-slate-500 inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-slate-600" />
+              {totalDurationLabel}
+              {sections.length > 1 && ` · ${activeStep}/${sections.length}`}
+            </span>
+          </div>
+
+          {showStepper && (
+            <StudentFlowStepper
+              currentStep={completionConfirmed ? "results" : "learn"}
+              requiresQuiz={recommendation?.requires_quiz ?? true}
+            />
+          )}
+        </div>
+      </header>
+
+      {/* Focused Single-Column Reading Area */}
+      <main className="flex-1 px-4 sm:px-6 py-6 sm:py-9 max-w-3xl mx-auto w-full space-y-6">
+        {/* Compact Lesson Title Block */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+            <Badge
+              variant={
+                origin === "recommendation" && bandInfo
+                  ? bandInfo.variant
+                  : "secondary"
+              }
+              className="text-[11px] font-semibold"
+            >
+              {contextLabel}
             </Badge>
-            <h2 className="text-xl font-bold text-slate-900 leading-snug">
-              {resolveContentTitle(microcontent)}
-            </h2>
-            <p className="text-xs text-slate-600 font-medium">
+            <span>
               {microcontent.course_name
                 ? `${microcontent.course_name} · ${kcName}`
                 : kcName}
-            </p>
-            <p className="text-[11px] text-slate-500 inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-teal-700" />
-              Duración estimada: {totalDurationLabel}
-            </p>
+            </span>
           </div>
 
-          <nav className="space-y-2 pt-2" aria-label="Pasos de la lectura">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            {sections.length > 1
+              ? currentSection.heading || resolveContentTitle(microcontent)
+              : resolveContentTitle(microcontent)}
+          </h1>
+
+          {(currentSection.lead || reasonInfo?.shortDescription) && (
+            <p className="text-sm text-slate-600 leading-relaxed">
+              {currentSection.lead || reasonInfo?.shortDescription}
+            </p>
+          )}
+        </div>
+
+        {/* Multi-section Step Pills (only when >1 section) */}
+        {sections.length > 1 && (
+          <nav
+            aria-label="Partes de la lectura"
+            className="flex flex-wrap items-center gap-1.5 pb-1"
+          >
             {sections.map((step) => {
               const isPast = step.id < activeStep;
               const isCurrent = step.id === activeStep;
-
               return (
                 <button
                   key={step.id}
                   type="button"
                   onClick={() => setActiveStep(step.id)}
                   className={cn(
-                    "w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-xs font-semibold transition-all text-left min-h-[44px]",
+                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[36px]",
                     isCurrent
-                      ? "bg-white text-slate-900 shadow-xs border border-slate-200/80"
-                      : "text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                      ? "bg-teal-50 text-[#0A635F] border border-teal-300"
+                      : isPast
+                      ? "bg-emerald-50/70 text-emerald-800 border border-emerald-200"
+                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
                   )}
                 >
-                  <div
-                    className={cn(
-                      "h-6 w-6 rounded-full flex items-center justify-center text-[11px] font-bold flex-shrink-0",
-                      isPast
-                        ? "bg-emerald-100 text-emerald-700"
-                        : isCurrent
-                        ? "bg-[#0A635F] text-white"
-                        : "bg-slate-200 text-slate-600"
-                    )}
-                  >
-                    {isPast ? <Check className="w-3.5 h-3.5" /> : step.id}
-                  </div>
-                  <span className={cn(isCurrent && "font-bold")}>
-                    {step.navTitle}
-                  </span>
+                  {isPast ? (
+                    <Check className="w-3 h-3" />
+                  ) : (
+                    <span>{step.id}.</span>
+                  )}
+                  <span className="truncate max-w-[160px]">{step.navTitle}</span>
                 </button>
               );
             })}
           </nav>
-        </div>
+        )}
 
-        <div className="text-[11px] text-slate-500 space-y-1">
-          <p>
-            Paso {activeStep} de {sections.length}
-          </p>
-          {origin === "recommendation" && recommendation && (
-            <p className="text-teal-700 font-medium">
-              {recommendation.requires_quiz
-                ? "Siguiente: cuestionario breve"
-                : "Cierre directo al finalizar"}
-            </p>
-          )}
-        </div>
-      </aside>
-
-      {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Focused Header */}
-        <header className="h-16 border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 min-w-0">
-            <Link
-              href={exitHref}
-              className="md:hidden inline-flex items-center p-2 -ml-2 text-slate-500 hover:text-slate-900 rounded-lg flex-shrink-0"
-              title={exitLabel}
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </Link>
-            <div className="text-xs font-semibold text-slate-600 truncate">
-              {activeStep} de {sections.length} · {currentSection.navTitle}
-            </div>
-          </div>
-
-          <div className="flex-1 max-w-xs sm:max-w-xl mx-2">
-            <Progress
-              value={(activeStep / sections.length) * 100}
-              className="h-2"
-              indicatorClassName="bg-[#0A635F]"
-            />
-          </div>
-
-          <div className="text-xs font-medium text-slate-500 flex-shrink-0 flex items-center gap-1.5">
-            <Clock className="w-3.5 h-3.5" />
-            {currentSection.durationMinutes > 0
-              ? `${currentSection.durationMinutes} min`
-              : totalDurationLabel}
-          </div>
-        </header>
-
-        {/* Scrollable Lesson Body */}
-        <main className="flex-1 overflow-y-auto px-4 sm:px-8 md:px-16 py-6 sm:py-10 max-w-4xl mx-auto w-full space-y-6 sm:space-y-8">
-          {/* Empathetic Adaptive Review Context Banner */}
-          {origin === "recommendation" &&
-            recommendation &&
-            reasonInfo &&
-            bandInfo &&
-            completionAction.kind !== "recommendation_mismatch" && (
-            <div className="rounded-2xl border border-teal-200/80 bg-gradient-to-r from-teal-50/90 to-sky-50/60 p-4 sm:p-5 space-y-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={bandInfo.variant} className="text-[11px]">
-                  {bandInfo.badgeLabel}
-                </Badge>
-                {recStatusInfo && (
-                  <Badge variant={recStatusInfo.variant} className="text-[11px]">
-                    {recStatusInfo.label}
-                  </Badge>
-                )}
-                <span className="text-[11px] font-semibold text-teal-800 inline-flex items-center gap-1">
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {reasonInfo.label}
-                </span>
+        {/* Recommendation unavailable / warning notice */}
+        {origin === "recommendation" &&
+          recLoadError &&
+          completionAction.kind !== "recommendation_mismatch" && (
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                <span>{recLoadError}</span>
               </div>
-              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
-                {reasonInfo.description}
-              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void loadContentAndContext()}
+                className="rounded-lg text-xs h-8 shrink-0 bg-white"
+              >
+                Reintentar
+              </Button>
             </div>
           )}
 
-          {/* Voluntary Catalog Context Notice */}
-          {origin === "catalog" && (
-            <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 sm:p-4 flex items-center gap-3 text-xs text-slate-600">
-              <Compass className="w-4 h-4 text-teal-700 flex-shrink-0" />
-              <span>
-                Exploración voluntaria desde el catálogo de cursos. Esta lectura registra tu práctica sin alterar tu plan adaptativo pendiente.
-              </span>
+        {/* Validated Optional Short Video Embed */}
+        {activeStep === 1 && (
+          <SafeVideoEmbed
+            videoEmbed={microcontent.video_embed}
+            contentBody={microcontent.content_body}
+            title={microcontent.title}
+          />
+        )}
+
+        {/* Specialised diagram selected strictly by content_type / diagram_key */}
+        {contentRenderer === "photosynthesis" && <PhotosynthesisDiagram />}
+
+        {/* Formula Callout */}
+        {currentSection.formula && (
+          <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 text-center overflow-x-auto">
+            <code className="text-xs sm:text-sm md:text-base font-bold text-slate-800 tracking-wide font-mono whitespace-nowrap">
+              {currentSection.formula}
+            </code>
+          </div>
+        )}
+
+        {/* Body paragraphs */}
+        {currentSection.body && (
+          <div className="prose prose-teal max-w-none text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line">
+            <p>{currentSection.body}</p>
+          </div>
+        )}
+
+        {/* Analogy Callout Box */}
+        {currentSection.analogy && (currentSection.analogy.title || analogyText) && (
+          <div className="rounded-2xl bg-[#f0fdfa] border-l-4 border-l-[#0f766e] border border-[#ccfbf1] p-4 flex items-start gap-3">
+            <Sparkles className="w-4 h-4 text-[#0f766e] flex-shrink-0 mt-1" />
+            <div className="space-y-1">
+              {currentSection.analogy.title && (
+                <h4 className="text-sm font-bold text-[#115e59]">
+                  {currentSection.analogy.title}
+                </h4>
+              )}
+              {analogyText && (
+                <p className="text-xs sm:text-sm leading-relaxed text-[#134e4a]/90">
+                  {analogyText}
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Key Takeaways */}
+        {currentSection.keyTakeaways &&
+          currentSection.keyTakeaways.length > 0 && (
+            <div className="space-y-3 pt-1">
+              <h2 className="text-base font-bold text-slate-900">
+                Ideas clave
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {currentSection.keyTakeaways.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-slate-200/80 bg-slate-50/50 p-4 space-y-1.5"
+                  >
+                    <span className="text-xs font-bold text-teal-700">
+                      {item.label ||
+                        (item.number ? `#${item.number}` : `#${idx + 1}`)}
+                    </span>
+                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                      {item.text}
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
-          {/* Recommendation unavailable / warning notice */}
-          {origin === "recommendation" &&
-            recLoadError &&
-            completionAction.kind !== "recommendation_mismatch" && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 flex items-start gap-2.5">
+        {/* Action error / 409 Conflict Guidance */}
+        {actionError && (
+          <div
+            role="alert"
+            className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 flex items-start gap-2.5"
+          >
+            <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+            <span>{actionError}</span>
+          </div>
+        )}
+
+        {conflictGuidance && (
+          <Card className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 space-y-3">
+            <div className="flex items-start gap-2 text-xs text-amber-950">
               <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-              <div className="space-y-2">
-                <p>{recLoadError}</p>
+              <p className="font-medium">{conflictGuidance.message}</p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              {conflictGuidance.quizHref && (
                 <Button
                   type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void loadContentAndContext()}
-                  className="rounded-lg text-xs h-8"
+                onClick={() =>
+                    void handleContinueToReviewQuiz(conflictGuidance.quizHref!)
+                  }
+                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px] gap-2"
                 >
-                  Reintentar verificación
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Main Title & Lead */}
-          <div className="space-y-3">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
-              {currentSection.tag || "Concepto clave"}
-            </p>
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">
-              {currentSection.heading || microcontent.title}
-            </h1>
-            <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-              {currentSection.lead}
-            </p>
-          </div>
-
-          {/* Validated Optional Short Video Embed */}
-          {activeStep === 1 && (
-            <SafeVideoEmbed
-              videoEmbed={microcontent.video_embed}
-              contentBody={microcontent.content_body}
-              title={microcontent.title}
-            />
-          )}
-
-          {/* Specialised diagram selected strictly by content_type / diagram_key */}
-          {contentRenderer === "photosynthesis" && <PhotosynthesisDiagram />}
-
-          {/* Formula Callout */}
-          {currentSection.formula && (
-            <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-4 sm:p-5 text-center overflow-x-auto">
-              <code className="text-xs sm:text-sm md:text-base font-bold text-slate-800 tracking-wide font-mono whitespace-nowrap">
-                {currentSection.formula}
-              </code>
-            </div>
-          )}
-
-          {/* Body paragraphs */}
-          {currentSection.body && (
-            <div className="prose prose-teal text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line">
-              <p>{currentSection.body}</p>
-            </div>
-          )}
-
-          {/* Analogy Callout Box */}
-          {currentSection.analogy && (currentSection.analogy.title || analogyText) && (
-            <div className="rounded-2xl bg-[#f0fdfa] border-l-4 border-l-[#0f766e] border border-[#ccfbf1] p-4 sm:p-5 flex items-start gap-3 sm:gap-4">
-              <div className="h-9 w-9 rounded-xl bg-teal-100 text-[#0f766e] flex items-center justify-center flex-shrink-0 mt-0.5">
-                <Sparkles className="w-5 h-5" />
-              </div>
-              <div className="space-y-1">
-                {currentSection.analogy.title && (
-                  <h4 className="text-sm font-bold text-[#115e59]">
-                    {currentSection.analogy.title}
-                  </h4>
-                )}
-                {analogyText && (
-                  <p className="text-xs sm:text-sm leading-relaxed text-[#134e4a]/90">
-                    {analogyText}
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Key Takeaways */}
-          {currentSection.keyTakeaways &&
-            currentSection.keyTakeaways.length > 0 && (
-              <div className="space-y-4 pt-2">
-                <h3 className="text-lg font-bold text-slate-900">
-                  Qué debes recordar
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {currentSection.keyTakeaways.map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-2"
-                    >
-                      <span className="text-xs font-bold text-teal-700">
-                        {item.label ||
-                          (item.number ? `#${item.number}` : `#${idx + 1}`)}
-                      </span>
-                      <p className="text-xs sm:text-sm font-medium text-slate-700 leading-relaxed">
-                        {item.text}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-          {/* Action error / 409 Conflict Guidance */}
-          {actionError && (
-            <div
-              role="alert"
-              className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 flex items-start gap-2.5"
-            >
-              <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-              <span>{actionError}</span>
-            </div>
-          )}
-
-          {conflictGuidance && (
-            <Card className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-3">
-              <div className="flex items-start gap-2.5 text-xs text-amber-950">
-                <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                <p className="leading-relaxed font-medium">
-                  {conflictGuidance.message}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2.5">
-                {conflictGuidance.quizHref && (
-                  <Button
-                    type="button"
-                    onClick={() =>
-                      void handleContinueToReviewQuiz(conflictGuidance.quizHref!)
-                    }
-                    className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px] gap-2"
-                  >
-                    Ir al cuestionario de repaso
-                    <ArrowRight className="w-4 h-4" />
-                  </Button>
-                )}
-                {conflictGuidance.canStartNow && (
-                  <Button
-                    type="button"
-                    disabled={startingRec}
-                    onClick={() => void handleStartNotStartedRecommendation()}
-                    className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px] gap-2"
-                  >
-                    {startingRec ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Activando repaso...
-                      </>
-                    ) : (
-                      "Iniciar repaso ahora"
-                    )}
-                  </Button>
-                )}
-                {conflictGuidance.goToPlan && (
-                  <Link href="/dashboard">
-                    <Button
-                      variant="outline"
-                      className="rounded-xl text-xs min-h-[44px]"
-                    >
-                      Volver a Mi plan
-                    </Button>
-                  </Link>
-                )}
-              </div>
-            </Card>
-          )}
-
-          {/* Completion Confirmation Card */}
-          {completionConfirmed === "review_completed" && (
-            <Card className="rounded-3xl border border-emerald-200 bg-emerald-50/70 p-6 space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="h-10 w-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center flex-shrink-0">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-base font-bold text-slate-900">
-                    ¡Repaso completado!
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Tu lectura y avance quedaron registrados en tu historial. Ya puedes volver a tu plan actualizado.
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                <Link href="/dashboard">
-                  <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold gap-2 min-h-[44px]">
-                    Ver mi plan actualizado
-                    <ChevronRight className="w-4 h-4" />
-                  </Button>
-                </Link>
-                <Link href="/recommendations">
-                  <Button
-                    variant="outline"
-                    className="rounded-xl text-xs font-semibold min-h-[44px]"
-                  >
-                    Ir a Mis repasos
-                  </Button>
-                </Link>
-              </div>
-            </Card>
-          )}
-
-          {completionConfirmed === "reading_recorded" && (
-            <Card className="rounded-3xl border border-teal-200 bg-teal-50/70 p-6 space-y-4">
-              <div className="flex items-start gap-3">
-                <div className="h-10 w-10 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center flex-shrink-0">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-base font-bold text-slate-900">
-                    Lectura registrada
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    Guardamos esta sesión de estudio en tu historial de aprendizaje.
-                  </p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-3">
-                {origin === "catalog" ? (
-                  <>
-                    <Link href="/courses">
-                      <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold gap-2 min-h-[44px]">
-                        <BookOpen className="w-4 h-4" />
-                        Volver a mis cursos
-                      </Button>
-                    </Link>
-                    <Link href="/dashboard">
-                      <Button
-                        variant="outline"
-                        className="rounded-xl text-xs font-semibold min-h-[44px]"
-                      >
-                        Ir a Mi plan
-                      </Button>
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <Link href="/dashboard">
-                      <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold gap-2 min-h-[44px]">
-                        Ir a Mi plan
-                        <ChevronRight className="w-4 h-4" />
-                      </Button>
-                    </Link>
-                    <Link href="/courses">
-                      <Button
-                        variant="outline"
-                        className="rounded-xl text-xs font-semibold gap-2 min-h-[44px]"
-                      >
-                        <BookOpen className="w-4 h-4" />
-                        Explorar mis cursos
-                      </Button>
-                    </Link>
-                  </>
-                )}
-              </div>
-            </Card>
-          )}
-
-          {/* Mismatch or missing linked quiz notice */}
-          {completionConfirmed === null &&
-            completionAction.kind === "recommendation_mismatch" && (
-              <Card className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-3">
-                <p className="text-xs sm:text-sm text-amber-950 font-medium">
-                  La recomendación indicada corresponde a otra microlección. Abre la lectura correcta para continuar tu repaso sin inconvenientes.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <Link href={completionAction.learnHref}>
-                    <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px] gap-2">
-                      Abrir lectura del repaso
-                      <ArrowRight className="w-4 h-4" />
-                    </Button>
-                  </Link>
-                  <Link href="/dashboard">
-                    <Button
-                      variant="outline"
-                      className="rounded-xl text-xs min-h-[44px]"
-                    >
-                      Volver a Mi plan
-                    </Button>
-                  </Link>
-                </div>
-              </Card>
-            )}
-
-          {completionConfirmed === null &&
-            completionAction.kind === "quiz_missing_activity" && (
-              <Card className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-3">
-                <p className="text-xs sm:text-sm text-amber-950 font-medium">
-                  Este repaso indica un cuestionario asociado que aún no está disponible. Regresa a tu plan para actualizar tus sugerencias.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <Link href="/dashboard">
-                    <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px]">
-                      Volver a Mi plan
-                    </Button>
-                  </Link>
-                  <Link href="/recommendations">
-                    <Button
-                      variant="outline"
-                      className="rounded-xl text-xs min-h-[44px]"
-                    >
-                      Ver mis repasos
-                    </Button>
-                  </Link>
-                </div>
-              </Card>
-            )}
-
-          {/* Terminal state notice when opening an already closed recommendation */}
-          {completionConfirmed === null &&
-            completionAction.kind === "already_terminal" && (
-              <Card className="rounded-2xl border border-slate-200 bg-slate-50 p-5 space-y-3">
-                <p className="text-xs sm:text-sm text-slate-700 font-medium">
-                  {completionAction.recommendationStatus === "completed"
-                    ? "Este repaso ya fue completado anteriormente. Puedes releer el contenido libremente."
-                    : "Esta recomendación ya venció o fue archivada. Consulta tu plan para ver tus repasos activos."}
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  <Link href="/dashboard">
-                    <Button className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px]">
-                      Ir a Mi plan
-                    </Button>
-                  </Link>
-                  <Link href="/recommendations">
-                    <Button
-                      variant="outline"
-                      className="rounded-xl text-xs min-h-[44px]"
-                    >
-                      Ver mis repasos
-                    </Button>
-                  </Link>
-                </div>
-              </Card>
-            )}
-
-          {/* Bottom Navigation & R3.0 Closure Controls */}
-          <div className="pt-8 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-2.5">
-              {activeStep > 1 && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setActiveStep((prev) => prev - 1)}
-                  className="rounded-xl text-xs gap-1 min-h-[44px]"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  Anterior
+                  Ir al cuestionario de repaso
+                  <ArrowRight className="w-4 h-4" />
                 </Button>
               )}
-              <span className="text-xs text-slate-500">
-                {isLastStep
-                  ? "Has llegado al final de la lectura"
-                  : `Paso ${activeStep} de ${sections.length}`}
-              </span>
+              {conflictGuidance.canStartNow && (
+                <Button
+                  type="button"
+                  disabled={startingRec}
+                  onClick={() => void handleStartNotStartedRecommendation()}
+                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px] gap-2"
+                >
+                  {startingRec ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Activando...
+                    </>
+                  ) : (
+                    "Iniciar repaso ahora"
+                  )}
+                </Button>
+              )}
+              {conflictGuidance.goToPlan && (
+                <Button asChild
+                  variant="outline"
+                  className="rounded-xl text-xs min-h-[44px]"
+                >
+                  <Link href="/dashboard">
+                    Volver a Mi plan
+                  </Link>
+                </Button>
+              )}
             </div>
+          </Card>
+        )}
 
-            {completionConfirmed === null && (
-              <div className="flex flex-wrap items-center gap-3">
-                {!isLastStep ? (
-                  <Button
-                    type="button"
-                    size="lg"
-                    onClick={() => setActiveStep((prev) => prev + 1)}
-                    className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
+        {/* Completion Confirmation Card */}
+        {completionConfirmed === "review_completed" && (
+          <Card className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-emerald-600 flex-shrink-0" />
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  ¡Repaso completado!
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Tu lectura quedó registrada en tu plan.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold gap-1.5 min-h-[40px]">
+                <Link href="/dashboard">
+                  Ver mi plan actualizado
+                  <ChevronRight className="w-4 h-4" />
+                </Link>
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {completionConfirmed === "reading_recorded" && (
+          <Card className="rounded-2xl border border-teal-200 bg-teal-50/70 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-teal-700 flex-shrink-0" />
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Lectura registrada
+                </h3>
+                <p className="text-xs text-slate-600">
+                  Guardada en tu historial de estudio.
+                </p>
+              </div>
+            </div>
+            <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold gap-1.5 min-h-[40px]">
+              <Link href={origin === "catalog" ? "/courses" : "/dashboard"}>
+                <BookOpen className="w-4 h-4" />
+                {origin === "catalog" ? "Volver a mis cursos" : "Ir a Mi plan"}
+              </Link>
+            </Button>
+          </Card>
+        )}
+
+        {/* Mismatch or missing linked quiz notice */}
+        {completionConfirmed === null &&
+          completionAction.kind === "recommendation_mismatch" && (
+            <Card className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 space-y-3">
+              <p className="text-xs sm:text-sm text-amber-950 font-medium">
+                Esta recomendación apunta a otra microlección.
+              </p>
+              <div className="flex flex-wrap gap-2.5">
+                <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[40px] gap-1.5">
+                  <Link href={completionAction.learnHref}>
+                    Abrir lectura correcta
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
+                </Button>
+                <Button asChild variant="outline" className="rounded-xl text-xs min-h-[40px]">
+                  <Link href="/dashboard">
+                    Volver a Mi plan
+                  </Link>
+                </Button>
+              </div>
+            </Card>
+          )}
+
+        {completionConfirmed === null &&
+          completionAction.kind === "quiz_missing_activity" && (
+            <Card className="rounded-2xl border border-amber-200 bg-amber-50/70 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs sm:text-sm text-amber-950 font-medium">
+                El cuestionario asociado aún no está disponible.
+              </p>
+              <Button asChild variant="outline" className="rounded-xl text-xs min-h-[40px] bg-white">
+                <Link href="/dashboard">
+                  Volver a Mi plan
+                </Link>
+              </Button>
+            </Card>
+          )}
+
+        {completionConfirmed === null &&
+          completionAction.kind === "already_terminal" && (
+            <Card className="rounded-2xl border border-slate-200 bg-slate-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-xs text-slate-700 font-medium">
+                {completionAction.recommendationStatus === "completed"
+                  ? "Este repaso ya fue completado; puedes releerlo libremente."
+                  : "Esta recomendación cerró su vigencia."}
+              </p>
+              <Button asChild variant="outline" className="rounded-xl text-xs min-h-[40px] bg-white">
+                <Link href="/dashboard">
+                  Ir a Mi plan
+                </Link>
+              </Button>
+            </Card>
+          )}
+
+        {/* Bottom Single Primary Action Bar */}
+        <div className="pt-6 border-t border-slate-200 flex items-center justify-between gap-3">
+          <div>
+            {activeStep > 1 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveStep((prev) => prev - 1)}
+                className="rounded-xl text-xs gap-1 min-h-[44px]"
+              >
+                <ChevronLeft className="w-4 h-4" />
+                Anterior
+              </Button>
+            )}
+          </div>
+
+          {completionConfirmed === null && (
+            <div className="flex items-center gap-2.5 ml-auto">
+              {!isLastStep ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={() => setActiveStep((prev) => prev + 1)}
+                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
+                >
+                  Siguiente paso
+                  <ChevronRight className="w-4 h-4" />
+                </Button>
+              ) : completionAction.kind === "quiz_required" ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={submitting}
+                onClick={() =>
+                    void handleContinueToReviewQuiz(completionAction.quizHref)
+                  }
+                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Abriendo cuestionario...
+                    </>
+                  ) : (
+                    <>
+                      <ClipboardCheck className="w-4 h-4" />
+                      {completionAction.ctaLabel}
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </Button>
+              ) : completionAction.kind === "complete_review" ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  disabled={submitting}
+                  onClick={() => void handleCompleteReview()}
+                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Finalizando...
+                    </>
+                  ) : (
+                    <>
+                      <Check className="w-4 h-4" />
+                      {completionAction.ctaLabel}
+                    </>
+                  )}
+                </Button>
+              ) : completionAction.kind === "free_study" ? (
+                <>
+                  <Button asChild
+                    variant="ghost"
+                    className="rounded-xl text-xs font-semibold text-slate-600 min-h-[44px]"
                   >
-                    Siguiente paso
-                    <ChevronRight className="w-4 h-4" />
+                    <Link href={completionAction.backHref}>
+                      {completionAction.backLabel}
+                    </Link>
                   </Button>
-                ) : completionAction.kind === "quiz_required" ? (
                   <Button
                     type="button"
                     size="lg"
                     disabled={submitting}
-                    onClick={() =>
-                      void handleContinueToReviewQuiz(completionAction.quizHref)
-                    }
+                    onClick={() => void handleFinishFreeStudy()}
                     className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
                   >
                     {submitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        Preparando cuestionario...
-                      </>
-                    ) : (
-                      <>
-                        <ClipboardCheck className="w-4 h-4" />
-                        {completionAction.ctaLabel}
-                        <ArrowRight className="w-4 h-4" />
-                      </>
-                    )}
-                  </Button>
-                ) : completionAction.kind === "complete_review" ? (
-                  <Button
-                    type="button"
-                    size="lg"
-                    disabled={submitting}
-                    onClick={() => void handleCompleteReview()}
-                    className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
-                  >
-                    {submitting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Finalizando repaso...
+                        Registrando...
                       </>
                     ) : (
                       <>
@@ -1172,53 +1061,21 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                       </>
                     )}
                   </Button>
-                ) : completionAction.kind === "free_study" ? (
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <Link href={completionAction.backHref}>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="rounded-xl text-xs font-semibold min-h-[44px]"
-                      >
-                        {completionAction.backLabel}
-                      </Button>
-                    </Link>
-                    <Button
-                      type="button"
-                      size="lg"
-                      disabled={submitting}
-                      onClick={() => void handleFinishFreeStudy()}
-                      className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                          Registrando lectura...
-                        </>
-                      ) : (
-                        <>
-                          <Check className="w-4 h-4" />
-                          {completionAction.ctaLabel}
-                        </>
-                      )}
-                    </Button>
-                  </div>
-                ) : (
+                </>
+              ) : (
+                <Button asChild
+                  variant="outline"
+                  className="rounded-xl text-xs font-semibold min-h-[44px]"
+                >
                   <Link href="/dashboard">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="rounded-xl text-xs font-semibold min-h-[44px]"
-                    >
-                      Volver a Mi plan
-                    </Button>
+                    Volver a Mi plan
                   </Link>
-                )}
-              </div>
-            )}
-          </div>
-        </main>
-      </div>
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

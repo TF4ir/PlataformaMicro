@@ -232,61 +232,54 @@ export function StudentReviewAnnouncementBanner() {
   return (
     <aside
       aria-label="Anuncio de repaso sugerido"
-      className="w-full border-b border-teal-200/80 bg-gradient-to-r from-teal-50/90 via-white to-sky-50/70 px-4 sm:px-6 lg:px-8 py-3"
+      className="w-full border-b border-teal-200/80 bg-teal-50/75 px-4 sm:px-6 lg:px-8 py-2"
     >
-      <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="h-9 w-9 rounded-xl bg-[#0A635F] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="h-7 w-7 rounded-lg bg-[#0A635F] text-white flex items-center justify-center shrink-0">
             {copy.isInProgress ? (
-              <PlayCircle className="h-4 w-4" aria-hidden="true" />
+              <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
-              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
             )}
           </div>
-          <div className="min-w-0 space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge
-                variant="outline"
-                className="text-[10px] font-bold bg-teal-100/80 text-teal-900 border-teal-300"
-              >
-                {copy.badgeLabel}
-              </Badge>
-              <span className="text-[11px] font-semibold text-teal-800">
-                {copy.countLabel}
-              </span>
-            </div>
-            <p className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-              {copy.headline}
-            </p>
-            <p className="text-[11px] sm:text-xs text-slate-600 line-clamp-2">
-              {copy.description}
-            </p>
-            {(startError || conflictNotice) && (
-              <p className="text-[11px] font-medium text-amber-800 pt-0.5">
-                {conflictNotice || startError}
-              </p>
-            )}
-          </div>
+          <p className="text-xs font-semibold text-slate-900 truncate">
+            {copy.headline}
+          </p>
+          {activeCount > 1 && (
+            <Badge
+              variant="outline"
+              className="hidden sm:inline-flex text-[10px] font-semibold bg-white text-teal-800 border-teal-200 shrink-0"
+            >
+              {copy.countLabel}
+            </Badge>
+          )}
+          {(startError || conflictNotice) && (
+            <span className="hidden md:inline text-[11px] font-medium text-amber-800 truncate">
+              · {conflictNotice || startError}
+            </span>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 pl-12 md:pl-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <Button
             type="button"
             size="sm"
+            variant="outline"
             disabled={isStarting}
             onClick={() => handleStartRecommendation(featuredRecommendation.id)}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs h-9 px-3.5 gap-1.5 shadow-2xs"
+            className="border-teal-300 bg-white hover:bg-teal-50 text-teal-900 font-semibold rounded-lg text-xs h-8 px-2.5 gap-1"
           >
             <span>{isStarting ? "Abriendo..." : copy.ctaLabel}</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            <ArrowRight className="w-3 h-3" aria-hidden="true" />
           </Button>
 
-          {activeCount > 1 && pathname !== "/recommendations" && (
+          {activeCount > 1 && (
             <Link
               href="/recommendations"
-              className="text-xs font-semibold text-teal-800 hover:text-teal-950 px-2.5 py-2 rounded-xl hover:bg-teal-100/60 transition-colors"
+              className="hidden sm:inline-flex text-xs font-medium text-teal-800 hover:text-teal-950 px-2 py-1 rounded-lg hover:bg-teal-100/60 transition-colors"
             >
-              Ver plan ({activeCount})
+              Ver plan
             </Link>
           )}
 
@@ -295,9 +288,9 @@ export function StudentReviewAnnouncementBanner() {
             onClick={dismissBanner}
             aria-label="Ocultar aviso durante esta sesión"
             title="Ocultar aviso durante esta sesión"
-            className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition-colors"
+            className="p-1.5 text-slate-600 hover:text-slate-700 hover:bg-white rounded-lg transition-colors min-h-[32px] min-w-[32px] flex items-center justify-center"
           >
-            <X className="w-4 h-4" />
+            <X className="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

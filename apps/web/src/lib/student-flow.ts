@@ -912,3 +912,55 @@ export function readQuizSubmitContext(
     return null;
   }
 }
+
+export type StudentFlowStepId = "learn" | "quiz" | "results";
+
+export interface StudentFlowStepItem {
+  id: StudentFlowStepId;
+  number: number;
+  label: string;
+  state: "completed" | "current" | "upcoming";
+}
+
+/**
+ * Pure step builder for the visible student learning flow:
+ * - requiresQuiz = true:  1. Repaso -> 2. Cuestionario -> 3. Resultado
+ * - requiresQuiz = false: 1. Repaso -> 2. Completado
+ */
+export function buildStudentFlowSteps({
+  currentStep,
+  requiresQuiz,
+}: {
+  currentStep: StudentFlowStepId;
+  requiresQuiz: boolean;
+}): StudentFlowStepItem[] {
+  const definitions: Array<{ id: StudentFlowStepId; label: string }> = requiresQuiz
+    ? [
+        { id: "learn", label: "Repaso" },
+        { id: "quiz", label: "Cuestionario" },
+        { id: "results", label: "Resultado" },
+      ]
+    : [
+        { id: "learn", label: "Repaso" },
+        { id: "results", label: "Completado" },
+      ];
+
+  const resolvedStepId: StudentFlowStepId =
+    !requiresQuiz && currentStep === "quiz" ? "learn" : currentStep;
+  const activeIdx = Math.max(
+    0,
+    definitions.findIndex((step) => step.id === resolvedStepId)
+  );
+
+  return definitions.map((step, index) => ({
+    id: step.id,
+    number: index + 1,
+    label: step.label,
+    state:
+      index < activeIdx
+        ? "completed"
+        : index === activeIdx
+        ? "current"
+        : "upcoming",
+  }));
+}

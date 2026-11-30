@@ -2,15 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import {
-  BookOpen,
-  CalendarClock,
-  ChevronRight,
-  ClipboardCheck,
-  Clock,
-  Loader2,
-  Sparkles,
-} from "lucide-react";
+import { ChevronRight, Info, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,6 +18,7 @@ import {
   formatDurationMinutes,
   formatStudentDate,
   formatStudentDateTime,
+  formatStudentDayMonth,
 } from "@/lib/student-plan";
 import {
   resolveContentTitle,
@@ -38,6 +31,7 @@ interface RecommendationCardProps {
   isStarting?: boolean;
   disabled?: boolean;
   featured?: boolean;
+  primaryCta?: boolean;
   showDetailLink?: boolean;
 }
 
@@ -47,6 +41,7 @@ export function RecommendationCard({
   isStarting = false,
   disabled = false,
   featured = false,
+  primaryCta = false,
   showDetailLink = true,
 }: RecommendationCardProps) {
   const reasonInfo = mapReasonCode(recommendation.reason_code);
@@ -63,6 +58,7 @@ export function RecommendationCard({
     recommendation.microcontent?.estimated_duration_seconds
   );
 
+  const shortExpiry = formatStudentDayMonth(recommendation.expires_at);
   const scheduledDate = formatStudentDate(recommendation.scheduled_for);
   const expiresDate = formatStudentDateTime(recommendation.expires_at);
   const completedDate = formatStudentDateTime(recommendation.completed_at);
@@ -71,83 +67,68 @@ export function RecommendationCard({
     ? "Continuar repaso"
     : "Comenzar repaso";
 
+  const metaSegments = [
+    courseName,
+    kcName,
+    durationLabel,
+    recommendation.requires_quiz ? "Con cuestionario" : "Solo lectura",
+  ].filter(Boolean);
+
   if (featured && statusInfo.isActive) {
     return (
       <div
-        className="relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white shadow-lg"
+        className="relative overflow-hidden rounded-3xl p-6 sm:p-7 text-white shadow-md"
         style={{
           background:
-            "radial-gradient(circle at 88% 45%, rgba(57, 190, 173, 0.24), transparent 46%), linear-gradient(145deg, #0B2D34 0%, #123E45 54%, #0A635F 100%)",
+            "radial-gradient(circle at 88% 45%, rgba(57, 190, 173, 0.22), transparent 46%), linear-gradient(145deg, #0B2D34 0%, #123E45 55%, #0A635F 100%)",
         }}
       >
-        <div className="relative z-10 space-y-4 max-w-3xl">
+        <div className="relative z-10 space-y-3.5 max-w-3xl">
+          {/* 1. Empathetic band + optional in_progress status */}
           <div className="flex flex-wrap items-center gap-2">
-            <Badge
-              variant="info"
-              className="bg-[#69D7C9] text-[#0B2D34] border-transparent font-bold text-[11px]"
-            >
-              En progreso
-            </Badge>
             <Badge
               variant={bandInfo.variant}
               className="text-[11px] font-semibold"
             >
               {bandInfo.badgeLabel}
             </Badge>
-            <span className="inline-flex items-center gap-1 text-xs text-teal-100/90 font-medium ml-auto">
-              <Clock className="w-3.5 h-3.5" />
-              {durationLabel}
-            </span>
-          </div>
-
-          <div className="space-y-1.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#69D7C9]">
-              {courseName ? `${courseName} · ${kcName}` : kcName}
-            </p>
-            <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-              {contentTitle}
-            </h3>
-          </div>
-
-          <div className="rounded-2xl bg-[#072428]/60 border border-[#65D7C9]/25 p-4 space-y-1">
-            <p className="text-xs font-bold text-[#69D7C9] flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5" />
-              {reasonInfo.label}
-            </p>
-            <p className="text-xs sm:text-sm text-teal-50/95 leading-relaxed">
-              {reasonInfo.description}
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-teal-100/90">
-            <span className="inline-flex items-center gap-1.5">
-              {recommendation.requires_quiz ? (
-                <>
-                  <ClipboardCheck className="w-4 h-4 text-[#69D7C9]" />
-                  Incluye cuestionario breve al finalizar
-                </>
-              ) : (
-                <>
-                  <BookOpen className="w-4 h-4 text-[#69D7C9]" />
-                  Lectura de repaso sin cuestionario
-                </>
-              )}
-            </span>
-            {expiresDate && (
-              <span className="inline-flex items-center gap-1.5">
-                <CalendarClock className="w-4 h-4 text-[#69D7C9]" />
-                Disponible hasta {expiresDate}
+            {statusInfo.isInProgress && (
+              <Badge
+                variant="info"
+                className="bg-[#69D7C9] text-[#0B2D34] border-transparent font-bold text-[11px]"
+              >
+                En progreso
+              </Badge>
+            )}
+            {shortExpiry && (
+              <span className="text-[11px] text-teal-100/80 ml-auto">
+                Disponible hasta {shortExpiry}
               </span>
             )}
           </div>
 
-          <div className="pt-2 flex flex-wrap items-center gap-3">
+          {/* 2. Title */}
+          <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-snug">
+            {contentTitle}
+          </h3>
+
+          {/* 3. Compact dot-separated meta line */}
+          <p className="text-xs text-teal-100/90 font-medium">
+            {metaSegments.join(" · ")}
+          </p>
+
+          {/* 4. Short empathetic sentence + single primary CTA */}
+          <p className="text-xs sm:text-sm text-teal-50/90 leading-relaxed">
+            {reasonInfo.shortDescription}
+          </p>
+
+          <div className="pt-1 flex flex-wrap items-center gap-3">
             <Button
               type="button"
               size="lg"
               disabled={isStarting || disabled}
               onClick={() => onStart(recommendation.id)}
-              className="bg-[#69D7C9] hover:bg-[#52c7b8] text-[#0B2D34] font-bold rounded-xl gap-2 min-h-[44px] shadow-md"
+              className="bg-[#69D7C9] hover:bg-[#52c7b8] text-[#0B2D34] font-bold rounded-xl gap-2 min-h-[44px] shadow-sm"
             >
               {isStarting ? (
                 <>
@@ -163,15 +144,14 @@ export function RecommendationCard({
             </Button>
 
             {showDetailLink && (
-              <Link href={`/recommendations/${recommendation.id}`}>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="rounded-xl border-[#65D7C9]/40 bg-transparent text-white hover:bg-[#123E45] hover:text-white min-h-[44px] text-xs"
-                >
-                  Ver detalle
-                </Button>
-              </Link>
+              <Button asChild
+                variant="ghost"
+                className="rounded-xl text-teal-100 hover:bg-white/10 hover:text-white min-h-[44px] text-xs"
+              >
+                <Link href={`/recommendations/${recommendation.id}`}>
+                  Ver detalles
+                </Link>
+              </Button>
             )}
           </div>
         </div>
@@ -182,13 +162,14 @@ export function RecommendationCard({
   return (
     <Card
       className={cn(
-        "rounded-3xl border p-5 sm:p-6 shadow-xs flex flex-col justify-between transition-all",
+        "rounded-2xl border p-5 shadow-2xs flex flex-col justify-between gap-4 transition-all",
         statusInfo.isActive
-          ? "border-slate-200/90 bg-white hover:border-teal-300 hover:shadow-sm"
-          : "border-slate-200/60 bg-slate-50/70"
+          ? "border-slate-200/90 bg-white hover:border-teal-300"
+          : "border-slate-200/70 bg-slate-50/70"
       )}
     >
-      <div className="space-y-3.5">
+      <div className="space-y-2.5">
+        {/* 1. Empathetic badge + status */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge
@@ -197,86 +178,75 @@ export function RecommendationCard({
             >
               {bandInfo.badgeLabel}
             </Badge>
-            <Badge
-              variant={statusInfo.variant}
-              className="text-[11px] font-semibold"
-            >
-              {statusInfo.label}
-            </Badge>
-          </div>
-          <span className="text-xs text-slate-500 font-medium inline-flex items-center gap-1">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
-            {durationLabel}
-          </span>
-        </div>
-
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-teal-800">
-            {courseName && (
-              <>
-                <span>{courseName}</span>
-                <span className="text-slate-300">·</span>
-              </>
+            {(statusInfo.isInProgress || !statusInfo.isActive) && (
+              <Badge
+                variant={statusInfo.variant}
+                className="text-[11px] font-semibold"
+              >
+                {statusInfo.label}
+              </Badge>
             )}
-            <span>{kcName}</span>
           </div>
-          <h3 className="text-lg font-bold text-slate-900 leading-snug">
-            {contentTitle}
-          </h3>
-        </div>
 
-        <div className="rounded-2xl bg-slate-50 border border-slate-200/70 p-3.5 space-y-1">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-teal-800 flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-teal-700" />
-            {reasonInfo.label}
-          </p>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            {reasonInfo.description}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-500">
-          <span className="inline-flex items-center gap-1 font-medium text-slate-700">
-            {recommendation.requires_quiz ? (
-              <>
-                <ClipboardCheck className="w-3.5 h-3.5 text-teal-700" />
-                Incluye cuestionario
-              </>
-            ) : (
-              <>
-                <BookOpen className="w-3.5 h-3.5 text-slate-500" />
-                Solo lectura guiada
-              </>
-            )}
-          </span>
-          <span>{methodLabel}</span>
           {completedDate ? (
-            <span>Completado: {completedDate}</span>
-          ) : expiresDate ? (
-            <span>Vigente hasta: {expiresDate}</span>
-          ) : scheduledDate ? (
-            <span>Programado: {scheduledDate}</span>
+            <span className="text-[11px] text-slate-600">{completedDate}</span>
+          ) : shortExpiry ? (
+            <span className="text-[11px] text-slate-600">
+              Disponible hasta {shortExpiry}
+            </span>
           ) : null}
         </div>
+
+        {/* 2. Title */}
+        <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
+          {contentTitle}
+        </h3>
+
+        {/* 3. Compact meta line */}
+        <p className="text-xs font-medium text-teal-800/90">
+          {metaSegments.join(" · ")}
+        </p>
+
+        {/* 4. Short empathetic copy (<= 12 words) */}
+        <p className="text-xs text-slate-600 leading-relaxed">
+          {reasonInfo.shortDescription}
+        </p>
       </div>
 
-      <div className="pt-4 mt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
-        {showDetailLink && (
-          <Link
-            href={`/recommendations/${recommendation.id}`}
-            className="text-xs font-semibold text-slate-600 hover:text-teal-800 inline-flex items-center gap-1 py-2"
-          >
-            Ver detalle
-          </Link>
-        )}
+      <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
+        <details className="group text-[11px] text-slate-500">
+          <summary className="cursor-pointer list-none inline-flex items-center gap-1 hover:text-slate-800 py-1 select-none">
+            <Info className="w-3.5 h-3.5 text-slate-600" />
+            <span>Detalles</span>
+          </summary>
+          <div className="mt-2 space-y-1 text-[11px] text-slate-500">
+            <p>{methodLabel}</p>
+            {scheduledDate && <p>Programado: {scheduledDate}</p>}
+            {expiresDate && !completedDate && <p>Vigente hasta: {expiresDate}</p>}
+            {showDetailLink && (
+              <Link
+                href={`/recommendations/${recommendation.id}`}
+                className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:text-teal-900 pt-0.5"
+              >
+                Abrir ficha completa →
+              </Link>
+            )}
+          </div>
+        </details>
 
         {statusInfo.isActive && (
           <Button
             type="button"
             size="sm"
+            variant={primaryCta ? "default" : "outline"}
             disabled={isStarting || disabled}
             onClick={() => onStart(recommendation.id)}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold gap-1.5 min-h-[44px] px-4 ml-auto"
+            className={cn(
+            "rounded-xl text-xs font-semibold gap-1.5 min-h-[40px] px-4 shrink-0",
+            primaryCta
+            ? "bg-[#0A635F] hover:bg-[#0B2D34] text-white"
+            : "border-teal-300 text-teal-900 hover:bg-teal-50 bg-white"
+            )}
           >
             {isStarting ? (
               <>

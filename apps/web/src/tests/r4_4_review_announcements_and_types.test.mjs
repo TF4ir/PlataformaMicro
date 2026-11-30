@@ -86,8 +86,8 @@ describe("R4.4: Anuncios globales de repaso para estudiantes", () => {
   });
 
   test("3. Reglas estrictas de visibilidad por ruta, cooldown, rol y descarte de sesión", () => {
-    // Visible in secondary student routes when activeCount > 0
-    for (const path of ["/courses", "/progress", "/recommendations"]) {
+    // Visible solely in secondary exploration student routes (/courses, /progress) when activeCount > 0
+    for (const path of ["/courses", "/progress"]) {
       assert.equal(
         shouldShowReviewAnnouncementBanner({
           pathname: path,
@@ -101,42 +101,20 @@ describe("R4.4: Anuncios globales de repaso para estudiantes", () => {
       );
     }
 
-    // Never interrupts focused quiz or microlesson routes
-    for (const focused of ["/quiz/abc-123", "/learn/xyz-456"]) {
+    // Suppressed in /dashboard, /recommendations, and focused quiz/microlesson routes
+    for (const suppressed of ["/dashboard", "/recommendations", "/quiz/abc-123", "/learn/xyz-456"]) {
       assert.equal(
         shouldShowReviewAnnouncementBanner({
-          pathname: focused,
+          pathname: suppressed,
           role: "student",
           activeCount: 2,
           hasInProgress: true,
           dismissedInSession: false,
         }),
         false,
-        `Banner must NOT interrupt ${focused}`,
+        `Banner must NOT appear on ${suppressed}`,
       );
     }
-
-    // Avoids duplicating /dashboard pending block when no in_progress review exists
-    assert.equal(
-      shouldShowReviewAnnouncementBanner({
-        pathname: "/dashboard",
-        role: "student",
-        activeCount: 2,
-        hasInProgress: false,
-        dismissedInSession: false,
-      }),
-      false,
-    );
-    assert.equal(
-      shouldShowReviewAnnouncementBanner({
-        pathname: "/dashboard",
-        role: "student",
-        activeCount: 2,
-        hasInProgress: true,
-        dismissedInSession: false,
-      }),
-      true,
-    );
 
     // Respects cooldown (activeCount === 0), teacher isolation, and session dismiss
     assert.equal(

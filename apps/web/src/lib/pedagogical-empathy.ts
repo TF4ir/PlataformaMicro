@@ -40,6 +40,7 @@ export interface ReasonCodeMapping {
   code: ReasonCode | "UNKNOWN";
   label: string;
   description: string;
+  shortDescription: string;
 }
 
 export interface RetentionBandMapping {
@@ -63,24 +64,29 @@ const REASON_CODE_CATALOG: Record<ReasonCode, Omit<ReasonCodeMapping, "code">> =
     label: "En exploración",
     description:
       "Buen punto de partida para conocer este tema y personalizar tus repasos.",
+    shortDescription: "Buen punto de partida para personalizar tus repasos.",
   },
   SCHEDULED_CANONICAL: {
     label: "Repaso programado",
     description: "Este tema forma parte de tu calendario inicial de repaso.",
+    shortDescription: "Parte de tu calendario inicial de repaso.",
   },
   BELOW_CONSOLIDATION_THRESHOLD: {
     label: "Refuerzo sugerido",
     description:
       "Concepto por consolidar. Te sugerimos una breve lectura para fijar ideas clave.",
+    shortDescription: "Breve lectura para reforzar y fijar ideas clave.",
   },
   PROJECTED_DECAY_WINDOW: {
     label: "Momento ideal",
     description:
       "Oportunidad recomendada para refrescar este concepto antes de que pierda fuerza.",
+    shortDescription: "Momento ideal para refrescar este concepto hoy.",
   },
   TEACHER_ASSIGNED: {
     label: "Sugerido por tu docente",
     description: "Tu docente ha incluido este tema en tu plan de práctica.",
+    shortDescription: "Tu docente incluyó este tema en tu plan.",
   },
 };
 
@@ -89,6 +95,7 @@ const REASON_CODE_FALLBACK: ReasonCodeMapping = {
   label: "Repaso sugerido",
   description:
     "Actividad recomendada dentro de tu plan para seguir fortaleciendo este tema.",
+  shortDescription: "Repaso breve sugerido para consolidar este tema.",
 };
 
 const RETENTION_BAND_CATALOG: Record<
