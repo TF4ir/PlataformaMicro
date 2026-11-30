@@ -37,8 +37,11 @@ export type HorizonPrediction = ApiSchemas["HorizonPrediction"];
 export type KCRetentionPrediction = ApiSchemas["KCRetentionPrediction"];
 export type StudentRetentionSummaryResponse = ApiSchemas["StudentRetentionSummaryResponse"];
 
+export type VideoEmbedMetadata = ApiSchemas["VideoEmbedMetadata"];
 export type MicrocontentDetailResponse = ApiSchemas["MicrocontentDetailResponse"];
 export type MicrocontentListItem = ApiSchemas["MicrocontentListItem"];
+export type MicrocontentCreateRequest = ApiSchemas["MicrocontentCreateRequest"];
+export type MicrocontentUpdateRequest = ApiSchemas["MicrocontentUpdateRequest"];
 export type RecordExposureRequest = ApiSchemas["RecordExposureRequest"];
 export type RecordExposureResponse = ApiSchemas["RecordExposureResponse"];
 
@@ -109,6 +112,7 @@ export type KCPerformanceItem = ApiSchemas["KCPerformanceItem"];
 export type TeacherQuestionErrorMetric = ApiSchemas["TeacherQuestionErrorMetric"];
 export type ScoreDistributionBucket = ApiSchemas["ScoreDistributionBucket"];
 export type GrowthTrajectoryItem = ApiSchemas["GrowthTrajectoryItem"];
+export type ActivityTypeBreakdownItem = ApiSchemas["ActivityTypeBreakdownItem"];
 export type TeacherReportsResponse = ApiSchemas["TeacherReportsResponse"];
 
 export type SectionResultMetric = ApiSchemas["SectionResultMetric"];
@@ -116,3 +120,10 @@ export type QuestionResultMetric = ApiSchemas["QuestionResultMetric"];
 export type KCResultMetric = ApiSchemas["KCResultMetric"];
 export type StudentAttemptSummary = ApiSchemas["StudentAttemptSummary"];
 export type ActivityResultsResponse = ApiSchemas["ActivityResultsResponse"];
+
+// R4.3 Inline Document Generation & Manual Question Authoring Contracts
+export type InlineExtractionSummary = ApiSchemas["InlineExtractionSummary"];
+export type InlineGenerationJobResponse = ApiSchemas["InlineGenerationJobResponse"];
+export type TextGenerationRequest = ApiSchemas["TextGenerationRequest"];
+export type ManualQuestionCreateRequest = ApiSchemas["ManualQuestionCreateRequest"];
+export type ManualQuestionUpdateRequest = ApiSchemas["ManualQuestionUpdateRequest"];

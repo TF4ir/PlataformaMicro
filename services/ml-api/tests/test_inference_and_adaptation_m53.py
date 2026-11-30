@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import asyncpg
 import jwt
@@ -350,14 +351,14 @@ class TestInferenceService:
         finally:
             await pool.close()
 
-    def test_production_guardrail_rejects_synthetic_models(self):
+    def test_production_guardrail_rejects_synthetic_models(self, tmp_path: Path):
         original_env = settings.ENVIRONMENT
         try:
             settings.ENVIRONMENT = "production"
-            registry = RetentionModelRegistry()
+            registry = RetentionModelRegistry(artifacts_dir=tmp_path / "missing_artifacts")
             model, _meta, status = registry.get_active_model()
 
-            # In production, synthetic models are denied
+            # In production without validated active_model artifact, fallback is enforced
             assert model is None
             assert status == ModelAvailabilityStatus.INSUFFICIENT_EMPIRICAL_DATA
         finally:

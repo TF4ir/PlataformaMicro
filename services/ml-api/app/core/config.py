@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     LLM_MODEL_ID: str = ""
     GEMINI_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
+    ALLOW_MOCK_LLM_IN_PRODUCTION: bool = False
     LLM_TIMEOUT_SECONDS: float = 30.0
     LLM_MAX_RETRIES: int = 3
     LLM_MAX_OUTPUT_TOKENS: int = 4096

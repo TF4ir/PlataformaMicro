@@ -1767,6 +1767,254 @@
         }
       }
     },
+    "/api/v1/content-generation/jobs/from-file": {
+      "post": {
+        "tags": [
+          "Generación de Contenido Docente"
+        ],
+        "summary": "Extraer texto en memoria desde PDF/PPTX y generar borradores IA en línea",
+        "description": "Process an uploaded PDF/PPTX strictly in memory, discard binary bytes, and persist AI drafts.",
+        "operationId": "create_generation_job_from_file_api_v1_content_generation_jobs_from_file_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_generation_job_from_file_api_v1_content_generation_jobs_from_file_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InlineGenerationJobResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content-generation/jobs/from-text": {
+      "post": {
+        "tags": [
+          "Generación de Contenido Docente"
+        ],
+        "summary": "Generar borradores IA en línea a partir de texto curricular pegado por el docente",
+        "description": "Generate AI question drafts directly from teacher-provided curriculum text.",
+        "operationId": "create_generation_job_from_text_api_v1_content_generation_jobs_from_text_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TextGenerationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InlineGenerationJobResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/content-generation/jobs/{job_id}": {
       "get": {
         "tags": [
@@ -2349,6 +2597,261 @@
                     "$ref": "#/components/schemas/CanonicalQuestionItem"
                   },
                   "title": "Response List Canonical Questions Api V1 Content Generation Questions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Generación de Contenido Docente"
+        ],
+        "summary": "Crear manualmente una pregunta canónica en el banco del curso",
+        "description": "Allow an authorized teacher to author and publish a canonical question directly.",
+        "operationId": "create_manual_question_api_v1_content_generation_questions_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualQuestionCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanonicalQuestionItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/content-generation/questions/{question_id}": {
+      "patch": {
+        "tags": [
+          "Generación de Contenido Docente"
+        ],
+        "summary": "Editar una pregunta canónica existente del banco docente",
+        "description": "Allow an authorized teacher to update text, options, explanation, KC, or difficulty of a canonical question.",
+        "operationId": "update_canonical_question_api_v1_content_generation_questions__question_id__patch",
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Question Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ManualQuestionUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanonicalQuestionItem"
                 }
               }
             }
@@ -3047,8 +3550,8 @@
         "tags": [
           "Gestión de Microcontenidos y Telemetría de Exposición"
         ],
-        "summary": "Listar microcontenidos del tenant con filtros curriculares",
-        "description": "List microcontents in the teacher's tenant.",
+        "summary": "Listar microcontenidos autorizados con filtros curriculares",
+        "description": "List microcontents scoped strictly to the user's authorized courses and visibility.",
         "operationId": "list_microcontents_api_v1_microcontents_get",
         "parameters": [
           {
@@ -3107,6 +3610,24 @@
               "title": "Kc Id"
             },
             "description": "Filtrar por KC"
+          },
+          {
+            "name": "is_published",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filtrar por estado de publicación",
+              "title": "Is Published"
+            },
+            "description": "Filtrar por estado de publicación"
           },
           {
             "name": "Authorization",
@@ -3221,7 +3742,7 @@
           "Gestión de Microcontenidos y Telemetría de Exposición"
         ],
         "summary": "Crear borrador de microcontenido",
-        "description": "Author a new microcontent in draft state.",
+        "description": "Author a new microcontent in draft or published state for an authorized KC.",
         "operationId": "create_microcontent_api_v1_microcontents_post",
         "parameters": [
           {
@@ -3466,8 +3987,8 @@
         "tags": [
           "Gestión de Microcontenidos y Telemetría de Exposición"
         ],
-        "summary": "Actualizar borrador de microcontenido",
-        "description": "Update microcontent fields.",
+        "summary": "Actualizar microcontenido",
+        "description": "Update microcontent fields after verifying teacher section authorization.",
         "operationId": "update_microcontent_api_v1_microcontents__microcontent_id__patch",
         "parameters": [
           {
@@ -3735,7 +4256,7 @@
           "Gestión de Microcontenidos y Telemetría de Exposición"
         ],
         "summary": "Publicar microcontenido para estudiantes",
-        "description": "Publish microcontent to enrolled students.",
+        "description": "Publish microcontent to enrolled students after verifying readiness criteria.",
         "operationId": "publish_microcontent_api_v1_microcontents__microcontent_id__publish_post",
         "parameters": [
           {
@@ -7158,6 +7679,10 @@
             "type": "string",
             "title": "Activity Title"
           },
+          "activity_type": {
+            "$ref": "#/components/schemas/ActivityType",
+            "default": "formative"
+          },
           "course_id": {
             "type": "string",
             "format": "uuid",
@@ -7318,6 +7843,91 @@
         ],
         "title": "ActivityType",
         "description": "Pedagogical classification of an activity."
+      },
+      "ActivityTypeBreakdownItem": {
+        "properties": {
+          "sample_size_students": {
+            "type": "integer",
+            "title": "Sample Size Students",
+            "default": 0
+          },
+          "sample_size_events": {
+            "type": "integer",
+            "title": "Sample Size Events",
+            "default": 0
+          },
+          "period_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period Start"
+          },
+          "period_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period End"
+          },
+          "low_sample_warning": {
+            "type": "boolean",
+            "title": "Low Sample Warning",
+            "default": true
+          },
+          "activity_type": {
+            "type": "string",
+            "title": "Activity Type"
+          },
+          "activities_count": {
+            "type": "integer",
+            "title": "Activities Count",
+            "default": 0
+          },
+          "completed_attempts": {
+            "type": "integer",
+            "title": "Completed Attempts",
+            "default": 0
+          },
+          "average_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Score"
+          },
+          "average_accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Accuracy"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_type"
+        ],
+        "title": "ActivityTypeBreakdownItem",
+        "description": "Observed evaluation summary grouped by experimental activity purpose."
       },
       "ActivityUpdateRequest": {
         "properties": {
@@ -7969,6 +8579,70 @@
         "title": "BatchApproveDraftsResponse",
         "description": "Result of batch draft approval."
       },
+      "Body_create_generation_job_from_file_api_v1_content_generation_jobs_from_file_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "description": "Archivo PDF o PPTX (máximo 10 MB)"
+          },
+          "knowledge_component_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Knowledge Component Id"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "question_count": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "default": 5
+          },
+          "difficulty": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file",
+          "knowledge_component_id"
+        ],
+        "title": "Body_create_generation_job_from_file_api_v1_content_generation_jobs_from_file_post"
+      },
       "Body_upload_material_api_v1_content_generation_upload_material_post": {
         "properties": {
           "file": {
@@ -8463,6 +9137,38 @@
             ],
             "title": "Recommendation Id"
           },
+          "selection_method": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecommendationMethodEnum"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "predicted_forgetting_time_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Forgetting Time Seconds"
+          },
           "reason": {
             "type": "string",
             "title": "Reason"
@@ -8825,6 +9531,77 @@
         ],
         "title": "HorizonPrediction",
         "description": "Retention probability at a specific projection horizon."
+      },
+      "InlineExtractionSummary": {
+        "properties": {
+          "source_type": {
+            "type": "string",
+            "title": "Source Type"
+          },
+          "filename_sanitized": {
+            "type": "string",
+            "title": "Filename Sanitized"
+          },
+          "pages_or_slides_total": {
+            "type": "integer",
+            "title": "Pages Or Slides Total"
+          },
+          "pages_or_slides_processed": {
+            "type": "integer",
+            "title": "Pages Or Slides Processed"
+          },
+          "extracted_chars": {
+            "type": "integer",
+            "title": "Extracted Chars"
+          },
+          "was_truncated": {
+            "type": "boolean",
+            "title": "Was Truncated"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_type",
+          "filename_sanitized",
+          "pages_or_slides_total",
+          "pages_or_slides_processed",
+          "extracted_chars",
+          "was_truncated"
+        ],
+        "title": "InlineExtractionSummary",
+        "description": "Telemetry returned after inline in-memory document extraction."
+      },
+      "InlineGenerationJobResponse": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/GenerationJobResponse"
+          },
+          "extraction": {
+            "$ref": "#/components/schemas/InlineExtractionSummary"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionDraftItem"
+            },
+            "type": "array",
+            "title": "Drafts"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "job",
+          "extraction",
+          "drafts",
+          "message"
+        ],
+        "title": "InlineGenerationJobResponse",
+        "description": "Synchronous Lambda-safe response containing created job, extraction metadata, and drafts."
       },
       "KCObservedMetrics": {
         "properties": {
@@ -9226,6 +10003,29 @@
             "type": "string",
             "title": "Model Version"
           },
+          "canonical_model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Canonical Model Version"
+          },
+          "prediction_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prediction Id"
+          },
           "availability_status": {
             "$ref": "#/components/schemas/ModelAvailabilityStatus"
           },
@@ -9348,6 +10148,140 @@
         "title": "LearningOriginEnum",
         "description": "Origin context of student interaction with content or quizzes."
       },
+      "ManualQuestionCreateRequest": {
+        "properties": {
+          "knowledge_component_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Knowledge Component Id"
+          },
+          "question_text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Question Text"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/UpdateQuestionDraftOption"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "minItems": 2,
+            "title": "Options"
+          },
+          "explanation": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Explanation"
+          },
+          "difficulty": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Difficulty",
+            "default": 0.5
+          },
+          "question_type": {
+            "type": "string",
+            "pattern": "^(multiple_choice|single_choice|true_false)$",
+            "title": "Question Type",
+            "default": "multiple_choice"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "knowledge_component_id",
+          "question_text",
+          "options",
+          "explanation"
+        ],
+        "title": "ManualQuestionCreateRequest",
+        "description": "Teacher payload to author and publish a canonical multiple-choice question directly."
+      },
+      "ManualQuestionUpdateRequest": {
+        "properties": {
+          "knowledge_component_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Component Id"
+          },
+          "question_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Text"
+          },
+          "options": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/UpdateQuestionDraftOption"
+                },
+                "type": "array",
+                "maxItems": 6,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Options"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Explanation"
+          },
+          "difficulty": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty"
+          },
+          "is_active": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Active"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ManualQuestionUpdateRequest",
+        "description": "Teacher payload to edit an existing canonical question in their authorized course."
+      },
       "MicrocontentCreateRequest": {
         "properties": {
           "knowledge_component_id": {
@@ -9378,6 +10312,30 @@
             "minimum": 30.0,
             "title": "Estimated Duration Seconds",
             "default": 180
+          },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
+          },
+          "video_duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Duration Seconds"
           },
           "is_published": {
             "type": "boolean",
@@ -9475,6 +10433,16 @@
             "type": "object",
             "title": "Content Body"
           },
+          "video_embed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VideoEmbedMetadata"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "estimated_duration_seconds": {
             "type": "integer",
             "title": "Estimated Duration Seconds"
@@ -9503,7 +10471,7 @@
           "created_at"
         ],
         "title": "MicrocontentDetailResponse",
-        "description": "Detailed microcontent response for student lesson reader."
+        "description": "Detailed microcontent response for student lesson reader and teacher preview."
       },
       "MicrocontentListItem": {
         "properties": {
@@ -9525,6 +10493,18 @@
           "knowledge_component_name": {
             "type": "string",
             "title": "Knowledge Component Name"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
           },
           "unit_title": {
             "anyOf": [
@@ -9559,6 +10539,11 @@
           "estimated_duration_seconds": {
             "type": "integer",
             "title": "Estimated Duration Seconds"
+          },
+          "has_video": {
+            "type": "boolean",
+            "title": "Has Video",
+            "default": false
           },
           "is_published": {
             "type": "boolean",
@@ -9623,6 +10608,18 @@
       },
       "MicrocontentUpdateRequest": {
         "properties": {
+          "knowledge_component_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Component Id"
+          },
           "title": {
             "anyOf": [
               {
@@ -9673,6 +10670,30 @@
             ],
             "title": "Estimated Duration Seconds"
           },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Url"
+          },
+          "video_duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Duration Seconds"
+          },
           "is_published": {
             "anyOf": [
               {
@@ -9688,7 +10709,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "MicrocontentUpdateRequest",
-        "description": "Teacher payload to edit microcontent draft."
+        "description": "Teacher payload to edit an authored microcontent."
       },
       "ModelAvailabilityStatus": {
         "type": "string",
@@ -10297,6 +11318,17 @@
               }
             ],
             "title": "Model Version"
+          },
+          "predicted_forgetting_time_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Forgetting Time Seconds"
           },
           "created_at": {
             "type": "string",
@@ -12552,9 +13584,19 @@
             "title": "Microcontents Count",
             "default": 0
           },
+          "published_microcontents_count": {
+            "type": "integer",
+            "title": "Published Microcontents Count",
+            "default": 0
+          },
           "questions_count": {
             "type": "integer",
             "title": "Questions Count",
+            "default": 0
+          },
+          "published_activities_count": {
+            "type": "integer",
+            "title": "Published Activities Count",
             "default": 0
           }
         },
@@ -13037,6 +14079,13 @@
             },
             "type": "array",
             "title": "Score Distribution"
+          },
+          "activity_type_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityTypeBreakdownItem"
+            },
+            "type": "array",
+            "title": "Activity Type Breakdown"
           },
           "observed_summary": {
             "$ref": "#/components/schemas/TeacherObservedSummary"
@@ -13927,6 +14976,72 @@
         ],
         "title": "TeacherUnitItem"
       },
+      "TextGenerationRequest": {
+        "properties": {
+          "knowledge_component_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Knowledge Component Id"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "source_text": {
+            "type": "string",
+            "maxLength": 24000,
+            "minLength": 120,
+            "title": "Source Text"
+          },
+          "question_count": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Question Count",
+            "default": 5
+          },
+          "difficulty": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Difficulty"
+          },
+          "instructions": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instructions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "knowledge_component_id",
+          "source_text"
+        ],
+        "title": "TextGenerationRequest",
+        "description": "Teacher payload for inline question generation from pasted curriculum text."
+      },
       "TopRecommendedKCItem": {
         "properties": {
           "knowledge_component_id": {
@@ -14282,6 +15397,43 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VideoEmbedMetadata": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "youtube",
+              "vimeo"
+            ],
+            "title": "Provider"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 600.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url",
+          "provider"
+        ],
+        "title": "VideoEmbedMetadata",
+        "description": "Sanitized optional short-video embed stored inside microcontent content_body."
       }
     },
     "securitySchemes": {

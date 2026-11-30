@@ -55,6 +55,45 @@ Parameters:
       - production
       - staging
 
+  # Optional R4.3 Inline LLM Provider parameters (default disabled -> safe 503 if unconfigured)
+  LlmProvider:
+    Type: String
+    Default: mock
+    AllowedValues:
+      - mock
+      - gemini
+      - openai
+    Description: >
+      Active LLM provider for inline PDF/PPTX/text question draft generation
+      ('gemini' or 'openai' for real production use).
+
+  LlmModelId:
+    Type: String
+    Default: ""
+    Description: Optional LLM model override (e.g. gemini-2.0-flash or gpt-4o-mini).
+
+  GeminiApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: Google Gemini API key (required in production when LlmProvider=gemini).
+
+  OpenaiApiKey:
+    Type: String
+    Default: ""
+    NoEcho: true
+    Description: OpenAI API key (required in production when LlmProvider=openai).
+
+  AllowMockLlmInProduction:
+    Type: String
+    Default: "false"
+    AllowedValues:
+      - "true"
+      - "false"
+    Description: >
+      Keep 'false' in real production so missing API keys fail cleanly with 503
+      instead of serving mock questions.
+
 Globals:
   Function:
     Architectures:
@@ -150,6 +189,13 @@ Resources:
           CONTENT_GENERATION_WORKER_ENABLED: "false"
           MODEL_ARTIFACTS_DIR: /app/ml/artifacts
           TMPDIR: /tmp
+
+          # R4.3 Inline Question Generation LLM Configuration
+          LLM_PROVIDER: !Ref LlmProvider
+          LLM_MODEL_ID: !Ref LlmModelId
+          GEMINI_API_KEY: !Ref GeminiApiKey
+          OPENAI_API_KEY: !Ref OpenaiApiKey
+          ALLOW_MOCK_LLM_IN_PRODUCTION: !Ref AllowMockLlmInProduction
 
           # AWS Lambda Web Adapter settings
           PORT: "8000"

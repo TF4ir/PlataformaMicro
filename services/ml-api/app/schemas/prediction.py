@@ -50,6 +50,8 @@ class KCRetentionPrediction(BaseModel):
     tau_threshold: float = Field(default=0.650, ge=0.0, le=1.0)
     model_name: str
     model_version: str
+    canonical_model_version: str | None = None
+    prediction_id: uuid.UUID | None = None
     availability_status: ModelAvailabilityStatus
     horizons: list[HorizonPrediction] = Field(default_factory=list)
     input_event_cutoff: datetime

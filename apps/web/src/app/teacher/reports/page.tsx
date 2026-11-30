@@ -40,6 +40,7 @@ import {
   type TeacherSectionSummary,
 } from "@/lib/api/teacher";
 import { MASTERY_THRESHOLDS } from "@/lib/data-provenance";
+import { mapActivityTypeMeta } from "@/lib/activity-types";
 import {
   buildPseudonymousHeatmapCsv,
   extractTopErrorQuestions,
@@ -205,6 +206,7 @@ export default function TeacherReportsPage() {
     reports?.top_error_questions
   );
   const observedSummary = reports?.observed_summary;
+  const activityTypeBreakdown = reports?.activity_type_breakdown || [];
   const dataUnavailable = Boolean(errorInfo) && !reports;
 
   return (
@@ -941,6 +943,74 @@ export default function TeacherReportsPage() {
           </div>
         )}
       </Card>
+
+      {/* Experimental Activity Purpose Breakdown */}
+      {activityTypeBreakdown.length > 0 && (
+        <Card className="rounded-3xl border-slate-200/80 p-6 md:p-8 bg-white shadow-xs space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">
+                Comparativa por propósito evaluativo
+              </h2>
+              <p className="text-xs text-slate-500">
+                Desglose observado separado entre diagnóstico inicial, prácticas adaptativas y evaluaciones inmediatas o diferidas.
+              </p>
+            </div>
+            <Badge variant="outline" className="text-[10px] w-fit">
+              {activityTypeBreakdown.length} categorías activas
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {activityTypeBreakdown.map((item) => {
+              const typeMeta = mapActivityTypeMeta(item.activity_type);
+              return (
+                <div
+                  key={item.activity_type}
+                  className="rounded-2xl border border-slate-200 p-4 space-y-2.5 bg-slate-50/40"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge
+                      variant="outline"
+                      className={`text-[10px] font-semibold ${typeMeta.badgeClassName}`}
+                    >
+                      {typeMeta.shortLabel}
+                    </Badge>
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {item.activities_count} act.
+                    </span>
+                  </div>
+                  <p className="text-xs font-bold text-slate-900">
+                    {typeMeta.label}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                    <div className="bg-white rounded-xl p-2 border border-slate-100">
+                      <p className="text-[10px] text-slate-400 font-semibold uppercase">
+                        Puntaje prom.
+                      </p>
+                      <p className="font-bold text-slate-900">
+                        {formatObservedMetric(item.average_score, { unit: "%" })}
+                      </p>
+                    </div>
+                    <div className="bg-white rounded-xl p-2 border border-slate-100">
+                      <p className="text-[10px] text-slate-400 font-semibold uppercase">
+                        Precisión
+                      </p>
+                      <p className="font-bold text-slate-900">
+                        {formatObservedMetric(item.average_accuracy, { unit: "%" })}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="pt-1 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-600">
+                    <span>{item.completed_attempts} intentos</span>
+                    <SampleRigorCompactBadge sample={item} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* Read-Only Cohort Predictive Summary */}
       <PredictiveSummaryPanel predictive={reports?.predictive_summary} />

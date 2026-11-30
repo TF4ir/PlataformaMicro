@@ -18,6 +18,7 @@ from app.schemas.learning import (
 )
 from app.schemas.teacher_analytics import (
     DEFAULT_PREDICTIVE_DISCLAIMER_CODE,
+    ActivityTypeBreakdownItem,
     AdaptiveCycleSummary,
     AdaptiveRecommendationsStatusSummary,
     GrowthTrajectoryItem,
@@ -789,7 +790,19 @@ class TeacherRepository:
                         SELECT
                             kc.id, kc.name, kc.difficulty_prior::float AS difficulty_prior,
                             (SELECT COUNT(*)::int FROM microcontents WHERE knowledge_component_id = kc.id AND tenant_id = $2) AS micro_cnt,
-                            (SELECT COUNT(*)::int FROM questions WHERE knowledge_component_id = kc.id AND tenant_id = $2 AND is_active = true) AS q_cnt
+                            (SELECT COUNT(*)::int FROM microcontents WHERE knowledge_component_id = kc.id AND tenant_id = $2 AND is_published = true) AS pub_micro_cnt,
+                            (SELECT COUNT(*)::int FROM questions WHERE knowledge_component_id = kc.id AND tenant_id = $2 AND is_active = true) AS q_cnt,
+                            (
+                                SELECT COUNT(DISTINCT a.id)::int
+                                FROM activities a
+                                JOIN activity_questions aq ON aq.activity_id = a.id
+                                JOIN questions q ON q.id = aq.question_id
+                                WHERE q.knowledge_component_id = kc.id
+                                  AND a.tenant_id = $2
+                                  AND a.status = 'published'
+                                  AND a.is_active = true
+                                  AND a.activity_type IN ('practice', 'remediation', 'retention_check')
+                            ) AS pub_act_cnt
                         FROM knowledge_components kc
                         WHERE kc.unit_id = $1 AND kc.tenant_id = $2
                         ORDER BY kc.name
@@ -803,7 +816,9 @@ class TeacherRepository:
                             name=kr["name"],
                             difficulty_prior=kr["difficulty_prior"],
                             microcontents_count=kr["micro_cnt"],
+                            published_microcontents_count=kr["pub_micro_cnt"],
                             questions_count=kr["q_cnt"],
+                            published_activities_count=kr["pub_act_cnt"],
                         )
                         for kr in kc_rows
                     ]
@@ -2054,6 +2069,100 @@ class TeacherRepository:
                 conn, tenant_id=tenant_id, active_sec_ids=active_sec_ids
             )
 
+            # 7. Experimental Activity Type Breakdown (separating diagnostic / practice / post-tests)
+            act_type_rows = await conn.fetch(
+                """
+                WITH scoped_activities AS (
+                    SELECT DISTINCT a.id, a.activity_type::text AS activity_type
+                    FROM activities a
+                    JOIN activity_sections acts ON acts.activity_id = a.id
+                    WHERE acts.section_id = ANY($1::uuid[])
+                      AND a.tenant_id = $2
+                      AND a.status = 'published'
+                      AND a.is_active = true
+                ),
+                attempt_agg AS (
+                    SELECT
+                        sa.activity_type,
+                        COUNT(DISTINCT qa.id) FILTER (WHERE qa.status = 'completed')::int AS completed_attempts,
+                        AVG(qa.score) FILTER (WHERE qa.status = 'completed')::float AS average_score
+                    FROM scoped_activities sa
+                    LEFT JOIN quiz_attempts qa ON qa.activity_id = sa.id AND qa.tenant_id = $2
+                    LEFT JOIN enrollments e ON e.id = qa.enrollment_id
+                    WHERE qa.id IS NULL OR e.section_id = ANY($1::uuid[])
+                    GROUP BY sa.activity_type
+                ),
+                answer_agg AS (
+                    SELECT
+                        sa.activity_type,
+                        COUNT(ae.id)::int AS total_answers,
+                        COUNT(ae.id) FILTER (WHERE ae.is_correct = true)::int AS correct_answers,
+                        COUNT(DISTINCT ae.student_id)::int AS sample_size_students,
+                        MIN(ae.event_timestamp) AS period_start,
+                        MAX(ae.event_timestamp) AS period_end
+                    FROM scoped_activities sa
+                    LEFT JOIN answer_events ae ON ae.activity_id = sa.id AND ae.tenant_id = $2
+                    LEFT JOIN quiz_attempts qa ON qa.id = ae.attempt_id
+                    LEFT JOIN enrollments e ON e.id = qa.enrollment_id
+                    WHERE ae.id IS NULL OR e.section_id = ANY($1::uuid[])
+                    GROUP BY sa.activity_type
+                )
+                SELECT
+                    sa.activity_type,
+                    COUNT(DISTINCT sa.id)::int AS activities_count,
+                    COALESCE(att.completed_attempts, 0)::int AS completed_attempts,
+                    att.average_score,
+                    COALESCE(ans.total_answers, 0)::int AS total_answers,
+                    COALESCE(ans.correct_answers, 0)::int AS correct_answers,
+                    COALESCE(ans.sample_size_students, 0)::int AS sample_size_students,
+                    ans.period_start,
+                    ans.period_end
+                FROM scoped_activities sa
+                LEFT JOIN attempt_agg att ON att.activity_type = sa.activity_type
+                LEFT JOIN answer_agg ans ON ans.activity_type = sa.activity_type
+                GROUP BY
+                    sa.activity_type,
+                    att.completed_attempts,
+                    att.average_score,
+                    ans.total_answers,
+                    ans.correct_answers,
+                    ans.sample_size_students,
+                    ans.period_start,
+                    ans.period_end
+                ORDER BY sa.activity_type ASC;
+                """,
+                active_sec_ids,
+                tenant_id,
+            )
+
+            activity_type_breakdown: list[ActivityTypeBreakdownItem] = []
+            for tr in act_type_rows:
+                tot_ans = int(tr["total_answers"] or 0)
+                cor_ans = int(tr["correct_answers"] or 0)
+                comp_att = int(tr["completed_attempts"] or 0)
+                stu_cnt = int(tr["sample_size_students"] or 0)
+                ev_cnt = tot_ans if tot_ans > 0 else comp_att
+                activity_type_breakdown.append(
+                    ActivityTypeBreakdownItem(
+                        activity_type=str(tr["activity_type"]),
+                        activities_count=int(tr["activities_count"] or 0),
+                        completed_attempts=comp_att,
+                        average_score=(
+                            round(float(tr["average_score"]), 1)
+                            if tr["average_score"] is not None
+                            else None
+                        ),
+                        average_accuracy=(
+                            round((cor_ans / tot_ans) * 100.0, 1) if tot_ans > 0 else None
+                        ),
+                        sample_size_students=stu_cnt,
+                        sample_size_events=ev_cnt,
+                        period_start=tr["period_start"],
+                        period_end=tr["period_end"],
+                        low_sample_warning=compute_low_sample_warning(stu_cnt, ev_cnt),
+                    )
+                )
+
             root_sample_students = observed_summary.participating_students
             root_sample_events = (
                 observed_summary.total_answers
@@ -2088,6 +2197,7 @@ class TeacherRepository:
                 retention_growth_trajectory=growth_trajectory,
                 top_error_questions=top_error_questions,
                 score_distribution=score_distribution,
+                activity_type_breakdown=activity_type_breakdown,
                 observed_summary=observed_summary,
                 predictive_summary=predictive_summary,
                 adaptive_cycle=adaptive_cycle,

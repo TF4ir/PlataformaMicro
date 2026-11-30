@@ -6,18 +6,24 @@
 import { apiFetch } from "./client";
 import type {
   LearningOriginEnum,
+  MicrocontentCreateRequest,
   MicrocontentDetailResponse,
   MicrocontentListItem,
+  MicrocontentUpdateRequest,
   RecordExposureRequest,
   RecordExposureResponse,
+  VideoEmbedMetadata,
 } from "./contracts";
 
 export type {
   LearningOriginEnum,
+  MicrocontentCreateRequest,
   MicrocontentDetailResponse,
   MicrocontentListItem,
+  MicrocontentUpdateRequest,
   RecordExposureRequest,
   RecordExposureResponse,
+  VideoEmbedMetadata,
 };
 
 export interface MicrocontentSectionItem {
@@ -36,6 +42,7 @@ export interface MicrocontentSectionItem {
 export interface MicrocontentBody {
   summary?: string;
   sections?: MicrocontentSectionItem[];
+  video_embed?: VideoEmbedMetadata | null;
   /**
    * Explicit metadata key used to select a specialised diagram renderer.
    * The UI never infers a subject from the title (BL-03).
@@ -62,13 +69,19 @@ export interface MicrocontentCreatePayload {
   content_type?: "text_summary" | "infographic_card" | "concept_map";
   content_body: Record<string, unknown>;
   estimated_duration_seconds?: number;
+  video_url?: string | null;
+  video_duration_seconds?: number | null;
   is_published?: boolean;
 }
 
 export interface MicrocontentUpdatePayload {
+  knowledge_component_id?: string;
   title?: string;
+  content_type?: "text_summary" | "infographic_card" | "concept_map";
   content_body?: Record<string, unknown>;
   estimated_duration_seconds?: number;
+  video_url?: string | null;
+  video_duration_seconds?: number | null;
   is_published?: boolean;
 }
 
@@ -81,11 +94,14 @@ export function parseMicrocontentBody(
   return contentBody as MicrocontentBody;
 }
 
-export async function getMicrocontent(id: string): Promise<MicrocontentDetailResponse> {
+export async function getMicrocontent(
+  id: string,
+  role: "student" | "teacher" = "student"
+): Promise<MicrocontentDetailResponse> {
   return apiFetch<MicrocontentDetailResponse>(
     `/api/v1/microcontents/${id}`,
     { method: "GET", cache: "no-store" },
-    "student"
+    role
   );
 }
 
@@ -257,21 +273,28 @@ export async function listStudentCatalogMicrocontents(): Promise<
     .filter((item): item is StudentCatalogMicrocontentItem => item !== null);
 }
 
-export async function listMicrocontents(options?: {
-  courseId?: string;
-  unitId?: string;
-  kcId?: string;
-}): Promise<MicrocontentListItem[]> {
+export async function listMicrocontents(
+  options?: {
+    courseId?: string;
+    unitId?: string;
+    kcId?: string;
+    isPublished?: boolean;
+  },
+  role: "teacher" | "student" = "teacher"
+): Promise<MicrocontentListItem[]> {
   const query = new URLSearchParams();
   if (options?.courseId) query.set("course_id", options.courseId);
   if (options?.unitId) query.set("unit_id", options.unitId);
   if (options?.kcId) query.set("kc_id", options.kcId);
+  if (typeof options?.isPublished === "boolean") {
+    query.set("is_published", String(options.isPublished));
+  }
 
   const qs = query.toString();
   return apiFetch<MicrocontentListItem[]>(
     `/api/v1/microcontents${qs ? `?${qs}` : ""}`,
-    { method: "GET" },
-    "teacher"
+    { method: "GET", cache: "no-store" },
+    role
   );
 }
 

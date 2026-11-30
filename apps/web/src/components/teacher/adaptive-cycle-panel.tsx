@@ -178,7 +178,11 @@ export function AdaptiveCyclePanel({
                         {gap.affected_students_count ?? 0} alumno(s)
                       </p>
                     </div>
-                    <Link href="/teacher/courses">
+                    <Link
+                      href={`/teacher/microcontents?kcId=${encodeURIComponent(
+                        gap.knowledge_component_id
+                      )}`}
+                    >
                       <Button
                         variant="outline"
                         size="sm"

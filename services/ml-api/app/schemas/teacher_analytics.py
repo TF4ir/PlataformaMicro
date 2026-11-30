@@ -187,7 +187,9 @@ class TeacherKCDetailItem(BaseModel):
     name: str
     difficulty_prior: float
     microcontents_count: int = 0
+    published_microcontents_count: int = 0
     questions_count: int = 0
+    published_activities_count: int = 0
 
 
 class TeacherUnitItem(BaseModel):
@@ -455,6 +457,16 @@ class GrowthTrajectoryItem(SampleMetadata):
     sample_size: int = 0
 
 
+class ActivityTypeBreakdownItem(SampleMetadata):
+    """Observed evaluation summary grouped by experimental activity purpose."""
+
+    activity_type: str
+    activities_count: int = 0
+    completed_attempts: int = 0
+    average_score: float | None = None
+    average_accuracy: float | None = None
+
+
 class TeacherReportsResponse(SampleMetadata):
     """Comprehensive analytics and telemetry report for teachers."""
 
@@ -469,6 +481,9 @@ class TeacherReportsResponse(SampleMetadata):
         default_factory=list
     )
     score_distribution: list[ScoreDistributionBucket] = Field(default_factory=list)
+    activity_type_breakdown: list[ActivityTypeBreakdownItem] = Field(
+        default_factory=list
+    )
     observed_summary: TeacherObservedSummary = Field(
         default_factory=TeacherObservedSummary
     )

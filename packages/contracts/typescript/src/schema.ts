@@ -90,6 +90,20 @@ export interface paths {
      */
     post: operations["create_generation_job_api_v1_content_generation_jobs_post"];
   };
+  "/api/v1/content-generation/jobs/from-file": {
+    /**
+     * Extraer texto en memoria desde PDF/PPTX y generar borradores IA en línea
+     * @description Process an uploaded PDF/PPTX strictly in memory, discard binary bytes, and persist AI drafts.
+     */
+    post: operations["create_generation_job_from_file_api_v1_content_generation_jobs_from_file_post"];
+  };
+  "/api/v1/content-generation/jobs/from-text": {
+    /**
+     * Generar borradores IA en línea a partir de texto curricular pegado por el docente
+     * @description Generate AI question drafts directly from teacher-provided curriculum text.
+     */
+    post: operations["create_generation_job_from_text_api_v1_content_generation_jobs_from_text_post"];
+  };
   "/api/v1/content-generation/jobs/{job_id}": {
     /**
      * Consultar estado y telemetría de un trabajo de generación
@@ -117,6 +131,18 @@ export interface paths {
      * @description Retrieve canonical published questions for teacher review and question bank management.
      */
     get: operations["list_canonical_questions_api_v1_content_generation_questions_get"];
+    /**
+     * Crear manualmente una pregunta canónica en el banco del curso
+     * @description Allow an authorized teacher to author and publish a canonical question directly.
+     */
+    post: operations["create_manual_question_api_v1_content_generation_questions_post"];
+  };
+  "/api/v1/content-generation/questions/{question_id}": {
+    /**
+     * Editar una pregunta canónica existente del banco docente
+     * @description Allow an authorized teacher to update text, options, explanation, KC, or difficulty of a canonical question.
+     */
+    patch: operations["update_canonical_question_api_v1_content_generation_questions__question_id__patch"];
   };
   "/api/v1/content-generation/upload-material": {
     /**
@@ -172,13 +198,13 @@ export interface paths {
   };
   "/api/v1/microcontents": {
     /**
-     * Listar microcontenidos del tenant con filtros curriculares
-     * @description List microcontents in the teacher's tenant.
+     * Listar microcontenidos autorizados con filtros curriculares
+     * @description List microcontents scoped strictly to the user's authorized courses and visibility.
      */
     get: operations["list_microcontents_api_v1_microcontents_get"];
     /**
      * Crear borrador de microcontenido
-     * @description Author a new microcontent in draft state.
+     * @description Author a new microcontent in draft or published state for an authorized KC.
      */
     post: operations["create_microcontent_api_v1_microcontents_post"];
   };
@@ -189,8 +215,8 @@ export interface paths {
      */
     get: operations["get_microcontent_api_v1_microcontents__microcontent_id__get"];
     /**
-     * Actualizar borrador de microcontenido
-     * @description Update microcontent fields.
+     * Actualizar microcontenido
+     * @description Update microcontent fields after verifying teacher section authorization.
      */
     patch: operations["update_microcontent_api_v1_microcontents__microcontent_id__patch"];
   };
@@ -204,7 +230,7 @@ export interface paths {
   "/api/v1/microcontents/{microcontent_id}/publish": {
     /**
      * Publicar microcontenido para estudiantes
-     * @description Publish microcontent to enrolled students.
+     * @description Publish microcontent to enrolled students after verifying readiness criteria.
      */
     post: operations["publish_microcontent_api_v1_microcontents__microcontent_id__publish_post"];
   };
@@ -593,6 +619,8 @@ export interface components {
       activity_id: string;
       /** Activity Title */
       activity_title: string;
+      /** @default formative */
+      activity_type?: components["schemas"]["ActivityType"];
       /**
        * Course Id
        * Format: uuid
@@ -663,6 +691,47 @@ export interface components {
      * @enum {string}
      */
     ActivityType: "diagnostic" | "practice" | "immediate_assessment" | "delayed_assessment" | "formative" | "summative" | "remediation" | "retention_check";
+    /**
+     * ActivityTypeBreakdownItem
+     * @description Observed evaluation summary grouped by experimental activity purpose.
+     */
+    ActivityTypeBreakdownItem: {
+      /**
+       * Sample Size Students
+       * @default 0
+       */
+      sample_size_students?: number;
+      /**
+       * Sample Size Events
+       * @default 0
+       */
+      sample_size_events?: number;
+      /** Period Start */
+      period_start?: string | null;
+      /** Period End */
+      period_end?: string | null;
+      /**
+       * Low Sample Warning
+       * @default true
+       */
+      low_sample_warning?: boolean;
+      /** Activity Type */
+      activity_type: string;
+      /**
+       * Activities Count
+       * @default 0
+       */
+      activities_count?: number;
+      /**
+       * Completed Attempts
+       * @default 0
+       */
+      completed_attempts?: number;
+      /** Average Score */
+      average_score?: number | null;
+      /** Average Accuracy */
+      average_accuracy?: number | null;
+    };
     /**
      * ActivityUpdateRequest
      * @description Payload to modify a draft activity.
@@ -954,6 +1023,27 @@ export interface components {
       /** Published Question Ids */
       published_question_ids: string[];
     };
+    /** Body_create_generation_job_from_file_api_v1_content_generation_jobs_from_file_post */
+    Body_create_generation_job_from_file_api_v1_content_generation_jobs_from_file_post: {
+      /**
+       * File
+       * @description Archivo PDF o PPTX (máximo 10 MB)
+       */
+      file: string;
+      /** Knowledge Component Id */
+      knowledge_component_id: string;
+      /** Course Id */
+      course_id?: string | null;
+      /**
+       * Question Count
+       * @default 5
+       */
+      question_count?: number;
+      /** Difficulty */
+      difficulty?: number | null;
+      /** Instructions */
+      instructions?: string | null;
+    };
     /** Body_upload_material_api_v1_content_generation_upload_material_post */
     Body_upload_material_api_v1_content_generation_upload_material_post: {
       /** File */
@@ -1189,6 +1279,11 @@ export interface components {
       decision: string;
       /** Recommendation Id */
       recommendation_id?: string | null;
+      selection_method?: components["schemas"]["RecommendationMethodEnum"] | null;
+      /** Model Version */
+      model_version?: string | null;
+      /** Predicted Forgetting Time Seconds */
+      predicted_forgetting_time_seconds?: number | null;
       /** Reason */
       reason: string;
     };
@@ -1333,6 +1428,36 @@ export interface components {
       /** Estimated Risk */
       estimated_risk: number;
       risk_level: components["schemas"]["RiskLevelEnum"];
+    };
+    /**
+     * InlineExtractionSummary
+     * @description Telemetry returned after inline in-memory document extraction.
+     */
+    InlineExtractionSummary: {
+      /** Source Type */
+      source_type: string;
+      /** Filename Sanitized */
+      filename_sanitized: string;
+      /** Pages Or Slides Total */
+      pages_or_slides_total: number;
+      /** Pages Or Slides Processed */
+      pages_or_slides_processed: number;
+      /** Extracted Chars */
+      extracted_chars: number;
+      /** Was Truncated */
+      was_truncated: boolean;
+    };
+    /**
+     * InlineGenerationJobResponse
+     * @description Synchronous Lambda-safe response containing created job, extraction metadata, and drafts.
+     */
+    InlineGenerationJobResponse: {
+      job: components["schemas"]["GenerationJobResponse"];
+      extraction: components["schemas"]["InlineExtractionSummary"];
+      /** Drafts */
+      drafts: components["schemas"]["QuestionDraftItem"][];
+      /** Message */
+      message: string;
     };
     /**
      * KCObservedMetrics
@@ -1520,6 +1645,10 @@ export interface components {
       model_name: string;
       /** Model Version */
       model_version: string;
+      /** Canonical Model Version */
+      canonical_model_version?: string | null;
+      /** Prediction Id */
+      prediction_id?: string | null;
       availability_status: components["schemas"]["ModelAvailabilityStatus"];
       /** Horizons */
       horizons?: components["schemas"]["HorizonPrediction"][];
@@ -1569,6 +1698,48 @@ export interface components {
      */
     LearningOriginEnum: "recommendation" | "catalog" | "diagnostic" | "direct" | "legacy_unknown";
     /**
+     * ManualQuestionCreateRequest
+     * @description Teacher payload to author and publish a canonical multiple-choice question directly.
+     */
+    ManualQuestionCreateRequest: {
+      /** Knowledge Component Id */
+      knowledge_component_id: string;
+      /** Question Text */
+      question_text: string;
+      /** Options */
+      options: components["schemas"]["UpdateQuestionDraftOption"][];
+      /** Explanation */
+      explanation: string;
+      /**
+       * Difficulty
+       * @default 0.5
+       */
+      difficulty?: number;
+      /**
+       * Question Type
+       * @default multiple_choice
+       */
+      question_type?: string;
+    };
+    /**
+     * ManualQuestionUpdateRequest
+     * @description Teacher payload to edit an existing canonical question in their authorized course.
+     */
+    ManualQuestionUpdateRequest: {
+      /** Knowledge Component Id */
+      knowledge_component_id?: string | null;
+      /** Question Text */
+      question_text?: string | null;
+      /** Options */
+      options?: components["schemas"]["UpdateQuestionDraftOption"][] | null;
+      /** Explanation */
+      explanation?: string | null;
+      /** Difficulty */
+      difficulty?: number | null;
+      /** Is Active */
+      is_active?: boolean | null;
+    };
+    /**
      * MicrocontentCreateRequest
      * @description Teacher payload to author a new microcontent.
      */
@@ -1594,6 +1765,10 @@ export interface components {
        * @default 180
        */
       estimated_duration_seconds?: number;
+      /** Video Url */
+      video_url?: string | null;
+      /** Video Duration Seconds */
+      video_duration_seconds?: number | null;
       /**
        * Is Published
        * @default false
@@ -1602,7 +1777,7 @@ export interface components {
     };
     /**
      * MicrocontentDetailResponse
-     * @description Detailed microcontent response for student lesson reader.
+     * @description Detailed microcontent response for student lesson reader and teacher preview.
      */
     MicrocontentDetailResponse: {
       /**
@@ -1638,6 +1813,7 @@ export interface components {
       content_body: {
         [key: string]: unknown;
       };
+      video_embed?: components["schemas"]["VideoEmbedMetadata"] | null;
       /** Estimated Duration Seconds */
       estimated_duration_seconds: number;
       /** Is Published */
@@ -1670,6 +1846,8 @@ export interface components {
       knowledge_component_id: string;
       /** Knowledge Component Name */
       knowledge_component_name: string;
+      /** Course Id */
+      course_id?: string | null;
       /** Unit Title */
       unit_title?: string | null;
       /** Course Name */
@@ -1680,6 +1858,11 @@ export interface components {
       content_type: string;
       /** Estimated Duration Seconds */
       estimated_duration_seconds: number;
+      /**
+       * Has Video
+       * @default false
+       */
+      has_video?: boolean;
       /** Is Published */
       is_published: boolean;
       /**
@@ -1712,9 +1895,11 @@ export interface components {
     };
     /**
      * MicrocontentUpdateRequest
-     * @description Teacher payload to edit microcontent draft.
+     * @description Teacher payload to edit an authored microcontent.
      */
     MicrocontentUpdateRequest: {
+      /** Knowledge Component Id */
+      knowledge_component_id?: string | null;
       /** Title */
       title?: string | null;
       /** Content Type */
@@ -1725,6 +1910,10 @@ export interface components {
       } | null;
       /** Estimated Duration Seconds */
       estimated_duration_seconds?: number | null;
+      /** Video Url */
+      video_url?: string | null;
+      /** Video Duration Seconds */
+      video_duration_seconds?: number | null;
       /** Is Published */
       is_published?: boolean | null;
     };
@@ -2018,6 +2207,8 @@ export interface components {
       policy_version?: string | null;
       /** Model Version */
       model_version?: string | null;
+      /** Predicted Forgetting Time Seconds */
+      predicted_forgetting_time_seconds?: number | null;
       /**
        * Created At
        * Format: date-time
@@ -3019,10 +3210,20 @@ export interface components {
        */
       microcontents_count?: number;
       /**
+       * Published Microcontents Count
+       * @default 0
+       */
+      published_microcontents_count?: number;
+      /**
        * Questions Count
        * @default 0
        */
       questions_count?: number;
+      /**
+       * Published Activities Count
+       * @default 0
+       */
+      published_activities_count?: number;
     };
     /**
      * TeacherKCObservedMetrics
@@ -3248,6 +3449,8 @@ export interface components {
       top_error_questions?: components["schemas"]["TeacherQuestionErrorMetric"][];
       /** Score Distribution */
       score_distribution?: components["schemas"]["ScoreDistributionBucket"][];
+      /** Activity Type Breakdown */
+      activity_type_breakdown?: components["schemas"]["ActivityTypeBreakdownItem"][];
       observed_summary?: components["schemas"]["TeacherObservedSummary"];
       predictive_summary?: components["schemas"]["TeacherPredictiveSummary"];
       adaptive_cycle?: components["schemas"]["AdaptiveCycleSummary"];
@@ -3641,6 +3844,27 @@ export interface components {
       kcs?: components["schemas"]["TeacherKCDetailItem"][];
     };
     /**
+     * TextGenerationRequest
+     * @description Teacher payload for inline question generation from pasted curriculum text.
+     */
+    TextGenerationRequest: {
+      /** Knowledge Component Id */
+      knowledge_component_id: string;
+      /** Course Id */
+      course_id?: string | null;
+      /** Source Text */
+      source_text: string;
+      /**
+       * Question Count
+       * @default 5
+       */
+      question_count?: number;
+      /** Difficulty */
+      difficulty?: number | null;
+      /** Instructions */
+      instructions?: string | null;
+    };
+    /**
      * TopRecommendedKCItem
      * @description Knowledge Component ranked by adaptive recommendation frequency.
      */
@@ -3788,6 +4012,21 @@ export interface components {
       input?: unknown;
       /** Context */
       ctx?: Record<string, never>;
+    };
+    /**
+     * VideoEmbedMetadata
+     * @description Sanitized optional short-video embed stored inside microcontent content_body.
+     */
+    VideoEmbedMetadata: {
+      /** Url */
+      url: string;
+      /**
+       * Provider
+       * @enum {string}
+       */
+      provider: "youtube" | "vimeo";
+      /** Duration Seconds */
+      duration_seconds?: number | null;
     };
   };
   responses: never;
@@ -4251,6 +4490,74 @@ export interface operations {
     };
   };
   /**
+   * Extraer texto en memoria desde PDF/PPTX y generar borradores IA en línea
+   * @description Process an uploaded PDF/PPTX strictly in memory, discard binary bytes, and persist AI drafts.
+   */
+  create_generation_job_from_file_api_v1_content_generation_jobs_from_file_post: {
+    parameters: {
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "multipart/form-data": components["schemas"]["Body_create_generation_job_from_file_api_v1_content_generation_jobs_from_file_post"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["InlineGenerationJobResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Generar borradores IA en línea a partir de texto curricular pegado por el docente
+   * @description Generate AI question drafts directly from teacher-provided curriculum text.
+   */
+  create_generation_job_from_text_api_v1_content_generation_jobs_from_text_post: {
+    parameters: {
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["TextGenerationRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["InlineGenerationJobResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
    * Consultar estado y telemetría de un trabajo de generación
    * @description Fetch status and metadata for a generation job, strictly isolated by tenant.
    */
@@ -4384,6 +4691,77 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["CanonicalQuestionItem"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Crear manualmente una pregunta canónica en el banco del curso
+   * @description Allow an authorized teacher to author and publish a canonical question directly.
+   */
+  create_manual_question_api_v1_content_generation_questions_post: {
+    parameters: {
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ManualQuestionCreateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["CanonicalQuestionItem"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Editar una pregunta canónica existente del banco docente
+   * @description Allow an authorized teacher to update text, options, explanation, KC, or difficulty of a canonical question.
+   */
+  update_canonical_question_api_v1_content_generation_questions__question_id__patch: {
+    parameters: {
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+      path: {
+        question_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ManualQuestionUpdateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CanonicalQuestionItem"];
         };
       };
       /** @description Validation Error */
@@ -4592,8 +4970,8 @@ export interface operations {
     };
   };
   /**
-   * Listar microcontenidos del tenant con filtros curriculares
-   * @description List microcontents in the teacher's tenant.
+   * Listar microcontenidos autorizados con filtros curriculares
+   * @description List microcontents scoped strictly to the user's authorized courses and visibility.
    */
   list_microcontents_api_v1_microcontents_get: {
     parameters: {
@@ -4604,6 +4982,8 @@ export interface operations {
         unit_id?: string | null;
         /** @description Filtrar por KC */
         kc_id?: string | null;
+        /** @description Filtrar por estado de publicación */
+        is_published?: boolean | null;
       };
       header?: {
         Authorization?: string | null;
@@ -4630,7 +5010,7 @@ export interface operations {
   };
   /**
    * Crear borrador de microcontenido
-   * @description Author a new microcontent in draft state.
+   * @description Author a new microcontent in draft or published state for an authorized KC.
    */
   create_microcontent_api_v1_microcontents_post: {
     parameters: {
@@ -4695,8 +5075,8 @@ export interface operations {
     };
   };
   /**
-   * Actualizar borrador de microcontenido
-   * @description Update microcontent fields.
+   * Actualizar microcontenido
+   * @description Update microcontent fields after verifying teacher section authorization.
    */
   update_microcontent_api_v1_microcontents__microcontent_id__patch: {
     parameters: {
@@ -4770,7 +5150,7 @@ export interface operations {
   };
   /**
    * Publicar microcontenido para estudiantes
-   * @description Publish microcontent to enrolled students.
+   * @description Publish microcontent to enrolled students after verifying readiness criteria.
    */
   publish_microcontent_api_v1_microcontents__microcontent_id__publish_post: {
     parameters: {

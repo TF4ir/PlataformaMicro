@@ -7,12 +7,25 @@ without hardcoding commercial vendors or model IDs in business logic.
 import os
 from typing import Any
 
-from app.content_generation.exceptions import UnsupportedProviderError
+from app.content_generation.exceptions import (
+    ContentGenerationError,
+    InvalidProviderConfigurationError,
+    UnsupportedProviderError,
+)
 from app.content_generation.providers.base import QuestionGenerationProvider
 from app.content_generation.providers.mock_provider import (
     MockBehaviorMode,
     MockQuestionGenerationProvider,
 )
+from app.core.config import settings
+
+
+def _is_truthy(val: str | bool | None) -> bool:
+    if isinstance(val, bool):
+        return val
+    if not val:
+        return False
+    return str(val).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def get_llm_provider(
@@ -32,13 +45,30 @@ def get_llm_provider(
 
     Raises:
         UnsupportedProviderError: If the requested provider is unknown or not supported in this milestone.
+        ContentGenerationError: With status 503 (`CONTENT_GENERATION_UNAVAILABLE`) in production
+            if real LLM provider/credentials are missing and mock fallback is not explicitly enabled.
     """
-    env_provider = os.getenv("LLM_PROVIDER") or "mock"
-    env_model = os.getenv("LLM_MODEL_ID") or None
+    env_provider = os.getenv("LLM_PROVIDER") or getattr(settings, "LLM_PROVIDER", "mock") or "mock"
+    env_model = os.getenv("LLM_MODEL_ID") or getattr(settings, "LLM_MODEL_ID", "") or None
     resolved_provider = (provider_name or env_provider).strip().lower()
     resolved_model_id = (model_id or env_model or "").strip() or None
+    is_prod = (os.getenv("ENVIRONMENT") or settings.ENVIRONMENT).strip().lower() == "production"
+    allow_mock_prod = _is_truthy(os.getenv("ALLOW_MOCK_LLM_IN_PRODUCTION")) or bool(
+        getattr(settings, "ALLOW_MOCK_LLM_IN_PRODUCTION", False)
+    )
 
     if resolved_provider == "mock":
+        if is_prod and provider_name is None and not allow_mock_prod:
+            raise ContentGenerationError(
+                message_safe=(
+                    "La generación automática con IA no está configurada para producción. "
+                    "Configura LLM_PROVIDER ('gemini' u 'openai') y su clave de API correspondiente, "
+                    "o crea preguntas manualmente en el banco del curso."
+                ),
+                code="CONTENT_GENERATION_UNAVAILABLE",
+                status_code=503,
+                details={"provider": "mock", "environment": "production"},
+            )
         behavior_mode_val = kwargs.get("behavior_mode", MockBehaviorMode.VALID)
         if isinstance(behavior_mode_val, str):
             behavior_mode = MockBehaviorMode(behavior_mode_val)
@@ -62,20 +92,44 @@ def get_llm_provider(
             GoogleGeminiQuestionGenerationProvider,
         )
 
-        return GoogleGeminiQuestionGenerationProvider(
-            model_id=resolved_model_id,
-            **kwargs,
-        )
+        try:
+            return GoogleGeminiQuestionGenerationProvider(
+                model_id=resolved_model_id,
+                **kwargs,
+            )
+        except InvalidProviderConfigurationError as exc:
+            if is_prod and not allow_mock_prod:
+                raise ContentGenerationError(
+                    message_safe=(
+                        "El proveedor Gemini está seleccionado en producción pero falta la credencial GEMINI_API_KEY."
+                    ),
+                    code="CONTENT_GENERATION_UNAVAILABLE",
+                    status_code=503,
+                    details={"provider": "gemini"},
+                ) from exc
+            raise
 
     if resolved_provider == "openai":
         from app.content_generation.providers.openai_provider import (
             OpenAIQuestionGenerationProvider,
         )
 
-        return OpenAIQuestionGenerationProvider(
-            model_id=resolved_model_id,
-            **kwargs,
-        )
+        try:
+            return OpenAIQuestionGenerationProvider(
+                model_id=resolved_model_id,
+                **kwargs,
+            )
+        except InvalidProviderConfigurationError as exc:
+            if is_prod and not allow_mock_prod:
+                raise ContentGenerationError(
+                    message_safe=(
+                        "El proveedor OpenAI está seleccionado en producción pero falta la credencial OPENAI_API_KEY."
+                    ),
+                    code="CONTENT_GENERATION_UNAVAILABLE",
+                    status_code=503,
+                    details={"provider": "openai"},
+                ) from exc
+            raise
 
     raise UnsupportedProviderError(
         f"El proveedor LLM '{resolved_provider}' no está implementado o no está configurado en este entorno.",

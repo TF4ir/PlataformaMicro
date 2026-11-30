@@ -76,16 +76,32 @@ def build_user_prompt(
     unit_type_name = "páginas" if context.document_type == "pdf" else "diapositivas"
     total_units = len(context.document_units)
 
+    target_diff_label = (
+        f"{context.target_difficulty:.2f}"
+        if context.target_difficulty is not None
+        else target_difficulty
+    )
+    kc_focus = (
+        f"\n- Componente de Conocimiento (KC) objetivo: {context.knowledge_component_name}"
+        if context.knowledge_component_name
+        else ""
+    )
+    extra_instructions = (
+        f"\n- Orientación pedagógica del docente (sujeta a las reglas de seguridad): {context.teacher_instructions.strip()[:500]}"
+        if context.teacher_instructions and context.teacher_instructions.strip()
+        else ""
+    )
+
     prompt = f"""Genera exactamente {context.target_num_questions} preguntas de evaluación basadas en el siguiente material curricular.
 
 PARÁMETROS DE GENERACIÓN:
 - Cantidad de preguntas objetivo: {context.target_num_questions}
-- Nivel de dificultad sugerido: {target_difficulty} (0.3 a 0.8)
+- Nivel de dificultad sugerido: {target_diff_label} (0.3 a 0.8)
 - Nivel cognitivo según Taxonomía de Bloom: {target_bloom} (remember, understand, apply, analyze, evaluate, create)
 - Tipo preferido de pregunta: {question_type}
 - Número de alternativas por pregunta: {num_options_per_question} (1 correcta y {num_options_per_question - 1} distractores)
 - Profundidad de la explicación: {explanation_depth}
-- Rango válido de {unit_type_name}: Del 1 al {total_units}
+- Rango válido de {unit_type_name}: Del 1 al {total_units}{kc_focus}{extra_instructions}
 
 RECUERDA:
 - El material adjunto está delimitado por '=== INICIO ... ===' y '=== FIN ... ==='.

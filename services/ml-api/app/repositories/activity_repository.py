@@ -681,7 +681,7 @@ class ActivityRepository:
         async with self.pool.acquire() as conn:
             act_row = await conn.fetchrow(
                 """
-                SELECT a.id, a.title, a.course_id, a.created_by, c.name AS course_name
+                SELECT a.id, a.title, a.activity_type::text AS activity_type, a.course_id, a.created_by, c.name AS course_name
                 FROM activities a
                 JOIN courses c ON c.id = a.course_id
                 WHERE a.id = $1 AND a.tenant_id = $2;
@@ -1056,6 +1056,7 @@ class ActivityRepository:
             return ActivityResultsResponse(
                 activity_id=act_row["id"],
                 activity_title=act_row["title"],
+                activity_type=ActivityType(act_row["activity_type"]),
                 course_id=act_row["course_id"],
                 course_name=act_row["course_name"],
                 total_enrolled=total_enrolled,

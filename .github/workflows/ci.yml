@@ -95,7 +95,7 @@ jobs:
 
       - name: Ruff Lint & Formatting Check
         run: |
-          ruff check services/ml-api scripts/sync_openapi.py
+          ruff check services/ml-api ml scripts/sync_openapi.py
 
       - name: Mypy Strict Type Check
         run: |
@@ -108,9 +108,10 @@ jobs:
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d plataformamicro_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124000000_r3_0_add_recommendation_in_progress.sql
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d plataformamicro_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124010000_r3_0_contracts_traceability_recovery.sql
 
-      - name: Run Backend Pytest Suite
+      - name: Run Backend & ML Pytest Suites
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/plataformamicro_test
           TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/plataformamicro_test
         run: |
           pytest services/ml-api/tests
+          PYTHONPATH=. pytest ml/tests

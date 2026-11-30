@@ -8,6 +8,7 @@ the canonical predictions table.
 
 from __future__ import annotations
 
+import json
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -20,7 +21,11 @@ from app.prediction.history_builder import (
     UnifiedHistoryBuilder,
 )
 from app.prediction.kc_reference_resolver import KCReferenceResolver
-from app.prediction.model_registry import RetentionModelRegistry
+from app.prediction.model_registry import (
+    CalibratedDAS3HModel,
+    ModelArtifactMetadata,
+    RetentionModelRegistry,
+)
 from app.schemas.prediction import (
     HorizonPrediction,
     KCRetentionPrediction,
@@ -41,6 +46,18 @@ def _categorize_risk(recall_prob: float) -> RiskLevelEnum:
     elif recall_prob >= 0.45:
         return RiskLevelEnum.HIGH
     return RiskLevelEnum.CRITICAL
+
+
+def _format_canonical_model_version(
+    metadata: ModelArtifactMetadata | None,
+    fallback_version: str | None = None,
+) -> str:
+    """Return canonical version tag (e.g. 'calibrated-das3h-2.0.0') for lineage tracking."""
+    arch = (metadata.architecture if metadata else "").strip().lower()
+    ver = (metadata.model_version if metadata else None) or fallback_version or "1.0.0"
+    if arch == "calibrated_das3h" and not ver.startswith("calibrated-das3h-"):
+        return f"calibrated-das3h-{ver}"
+    return ver
 
 
 class RetentionInferenceService:
@@ -91,8 +108,9 @@ class RetentionInferenceService:
         for kc_id, summary in histories.items():
             total_interactions = summary.total_exposures + summary.total_retrieval_attempts
 
-            # Check cold-start condition per KC
-            if total_interactions < 3:
+            # Cold-start gate requires >= 3 empirical retrieval attempts (answer_events).
+            # Passive content exposures alone cannot bypass COLD_START.
+            if summary.total_retrieval_attempts < 3:
                 kc_status = ModelAvailabilityStatus.COLD_START
             else:
                 kc_status = global_status
@@ -143,9 +161,16 @@ class RetentionInferenceService:
                         "estimated_risk": round(max(0.0, min(1.0, risk_current)), 3),
                         "risk_level": _categorize_risk(p_current).value,
                         "input_event_cutoff": cutoff_time,
-                        "prediction_status": "degraded_fallback",
+                        "prediction_status": (
+                            "insufficient_history"
+                            if kc_status == ModelAvailabilityStatus.COLD_START
+                            else "degraded_fallback"
+                        ),
                         "predicted_forgetting_time_seconds": None,
                         "tau_threshold": round(max(0.0, min(1.0, effective_tau)), 3),
+                        "model_name": None,
+                        "canonical_model_version": None,
+                        "metrics": None,
                     }
                 )
 
@@ -162,33 +187,52 @@ class RetentionInferenceService:
                 )
                 continue
 
-            # Standardized KC difficulty logit reference
-            KCReferenceResolver.resolve_reference_difficulty_logit(summary.kc_difficulty_prior)
+            # Standardized KC difficulty logit reference & optional course decay key (stateless inference)
+            kc_diff_logit = KCReferenceResolver.resolve_reference_difficulty_logit(summary.kc_difficulty_prior)
+            course_key = str(summary.course_id) if summary.course_id is not None else None
 
-            # Fit model on student KC history if needed
-            model.fit(summary.interaction_events)
-
-            # Predict current retention (delta = 0)
-            p_now = model.predict_retention(
-                student_id=str(student_id),
-                kc_id=str(kc_id),
-                delta_seconds=0.0,
-                history=summary.interaction_events,
-                reference_time=cutoff_time,
-            )
+            if isinstance(model, CalibratedDAS3HModel):
+                p_now = model.predict_retention(
+                    student_id=str(student_id),
+                    kc_id=str(kc_id),
+                    delta_seconds=0.0,
+                    history=summary.interaction_events,
+                    reference_time=cutoff_time,
+                    kc_difficulty_logit=kc_diff_logit,
+                    course_key=course_key,
+                )
+            else:
+                p_now = model.predict_retention(
+                    student_id=str(student_id),
+                    kc_id=str(kc_id),
+                    delta_seconds=0.0,
+                    history=summary.interaction_events,
+                    reference_time=cutoff_time,
+                )
             p_now = float(max(0.01, min(0.99, p_now)))
             risk_now = round(1.0 - p_now, 4)
 
             # Projections across horizons
             horizon_items: list[HorizonPrediction] = []
             for h in sorted(horizons_hours):
-                p_h = model.predict_retention(
-                    student_id=str(student_id),
-                    kc_id=str(kc_id),
-                    delta_seconds=h * 3600.0,
-                    history=summary.interaction_events,
-                    reference_time=cutoff_time,
-                )
+                if isinstance(model, CalibratedDAS3HModel):
+                    p_h = model.predict_retention(
+                        student_id=str(student_id),
+                        kc_id=str(kc_id),
+                        delta_seconds=h * 3600.0,
+                        history=summary.interaction_events,
+                        reference_time=cutoff_time,
+                        kc_difficulty_logit=kc_diff_logit,
+                        course_key=course_key,
+                    )
+                else:
+                    p_h = model.predict_retention(
+                        student_id=str(student_id),
+                        kc_id=str(kc_id),
+                        delta_seconds=h * 3600.0,
+                        history=summary.interaction_events,
+                        reference_time=cutoff_time,
+                    )
                 p_h = float(max(0.01, min(0.99, p_h)))
                 risk_h = round(1.0 - p_h, 4)
                 horizon_items.append(
@@ -201,13 +245,24 @@ class RetentionInferenceService:
                 )
 
             # Critical forgetting time (delta where P <= tau)
-            t_crit_sec = model.predict_forgetting_time(
-                student_id=str(student_id),
-                kc_id=str(kc_id),
-                tau=effective_tau,
-                history=summary.interaction_events,
-                reference_time=cutoff_time,
-            )
+            if isinstance(model, CalibratedDAS3HModel):
+                t_crit_sec = model.predict_forgetting_time(
+                    student_id=str(student_id),
+                    kc_id=str(kc_id),
+                    tau=effective_tau,
+                    history=summary.interaction_events,
+                    reference_time=cutoff_time,
+                    kc_difficulty_logit=kc_diff_logit,
+                    course_key=course_key,
+                )
+            else:
+                t_crit_sec = model.predict_forgetting_time(
+                    student_id=str(student_id),
+                    kc_id=str(kc_id),
+                    tau=effective_tau,
+                    history=summary.interaction_events,
+                    reference_time=cutoff_time,
+                )
 
             t_crit_days: float | None = None
             review_time: datetime | None = None
@@ -222,6 +277,8 @@ class RetentionInferenceService:
                     review_window_sec = t_crit_sec * 0.85
                     review_time = cutoff_time + timedelta(seconds=review_window_sec)
 
+            pred_id = uuid.uuid4() if persist_predictions else None
+            canonical_version = _format_canonical_model_version(metadata, model.version)
             pred_item = KCRetentionPrediction(
                 knowledge_component_id=kc_id,
                 knowledge_component_name=summary.knowledge_component_name,
@@ -233,6 +290,8 @@ class RetentionInferenceService:
                 tau_threshold=effective_tau,
                 model_name=metadata.model_name if metadata else model.name,
                 model_version=metadata.model_version if metadata else model.version,
+                canonical_model_version=canonical_version,
+                prediction_id=pred_id,
                 availability_status=kc_status,
                 horizons=horizon_items,
                 input_event_cutoff=cutoff_time,
@@ -250,9 +309,18 @@ class RetentionInferenceService:
                     p_primary = h_item.predicted_recall_probability
                     break
 
+            pred_status_db = (
+                "valid"
+                if kc_status
+                in (
+                    ModelAvailabilityStatus.EMPIRICAL_MODEL_READY,
+                    ModelAvailabilityStatus.SYNTHETIC_TEST_MODE,
+                )
+                else "degraded_fallback"
+            )
             prediction_inserts.append(
                 {
-                    "id": uuid.uuid4(),
+                    "id": pred_id or uuid.uuid4(),
                     "tenant_id": tenant_id,
                     "student_id": student_id,
                     "knowledge_component_id": kc_id,
@@ -261,9 +329,12 @@ class RetentionInferenceService:
                     "estimated_risk": round(max(0.0, min(1.0, 1.0 - p_primary)), 3),
                     "risk_level": _categorize_risk(p_primary).value,
                     "input_event_cutoff": cutoff_time,
-                    "prediction_status": "valid" if kc_status == ModelAvailabilityStatus.EMPIRICAL_MODEL_READY else "degraded_fallback",
+                    "prediction_status": pred_status_db,
                     "predicted_forgetting_time_seconds": t_crit_sec,
                     "tau_threshold": round(max(0.0, min(1.0, effective_tau)), 3),
+                    "model_name": metadata.model_name if metadata else model.name,
+                    "canonical_model_version": canonical_version,
+                    "metrics": metadata.evaluation_metrics if metadata else {},
                 }
             )
 
@@ -298,28 +369,77 @@ class RetentionInferenceService:
             audit_note=audit_msg,
         )
 
+    async def _resolve_or_register_model_version_id(
+        self,
+        conn: asyncpg.Connection,
+        model_name: str,
+        canonical_version: str,
+        metrics: dict[str, Any] | None = None,
+    ) -> uuid.UUID | None:
+        """Look up or register the active model_versions row without failing read-only workers."""
+        try:
+            existing_id = await conn.fetchval(
+                "SELECT id FROM model_versions WHERE version = $1 LIMIT 1;",
+                canonical_version,
+            )
+            if existing_id is not None:
+                return uuid.UUID(str(existing_id))
+
+            inserted_id = await conn.fetchval(
+                """
+                INSERT INTO model_versions (
+                    model_name, version, artifact_uri, metrics, is_active
+                ) VALUES ($1, $2, $3, $4::jsonb, true)
+                ON CONFLICT (version) DO UPDATE
+                SET is_active = EXCLUDED.is_active
+                RETURNING id;
+                """,
+                model_name,
+                canonical_version,
+                "ml/artifacts/active_model",
+                json.dumps(metrics or {}),
+            )
+            return uuid.UUID(str(inserted_id)) if inserted_id is not None else None
+        except (asyncpg.PostgresError, OSError) as exc:
+            logger.debug("Skipping model_versions registration under restricted DB privileges: %s", exc)
+            return None
+
     async def _persist_predictions_batch(
         self,
         pool: asyncpg.Pool,
         records: list[dict[str, Any]],
     ) -> None:
-        """Insert prediction records into PostgreSQL predictions table."""
+        """Insert prediction records into PostgreSQL predictions table with model_version_id lineage."""
+        version_cache: dict[str, uuid.UUID | None] = {}
         async with pool.acquire() as conn:
             for r in records:
                 try:
+                    mv_id: uuid.UUID | None = None
+                    canonical_ver = r.get("canonical_model_version")
+                    if isinstance(canonical_ver, str) and canonical_ver:
+                        if canonical_ver not in version_cache:
+                            version_cache[canonical_ver] = await self._resolve_or_register_model_version_id(
+                                conn=conn,
+                                model_name=str(r.get("model_name") or "Calibrated-DAS3H"),
+                                canonical_version=canonical_ver,
+                                metrics=r.get("metrics"),
+                            )
+                        mv_id = version_cache[canonical_ver]
+
                     await conn.execute(
                         """
                         INSERT INTO predictions (
                             id, tenant_id, student_id, knowledge_component_id,
-                            prediction_horizon_hours, predicted_recall_probability,
+                            model_version_id, prediction_horizon_hours, predicted_recall_probability,
                             estimated_risk, risk_level, input_event_cutoff,
                             prediction_status, predicted_forgetting_time_seconds, tau_threshold
-                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::risk_level_enum, $9, $10::prediction_status_enum, $11, $12)
+                        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::risk_level_enum, $10, $11::prediction_status_enum, $12, $13)
                         """,
                         r["id"],
                         r["tenant_id"],
                         r["student_id"],
                         r["knowledge_component_id"],
+                        mv_id,
                         r["prediction_horizon_hours"],
                         r["predicted_recall_probability"],
                         r["estimated_risk"],

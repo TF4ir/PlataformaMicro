@@ -19,6 +19,7 @@ from typing import Any
 import asyncpg
 
 from app.core.config import settings
+from app.prediction.model_registry import RetentionModelRegistry
 from app.schemas.adaptation import (
     AdaptationEvaluationResponse,
     EvaluationResultItem,
@@ -189,14 +190,17 @@ class AdaptationEngine:
                         )
                         continue
 
-                elif pred.availability_status == ModelAvailabilityStatus.INSUFFICIENT_EMPIRICAL_DATA:
-                    # In production without empirical model: fallback
+                elif pred.availability_status in (
+                    ModelAvailabilityStatus.INSUFFICIENT_EMPIRICAL_DATA,
+                    ModelAvailabilityStatus.MODEL_UNAVAILABLE,
+                ):
+                    # Missing/uncalibrated artifact in production: deterministic fallback
                     needs_review = True
                     selection_method = RecommendationMethodEnum.RULE_BASED_FALLBACK
                     decision_reason = "Repaso preventivo programado según calendario canónico de refuerzo."
 
                 else:
-                    # Model prediction available: check threshold crossing
+                    # Active predictive model available (EMPIRICAL_MODEL_READY or SYNTHETIC_TEST_MODE)
                     if pred.current_recall_probability <= effective_tau:
                         needs_review = True
                         decision_reason = f"Probabilidad actual ({pred.current_recall_probability:.2f}) se encuentra en o por debajo del umbral de consolidación ({effective_tau:.2f})."
@@ -209,6 +213,9 @@ class AdaptationEngine:
                                 knowledge_component_id=kc_id,
                                 knowledge_component_name=kc_name,
                                 decision="retention_sufficient",
+                                selection_method=selection_method,
+                                model_version=pred.canonical_model_version or pred.model_version,
+                                predicted_forgetting_time_seconds=pred.predicted_forgetting_time_seconds,
                                 reason=f"Retención estimada ({pred.current_recall_probability:.2f}) confortable por encima del umbral.",
                             )
                         )
@@ -300,23 +307,44 @@ class AdaptationEngine:
                     kc_id=kc_id,
                 )
 
+                resolved_prediction_id: uuid.UUID | None = None
+                if pred.prediction_id is not None:
+                    resolved_prediction_id = await conn.fetchval(
+                        "SELECT id FROM predictions WHERE id = $1 LIMIT 1;",
+                        pred.prediction_id,
+                    )
+                if resolved_prediction_id is None:
+                    resolved_prediction_id = await conn.fetchval(
+                        """
+                        SELECT id
+                        FROM predictions
+                        WHERE student_id = $1 AND knowledge_component_id = $2 AND tenant_id = $3
+                        ORDER BY created_at DESC
+                        LIMIT 1;
+                        """,
+                        student_id,
+                        kc_id,
+                        tenant_id,
+                    )
+
                 await conn.execute(
                     """
                     INSERT INTO recommendations (
-                        id, tenant_id, student_id, knowledge_component_id,
+                        id, tenant_id, prediction_id, student_id, knowledge_component_id,
                         microcontent_id, selection_method, decision_reason,
                         status, policy_name, policy_version, scheduled_for,
                         cooldown_until, expires_at, idempotency_key, requires_quiz,
                         linked_activity_id, created_at
                     ) VALUES (
-                        $1, $2, $3, $4,
-                        $5, $6::recommendation_method_enum, $7,
-                        'pending'::recommendation_status_enum, $8, $9, $10,
-                        $11, $12, $13, $14, $15, $16
+                        $1, $2, $3, $4, $5,
+                        $6, $7::recommendation_method_enum, $8,
+                        'pending'::recommendation_status_enum, $9, $10, $11,
+                        $12, $13, $14, $15, $16, $17
                     )
                     """,
                     rec_id,
                     tenant_id,
+                    resolved_prediction_id,
                     student_id,
                     kc_id,
                     microcontent["id"],
@@ -334,12 +362,20 @@ class AdaptationEngine:
                 )
 
                 created_count += 1
+                model_ver_label = (
+                    pred.canonical_model_version or pred.model_version
+                    if selection_method == RecommendationMethodEnum.PREDICTIVE_MODEL
+                    else None
+                )
                 decisions.append(
                     EvaluationResultItem(
                         knowledge_component_id=kc_id,
                         knowledge_component_name=kc_name,
                         decision="recommended",
                         recommendation_id=rec_id,
+                        selection_method=selection_method,
+                        model_version=model_ver_label,
+                        predicted_forgetting_time_seconds=pred.predicted_forgetting_time_seconds,
                         reason=decision_reason,
                     )
                 )
@@ -381,6 +417,7 @@ class AdaptationEngine:
                     r.policy_version,
                     mv.version AS model_version,
                     p.predicted_recall_probability::float AS current_p,
+                    p.predicted_forgetting_time_seconds::float AS predicted_forgetting_time_seconds,
                     (p.predicted_forgetting_time_seconds / 86400.0)::float AS decay_days,
                     p.prediction_status::text AS avail_status,
                     COALESCE(sks.total_interactions, 0) AS total_interactions,
@@ -433,6 +470,16 @@ class AdaptationEngine:
                     p_recall=r["current_p"],
                     total_interactions=r["total_interactions"],
                 )
+                resolved_mv = r["model_version"]
+                if resolved_mv is None and r["selection_method"] == "predictive_model":
+                    _m, _meta, _st = RetentionModelRegistry().get_active_model()
+                    if _meta is not None:
+                        arch = (_meta.architecture or "").strip().lower()
+                        resolved_mv = (
+                            f"calibrated-das3h-{_meta.model_version}"
+                            if arch == "calibrated_das3h"
+                            else _meta.model_version
+                        )
 
                 results.append(
                     RecommendationItemResponse(
@@ -455,7 +502,8 @@ class AdaptationEngine:
                         requires_quiz=req_quiz,
                         linked_activity_id=linked_act,
                         policy_version=r["policy_version"] or self.policy_version,
-                        model_version=r["model_version"],
+                        model_version=resolved_mv,
+                        predicted_forgetting_time_seconds=r["predicted_forgetting_time_seconds"],
                         created_at=r["created_at"],
                         started_at=r["started_at"],
                         scheduled_for=r["scheduled_for"],

@@ -212,5 +212,212 @@ class ExtendedDAS3HModel(CanonicalDAS3HModel):
         return _sigmoid(logit)
 
 
+class CalibratedDAS3HModel(TemporalRetentionModel):
+    """Stateless, behaviorally coherent Calibrated-DAS3H model (v2.0.0).
+
+    Fixes R4.1A structural defects:
+    1. Strictly stateless inference (no per-KC `fit()` mutation on cached instances).
+    2. Non-positive failure weights (`beta_w <= 0`, `w_failure_log <= 0`) and
+       success-anchored decay clock so errors never raise retention.
+    3. Explicit spaced-session term (`spaced_successes`, gap >= 12h) and spacing-attenuated
+       continuous decay so spaced practice yields >= retention than massed cramming.
+    4. Incorporates `KCReferenceResolver` difficulty logit (`kc_difficulty_logit`),
+       agnostic `course_decay_overrides`, and post-hoc Platt scaling (`platt_a`, `platt_b`).
+    """
+
+    def __init__(
+        self,
+        intercept: float = 0.0,
+        alpha_weights: Sequence[float] | None = None,
+        beta_weights: Sequence[float] | None = None,
+        w_success_log: float = 0.45,
+        w_failure_log: float = -0.50,
+        w_spaced: float = 0.65,
+        decay_gamma: float = 0.28,
+        spacing_stability_gain: float = 0.40,
+        w_kc_diff: float = 0.70,
+        platt_a: float = 1.0,
+        platt_b: float = 0.0,
+        course_decay_overrides: dict[str, float] | None = None,
+        version: str = "calibrated-das3h-2.0.0",
+    ) -> None:
+        super().__init__(name="Calibrated-DAS3H", version=version)
+        self.intercept = float(intercept)
+        self.alpha_weights = (
+            [float(x) for x in alpha_weights]
+            if alpha_weights is not None
+            else [0.18, 0.15, 0.12, 0.09, 0.06]
+        )
+        self.beta_weights = (
+            [float(x) for x in beta_weights]
+            if beta_weights is not None
+            else [-0.15, -0.15, -0.15, -0.15, -0.15]
+        )
+        self.w_success_log = float(w_success_log)
+        self.w_failure_log = float(w_failure_log)
+        self.w_spaced = float(w_spaced)
+        self.decay_gamma = float(decay_gamma)
+        self.spacing_stability_gain = float(spacing_stability_gain)
+        self.w_kc_diff = float(w_kc_diff)
+        self.platt_a = float(platt_a)
+        self.platt_b = float(platt_b)
+        self.course_decay_overrides: dict[str, float] = dict(course_decay_overrides or {})
+
+    @property
+    def supports_time_decay(self) -> bool:
+        return True
+
+    def fit(self, interactions: Sequence[StudentInteractionEvent]) -> CalibratedDAS3HModel:
+        """Stateless frozen model: inference does not mutate weights at request time."""
+        return self
+
+    def _compute_raw_logit(
+        self,
+        kc_id: str,
+        delta_seconds: float,
+        history: Sequence[StudentInteractionEvent],
+        reference_time: datetime,
+        kc_difficulty_logit: float = 0.0,
+        course_key: str | None = None,
+    ) -> float:
+        kc_history = [
+            ev
+            for ev in history
+            if ev.kc_id == kc_id and ev.event_timestamp < reference_time
+        ]
+        kc_history.sort(key=lambda e: e.event_timestamp)
+
+        counts = extract_das3h_window_features(kc_history, reference_time, delta_seconds)
+
+        # Count distinct spaced successful sessions (gap >= 12h) and last success timestamp
+        spaced_successes = 0
+        prev_success_ts: datetime | None = None
+        for ev in kc_history:
+            if ev.is_correct == 1:
+                if (
+                    prev_success_ts is None
+                    or (ev.event_timestamp - prev_success_ts).total_seconds() >= 43200.0
+                ):
+                    spaced_successes += 1
+                prev_success_ts = ev.event_timestamp
+
+        total_s = counts.total_successes
+        total_f = counts.total_failures
+
+        logit = self.intercept - self.w_kc_diff * kc_difficulty_logit
+        logit += self.w_success_log * math.log1p(total_s)
+        logit += self.w_failure_log * math.log1p(total_f)
+        logit += self.w_spaced * math.log1p(spaced_successes)
+
+        for w_idx in range(5):
+            logit += self.alpha_weights[w_idx] * counts.successes[w_idx]
+            logit += self.beta_weights[w_idx] * counts.failures[w_idx]
+
+        # Success-anchored decay clock: failures do not reset forgetting time
+        if prev_success_ts is not None:
+            base_elapsed_sec = max(0.0, (reference_time - prev_success_ts).total_seconds())
+            decay_elapsed_days = (base_elapsed_sec + max(0.0, delta_seconds)) / 86400.0
+        else:
+            decay_elapsed_days = max(0.0, delta_seconds) / 86400.0
+
+        course_mult = (
+            self.course_decay_overrides.get(course_key, 1.0)
+            if course_key is not None
+            else 1.0
+        )
+        extra_spaced = max(0, spaced_successes - 1)
+        effective_gamma = (self.decay_gamma * course_mult) / (
+            1.0 + self.spacing_stability_gain * math.log1p(extra_spaced)
+        )
+        logit -= effective_gamma * math.log1p(decay_elapsed_days)
+        return float(np.clip(logit, -10.0, 10.0))
+
+    def predict_retention(
+        self,
+        student_id: str,
+        kc_id: str,
+        delta_seconds: float,
+        history: Sequence[StudentInteractionEvent],
+        reference_time: datetime | None = None,
+        *,
+        kc_difficulty_logit: float = 0.0,
+        course_key: str | None = None,
+    ) -> float:
+        """Stateless calibrated probability P(R=1 | delta) using Platt scaling."""
+        if reference_time is None:
+            reference_time = (
+                max(ev.event_timestamp for ev in history)
+                if history
+                else datetime.now()
+            )
+        raw_logit = self._compute_raw_logit(
+            kc_id=kc_id,
+            delta_seconds=delta_seconds,
+            history=history,
+            reference_time=reference_time,
+            kc_difficulty_logit=kc_difficulty_logit,
+            course_key=course_key,
+        )
+        cal_logit = float(np.clip(self.platt_a * raw_logit + self.platt_b, -8.0, 8.0))
+        return _sigmoid(cal_logit)
+
+    def predict_forgetting_time(
+        self,
+        student_id: str,
+        kc_id: str,
+        tau: float,
+        history: Sequence[StudentInteractionEvent],
+        reference_time: datetime | None = None,
+        max_horizon_seconds: float = 30 * 86400,
+        tolerance_seconds: float = 60.0,
+        *,
+        kc_difficulty_logit: float = 0.0,
+        course_key: str | None = None,
+    ) -> float | None:
+        """Find earliest future delta_seconds where calibrated P_recall <= tau."""
+        p_0 = self.predict_retention(
+            student_id,
+            kc_id,
+            0.0,
+            history,
+            reference_time,
+            kc_difficulty_logit=kc_difficulty_logit,
+            course_key=course_key,
+        )
+        if p_0 <= tau:
+            return 0.0
+
+        p_max = self.predict_retention(
+            student_id,
+            kc_id,
+            max_horizon_seconds,
+            history,
+            reference_time,
+            kc_difficulty_logit=kc_difficulty_logit,
+            course_key=course_key,
+        )
+        if p_max > tau:
+            return None
+
+        low = 0.0
+        high = max_horizon_seconds
+        while (high - low) > tolerance_seconds:
+            mid = (low + high) / 2.0
+            p_mid = self.predict_retention(
+                student_id,
+                kc_id,
+                mid,
+                history,
+                reference_time,
+                kc_difficulty_logit=kc_difficulty_logit,
+                course_key=course_key,
+            )
+            if p_mid <= tau:
+                high = mid
+            else:
+                low = mid
+        return round(high, 2)
+
+
 # Backward compatibility alias
 DAS3HRetentionModel = ExtendedDAS3HModel
