@@ -22,6 +22,7 @@ const WORKER_FILE = join(OPEN_NEXT_DIR, "worker.js");
 const ASSETS_DIR = join(OPEN_NEXT_DIR, "assets");
 const BUILD_ID_FILE = join(NEXT_DIR, "BUILD_ID");
 const WRANGLER_FILE = join(WEB_DIR, "wrangler.jsonc");
+const ROOT_WRANGLER_FILE = join(REPO_ROOT, "wrangler.jsonc");
 const MANIFEST_FILE = join(OPEN_NEXT_DIR, "release-manifest.json");
 
 // Forbidden sentinels: Insecure write fallbacks or sensitive solution leak functions
@@ -170,6 +171,73 @@ function collectJsFiles(dir) {
     }
   }
   return results;
+}
+
+function deepSortedStringify(value) {
+  if (Array.isArray(value)) {
+    return JSON.stringify(value);
+  }
+  if (value && typeof value === "object") {
+    const sorted = Object.keys(value)
+      .sort()
+      .reduce((acc, key) => {
+        acc[key] = value[key];
+        return acc;
+      }, {});
+    return JSON.stringify(sorted);
+  }
+  return JSON.stringify(value);
+}
+
+function validateWranglerParity(webConfig, errors) {
+  if (!existsSync(ROOT_WRANGLER_FILE)) {
+    errors.push(`Missing root wrangler configuration at ${relative(REPO_ROOT, ROOT_WRANGLER_FILE)}`);
+    return;
+  }
+
+  let rootConfig;
+  try {
+    const rawRootWrangler = readFileSync(ROOT_WRANGLER_FILE, "utf8");
+    rootConfig = JSON.parse(stripJsonComments(rawRootWrangler));
+  } catch (err) {
+    errors.push(`Failed to parse root wrangler.jsonc: ${err.message}`);
+    return;
+  }
+
+  const parityErrors = [];
+  if (rootConfig.name !== webConfig.name) {
+    parityErrors.push(`name differs ('${rootConfig.name}' vs '${webConfig.name}')`);
+  }
+  if (rootConfig.compatibility_date !== webConfig.compatibility_date) {
+    parityErrors.push(
+      `compatibility_date differs ('${rootConfig.compatibility_date}' vs '${webConfig.compatibility_date}')`
+    );
+  }
+  if (
+    deepSortedStringify(rootConfig.compatibility_flags || []) !==
+    deepSortedStringify(webConfig.compatibility_flags || [])
+  ) {
+    parityErrors.push(
+      `compatibility_flags differ (${JSON.stringify(rootConfig.compatibility_flags || [])} vs ${JSON.stringify(
+        webConfig.compatibility_flags || []
+      )})`
+    );
+  }
+  if (deepSortedStringify(rootConfig.vars || {}) !== deepSortedStringify(webConfig.vars || {})) {
+    const rootVars = rootConfig.vars || {};
+    const webVars = webConfig.vars || {};
+    const allVarKeys = new Set([...Object.keys(rootVars), ...Object.keys(webVars)]);
+    const diffKeys = Array.from(allVarKeys).filter((k) => rootVars[k] !== webVars[k]);
+    parityErrors.push(`vars differ for keys [${diffKeys.join(", ")}]`);
+  }
+
+  if (parityErrors.length > 0) {
+    for (const detail of parityErrors) {
+      errors.push(`Wrangler config drift between wrangler.jsonc and apps/web/wrangler.jsonc: ${detail}`);
+    }
+  } else {
+    console.log("  ✓ Parity verified between wrangler.jsonc and apps/web/wrangler.jsonc (name, compatibility_date, compatibility_flags, vars).");
+  }
 }
 
 export function verifyReleaseArtifact(options = {}) {
@@ -326,6 +394,8 @@ export function verifyReleaseArtifact(options = {}) {
       console.log("  ✓ API URL:", apiUrl);
       console.log("  ✓ Supabase URL:", supabaseUrl);
       console.log("  ✓ Anon Key configured, service-role credential strictly absent.");
+
+      validateWranglerParity(wranglerConfig, errors);
     } catch (err) {
       errors.push(`Failed to parse wrangler.jsonc: ${err.message}`);
     }
