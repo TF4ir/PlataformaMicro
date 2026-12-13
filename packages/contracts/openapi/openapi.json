@@ -3146,7 +3146,7 @@
     "/api/v1/health/warmup": {
       "post": {
         "summary": "Warmup",
-        "description": "Warmup endpoint to mitigate blitz.cloud container cold starts.",
+        "description": "Warmup endpoint to mitigate AWS Lambda container cold starts.",
         "operationId": "warmup_api_v1_health_warmup_post",
         "responses": {
           "200": {

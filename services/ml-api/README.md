@@ -11,6 +11,6 @@ Microservicio backend desarrollado en Python 3.11+ y FastAPI para la predicción
 - `app/prediction/`: Interfaces abstractas de modelos (`BaseRetentionModel`), cargador de artefactos y extractor temporal.
 - `app/adaptation/`: Motor de decisiones pedagógicas, umbrales de retención $\tau$ y fallback determinista.
 
-## Mitigación de Arranque en Frío (blitz.cloud)
+## Mitigación de Arranque en Frío (AWS Lambda)
 - Endpoint dedicado `POST /api/v1/health/warmup` para pre-calentar la instancia 10 minutos antes del inicio de clases.
 - Política de degradación elegante: ante timeout (> 5 s) o respuesta `insufficient_history`, se activa `rule_based_fallback`.

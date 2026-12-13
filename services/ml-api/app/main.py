@@ -147,7 +147,7 @@ async def health_check() -> dict[str, str]:
 
 @app.post("/api/v1/health/warmup")
 async def warmup() -> dict[str, str]:
-    """Warmup endpoint to mitigate blitz.cloud container cold starts."""
+    """Warmup endpoint to mitigate AWS Lambda container cold starts."""
     return {"status": "ready", "warmed": "true"}
 
 

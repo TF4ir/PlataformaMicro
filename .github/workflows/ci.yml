@@ -18,20 +18,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
           cache: "pip"
 
       - name: Install backend dependencies for canonical schema extraction
         run: |
           python -m pip install --upgrade pip
-          pip install -e services/ml-api/
+          pip install poetry==2.5.1
+          poetry config virtualenvs.create false
+          poetry install --directory services/ml-api --only main --no-root --no-interaction --no-ansi
 
       - name: Verify zero OpenAPI contract drift
         run: |
-          python3 scripts/sync_openapi.py --check
+          PYTHONPATH=services/ml-api:. python3 scripts/sync_openapi.py --check
 
   frontend:
     name: Frontend Quality & Security Verification
@@ -47,7 +49,7 @@ jobs:
           cache: "npm"
 
       - name: Install dependencies
-        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+        run: npm ci
 
       - name: Static Type Check
         run: npm run type-check
@@ -81,17 +83,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
+      - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
           cache: "pip"
 
       - name: Install backend dependencies & test tooling
         run: |
           python -m pip install --upgrade pip
-          pip install -e services/ml-api/
-          pip install ruff mypy pytest pytest-asyncio
+          pip install poetry==2.5.1
+          poetry config virtualenvs.create false
+          poetry install --directory services/ml-api --with dev -E ml --no-root --no-interaction --no-ansi
 
       - name: Ruff Lint & Formatting Check
         run: |
@@ -113,5 +116,5 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/plataformamicro_test
           TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/plataformamicro_test
         run: |
-          pytest services/ml-api/tests
-          PYTHONPATH=. pytest ml/tests
+          PYTHONPATH=services/ml-api:. pytest services/ml-api/tests
+          PYTHONPATH=services/ml-api:. pytest ml/tests

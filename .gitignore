@@ -23,7 +23,7 @@ Thumbs.db
 # Archivos temporales de sesión local
 RESUMEN_SESION_HOY.md
 *SESION*.md
-plan_desarrollo_recursos_microcontenido_quizzes_notificaciones.md
+/plan_desarrollo_recursos_microcontenido_quizzes_notificaciones.md
 
 # ------------------------------------------------------------------------------
 # 2. Entornos y Secretos (CRÍTICO: Protección de credenciales)
@@ -58,6 +58,8 @@ dist/
 .turbo/
 *.tsbuildinfo
 .vercel/
+.open-next/
+.wrangler/
 
 # ------------------------------------------------------------------------------
 # 4. Python & FastAPI (services/ml-api, ml)
@@ -135,7 +137,7 @@ logs/
 # ------------------------------------------------------------------------------
 # 8. Archivos Archivados, Capturas y Auditoría
 # ------------------------------------------------------------------------------
-archive/
+/archive/
 Capturas/
 *.tar.gz
 *.tgz

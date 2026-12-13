@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   # Base de Datos Relacional y Persistencia Local
   postgres:
@@ -35,7 +33,7 @@ services:
       - PYTHONPATH=/app
       - API_V1_PREFIX=/api/v1
       - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-postgres}
-      - SUPABASE_URL=${SUPABASE_URL:-http://localhost:54321}
+      - SUPABASE_URL=${SUPABASE_URL:-http://host.docker.internal:54321}
       - SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy_anon}
       - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy_service}
       - ADAPTATION_DEFAULT_THRESHOLD=${ADAPTATION_DEFAULT_THRESHOLD:-0.65}
@@ -51,8 +49,11 @@ services:
       - "${ML_API_PORT:-8000}:8000"
     volumes:
       - ./services/ml-api:/app
+      - /app/.venv
       - ./ml:/app/ml:ro
       - ./packages/contracts:/contracts:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -61,36 +62,6 @@ services:
       interval: 15s
       timeout: 5s
       retries: 3
-    networks:
-      - microlearning-net
-
-  # Worker Asíncrono de Generación Curricular (Background Daemon Independiente)
-  ml-worker:
-    build:
-      context: .
-      dockerfile: services/ml-api/Dockerfile
-    container_name: microlearning-ml-worker
-    restart: unless-stopped
-    command: ["python", "-m", "app.content_generation.worker"]
-    environment:
-      - ENVIRONMENT=development
-      - PYTHONPATH=/app
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-postgres}
-      - SUPABASE_URL=${SUPABASE_URL:-http://localhost:54321}
-      - SUPABASE_SERVICE_ROLE_KEY=${SUPABASE_SERVICE_ROLE_KEY:-eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy_service}
-      - LLM_PROVIDER=${LLM_PROVIDER:-mock}
-      - LLM_MODEL_ID=${LLM_MODEL_ID:-}
-      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
-      - LLM_TIMEOUT_SECONDS=${LLM_TIMEOUT_SECONDS:-30.0}
-      - LLM_MAX_RETRIES=${LLM_MAX_RETRIES:-3}
-      - LLM_MAX_OUTPUT_TOKENS=${LLM_MAX_OUTPUT_TOKENS:-4096}
-    volumes:
-      - ./services/ml-api:/app
-      - ./ml:/app/ml:ro
-    depends_on:
-      postgres:
-        condition: service_healthy
     networks:
       - microlearning-net
 

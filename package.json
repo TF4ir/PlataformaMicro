@@ -9,7 +9,6 @@
   "scripts": {
     "postinstall": "node scripts/patch-wrangler-ci.mjs",
     "dev": "npm --prefix apps/web run dev",
-    "dev:web": "npm --prefix apps/web run dev",
     "build": "npm --prefix apps/web run build:cloudflare",
     "build:cloudflare": "npm --prefix apps/web run build:cloudflare",
     "build:web": "npm --prefix apps/web run build",
@@ -22,10 +21,7 @@
     "release:cloudflare:dry-run": "node scripts/release-cloudflare.mjs --dry-run",
     "deploy": "npm --prefix apps/web run deploy",
     "deploy:dry-run": "node scripts/release-cloudflare.mjs --dry-run",
-    "deploy:cloudflare": "node scripts/release-cloudflare.mjs",
-    "deploy:cloudflare:dry-run": "node scripts/release-cloudflare.mjs --dry-run",
     "openapi:check": "python3 scripts/sync_openapi.py --check",
-    "openapi:sync": "python3 scripts/sync_openapi.py",
-    "verify:ui": "python3 scripts/verify-phase1-ui.py"
+    "openapi:sync": "python3 scripts/sync_openapi.py"
   }
 }

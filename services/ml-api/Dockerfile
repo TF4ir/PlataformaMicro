@@ -1,7 +1,7 @@
 # Multi-stage Dockerfile for the FastAPI Predictive & Adaptive Service.
 # Build context MUST be the repository root so that `ml/` is available:
 #   docker build -f services/ml-api/Dockerfile -t nexo-ml-api .
-# Target: linux/amd64 (blitz.cloud, Fly.io, Render, local Docker Compose).
+# Target: linux/amd64 (Docker Compose, Fly.io, Render).
 
 FROM python:3.11-slim AS builder
 
@@ -14,14 +14,15 @@ ENV PYTHONUNBUFFERED=1 \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
-    curl \
     && rm -rf /var/lib/apt/lists/*
 
 COPY services/ml-api/pyproject.toml services/ml-api/poetry.lock* services/ml-api/README.md ./
 RUN pip install --upgrade pip && \
-    pip install poetry && \
+    pip install poetry==2.5.1 && \
     poetry config virtualenvs.in-project true && \
-    poetry install --only main --no-root --no-interaction --no-ansi
+    poetry install --only main --no-root --no-interaction --no-ansi && \
+    rm -rf /app/.venv/lib/python*/site-packages/pip* /app/.venv/lib/python*/site-packages/wheel* && \
+    find /app/.venv -type d -name __pycache__ -exec rm -rf {} +
 
 # Runner stage
 FROM python:3.11-slim AS runner
@@ -50,7 +51,7 @@ USER appuser
 
 EXPOSE 8000
 
-# Healthcheck probe for container orchestrators (blitz.cloud, Fly.io, Render).
+# Healthcheck probe for container orchestrators (Docker Compose, Fly.io, Render).
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD curl -f "http://localhost:${PORT}/api/v1/health" || exit 1
 
