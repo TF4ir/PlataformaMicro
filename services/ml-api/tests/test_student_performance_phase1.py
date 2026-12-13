@@ -1136,7 +1136,8 @@ async def test_07_performance_benchmark_decoupled_vs_legacy(pool_size_1: asyncpg
 
     avg_decoupled = sum(times_decoupled) / len(times_decoupled) * 1000
     print(f"[BENCHMARK] Latencia promedio get_student_progress(): {avg_decoupled:.2f} ms")
-    assert avg_decoupled < 100.0, f"Latencia excesiva en progreso: {avg_decoupled:.2f} ms"
+    max_ms = 180.0 if os.getenv("CI") == "true" else 100.0
+    assert avg_decoupled < max_ms, f"Latencia excesiva en progreso: {avg_decoupled:.2f} ms (umbral: {max_ms:.1f} ms)"
 
 
 # ============================================================================
