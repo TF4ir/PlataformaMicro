@@ -12,6 +12,31 @@ packages/
 supabase/
 scripts/
 .agents/
+deploy/
+
+# Non-runtime subtrees in services/ml-api and ml/
+services/ml-api/tests/
+services/ml-api/docs/
+services/ml-api/scripts/
+ml/tests/
+ml/evaluation/
+ml/datasets/
+ml/notebooks/
+ml/configs/
+ml/AGENTS.md
+
+# Node / Cloudflare / root metadata files
+package.json
+package-lock.json
+.npmrc
+.nvmrc
+.node-version
+wrangler.jsonc
+.wrangler/
+
+# Documentation files (keep services/ml-api/README.md for Poetry package build)
+*.md
+!services/ml-api/README.md
 
 # Python virtualenvs and caches (recursive across all subdirectories)
 **/.venv

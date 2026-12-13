@@ -5,7 +5,7 @@
 #   docker build -f services/ml-api/Dockerfile.lambda -t nexo-ml-api-lambda:local .
 #
 # This image is intentionally separate from `services/ml-api/Dockerfile`, which
-# remains the conventional container used by blitz.cloud / Docker Compose.
+# remains the conventional container used by Docker Compose.
 #
 # Runtime: AWS Lambda Web Adapter 1.1.0 + Uvicorn on port 8000.
 # ==============================================================================
@@ -27,7 +27,9 @@ COPY services/ml-api/pyproject.toml services/ml-api/poetry.lock* services/ml-api
 RUN pip install --upgrade pip && \
     pip install poetry==2.5.1 && \
     poetry config virtualenvs.in-project true && \
-    poetry install --only main --no-root --no-interaction --no-ansi
+    poetry install --only main --no-root --no-interaction --no-ansi && \
+    rm -rf /app/.venv/lib/python*/site-packages/pip* /app/.venv/lib/python*/site-packages/wheel* && \
+    find /app/.venv -type d -name __pycache__ -exec rm -rf {} +
 
 # ------------------------------------------------------------------------------
 # Runtime image. A non-AWS base image is required because the Lambda Web
