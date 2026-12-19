@@ -42,6 +42,7 @@ import {
 } from "@/lib/data-provenance";
 import { mapRetentionBand } from "@/lib/pedagogical-empathy";
 import { formatStudentDateTime } from "@/lib/student-plan";
+import { useStudentReviewAnnouncements } from "@/components/student/review-announcements-provider";
 import {
   buildQuizResultsUrl,
   mapPredictiveDisclaimer,
@@ -49,6 +50,7 @@ import {
 } from "@/lib/student-flow";
 
 export default function StudentProgressPage() {
+  const { isControlGroup } = useStudentReviewAnnouncements();
   const [progressData, setProgressData] =
     useState<StudentProgressDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -504,8 +506,8 @@ export default function StudentProgressPage() {
                     </div>
                   </div>
 
-                  {/* Two Visually Differentiated Columns (No repeated disclaimer text inside each KC) */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {/* Two Visually Differentiated Columns for GE; Observed Only for GC */}
+                  <div className={isControlGroup ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 md:grid-cols-2 gap-3"}>
                     {/* Columna 1: Tu rendimiento observado */}
                     <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
@@ -542,12 +544,14 @@ export default function StudentProgressPage() {
                               : `${kc.observed.totalAnswers} resp.`}
                           </strong>
                         </span>
-                        <span>
-                          Repasos:{" "}
-                          <strong className="text-slate-800">
-                            {kc.observed.completedReviews ?? "—"}
-                          </strong>
-                        </span>
+                        {!isControlGroup && (
+                          <span>
+                            Repasos:{" "}
+                            <strong className="text-slate-800">
+                              {kc.observed.completedReviews ?? "—"}
+                            </strong>
+                          </span>
+                        )}
                         {lastActFormatted && (
                           <span className="text-slate-600">
                             · {lastActFormatted}
@@ -556,36 +560,38 @@ export default function StudentProgressPage() {
                       </div>
                     </div>
 
-                    {/* Columna 2: Estimación de consolidación (modelo predictivo) */}
-                    <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-3.5 flex flex-col justify-between gap-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="text-[11px] font-bold uppercase tracking-wider text-teal-900">
-                          Estimación de consolidación (modelo predictivo)
-                        </h4>
-                        <Badge
-                          variant={bandInfo.variant}
-                          className="text-[10px] shrink-0"
-                        >
-                          {bandInfo.badgeLabel}
-                        </Badge>
-                      </div>
+                    {/* Columna 2: Estimación de consolidación (solo Grupo Experimental) */}
+                    {!isControlGroup && (
+                      <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-3.5 flex flex-col justify-between gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <h4 className="text-[11px] font-bold uppercase tracking-wider text-teal-900">
+                            Estimación de consolidación (modelo predictivo)
+                          </h4>
+                          <Badge
+                            variant={bandInfo.variant}
+                            className="text-[10px] shrink-0"
+                          >
+                            {bandInfo.badgeLabel}
+                          </Badge>
+                        </div>
 
-                      <p className="text-xs text-slate-700 leading-relaxed">
-                        {bandInfo.copy}
-                      </p>
+                        <p className="text-xs text-slate-700 leading-relaxed">
+                          {bandInfo.copy}
+                        </p>
 
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                        <span className="inline-flex items-center gap-1">
-                          <CalendarClock className="w-3 h-3 text-teal-700" />
-                          {estimatedAtFormatted || "Pendiente de evaluación"}
-                        </span>
-                        {kc.predictive.modelVersion && (
-                          <span className="font-mono text-[10px] text-slate-500">
-                            {kc.predictive.modelVersion}
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                          <span className="inline-flex items-center gap-1">
+                            <CalendarClock className="w-3 h-3 text-teal-700" />
+                            {estimatedAtFormatted || "Pendiente de evaluación"}
                           </span>
-                        )}
+                          {kc.predictive.modelVersion && (
+                            <span className="font-mono text-[10px] text-slate-500">
+                              {kc.predictive.modelVersion}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    )}
                   </div>
                 </Card>
               );

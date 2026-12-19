@@ -37,6 +37,7 @@ import {
   resolveResultsAdaptationState,
   saveQuizSubmitContext,
 } from "@/lib/student-flow";
+import { buildRelearningFeedbackCopy } from "@/lib/study-condition";
 
 export default function QuizResultsFeedbackPage() {
   const params = useParams();
@@ -217,6 +218,21 @@ export default function QuizResultsFeedbackPage() {
   const durationText = formatDurationSeconds(
     adaptationState?.durationSeconds ?? null
   );
+  const relearningStatus =
+    results.relearning_status ??
+    (submitContext && "relearning_status" in submitContext
+      ? submitContext.relearning_status
+      : null);
+  const relearningCopy = relearningStatus
+    ? buildRelearningFeedbackCopy({
+        score: scorePercent,
+        criterion: relearningStatus.mastery_criterion_percent,
+        criterionMet: relearningStatus.criterion_met,
+        attemptsUsed: relearningStatus.attempts_used,
+        maxAttempts: relearningStatus.max_attempts,
+        cumulativeSeconds: relearningStatus.cumulative_seconds,
+      })
+    : null;
 
   return (
     <div className="min-h-screen bg-white py-8 px-4 sm:px-6">
@@ -301,6 +317,49 @@ export default function QuizResultsFeedbackPage() {
             )}
           </div>
         </Card>
+
+        {/* BLOQUE 1B: Estado de Reaprendizaje (HE3 — Nelson, criterio >= 80%) */}
+        {relearningStatus && relearningCopy && (
+          <Card
+            className={cn(
+              "rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4",
+              relearningStatus.criterion_met
+                ? "border-emerald-200 bg-emerald-50/70"
+                : "border-amber-200 bg-amber-50/60"
+            )}
+          >
+            <div className="space-y-1">
+              <Badge
+                variant={relearningStatus.criterion_met ? "success" : "warning"}
+                className="text-[10px] font-bold uppercase tracking-wider"
+              >
+                {relearningCopy.badgeLabel}
+              </Badge>
+              <p className="text-sm font-bold text-slate-900">
+                {relearningCopy.headline}
+              </p>
+              <p className="text-xs text-slate-700 leading-relaxed">
+                {relearningCopy.description}
+              </p>
+              <p className="text-[11px] font-medium text-slate-600 pt-0.5">
+                Intentos realizados: {relearningStatus.attempts_used} de{" "}
+                {relearningStatus.max_attempts} · Tiempo acumulado:{" "}
+                {formatDurationSeconds(relearningStatus.cumulative_seconds) ||
+                  `${relearningStatus.cumulative_seconds} s`}
+              </p>
+            </div>
+            {relearningStatus.can_retry && relearningCopy.ctaLabel && (
+              <Button
+                asChild
+                className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs min-h-[44px] px-5 shrink-0"
+              >
+                <Link href={`/quiz/${activityId}?origin=direct`}>
+                  {relearningCopy.ctaLabel}
+                </Link>
+              </Button>
+            )}
+          </Card>
+        )}
 
         {/* BLOQUE 2: Próxima acción única o recuperación */}
         {adaptationState?.needsRecovery && attemptId ? (

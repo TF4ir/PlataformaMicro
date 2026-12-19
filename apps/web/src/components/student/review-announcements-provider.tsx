@@ -19,6 +19,11 @@ import {
   getStudentRecommendations,
   type RecommendationItemResponse,
 } from "@/lib/api/recommendations";
+import {
+  isControlStudyCondition,
+  STUDY_CONDITION_CHANGED_EVENT,
+  type StudyCondition,
+} from "@/lib/study-condition";
 import { useRole } from "@/lib/role-context";
 import {
   buildReviewAnnouncementCopy,
@@ -43,6 +48,8 @@ interface ReviewAnnouncementsContextValue {
   featuredRecommendation: RecommendationItemResponse | null;
   dismissedInSession: boolean;
   isLoading: boolean;
+  studyCondition: StudyCondition;
+  isControlGroup: boolean;
   dismissBanner: () => void;
   refreshRecommendations: () => Promise<void>;
 }
@@ -54,6 +61,8 @@ const ReviewAnnouncementsContext = createContext<ReviewAnnouncementsContextValue
   featuredRecommendation: null,
   dismissedInSession: false,
   isLoading: false,
+  studyCondition: "experimental",
+  isControlGroup: false,
   dismissBanner: () => {},
   refreshRecommendations: async () => {},
 });
@@ -73,8 +82,10 @@ export function ReviewAnnouncementsProvider({
   const [recommendations, setRecommendations] = useState<RecommendationItemResponse[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [dismissedInSession, setDismissedInSession] = useState(false);
+  const [studyCondition, setStudyCondition] = useState<StudyCondition>("experimental");
   const lastFetchedUserIdRef = useRef<string | null>(null);
   const previousPathRef = useRef<string>(pathname);
+  const isControlGroup = isControlStudyCondition(studyCondition);
 
   const isAuthRoute =
     pathname === "/login" ||
@@ -93,7 +104,10 @@ export function ReviewAnnouncementsProvider({
   }, []);
 
   const refreshRecommendations = useCallback(async () => {
-    if (!shouldTrack) {
+    if (!shouldTrack || isControlGroup) {
+      if (isControlGroup) {
+        setRecommendations([]);
+      }
       return;
     }
     setIsLoading(true);
@@ -106,7 +120,28 @@ export function ReviewAnnouncementsProvider({
     } finally {
       setIsLoading(false);
     }
-  }, [shouldTrack]);
+  }, [shouldTrack, isControlGroup]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleStudyCondition = (event: Event) => {
+      const detail = (event as CustomEvent<StudyCondition | undefined>).detail;
+      if (
+        detail === "experimental" ||
+        detail === "control_no_platform" ||
+        detail === "control_static"
+      ) {
+        setStudyCondition(detail);
+        if (isControlStudyCondition(detail)) {
+          setRecommendations([]);
+        }
+      }
+    };
+    window.addEventListener(STUDY_CONDITION_CHANGED_EVENT, handleStudyCondition);
+    return () => {
+      window.removeEventListener(STUDY_CONDITION_CHANGED_EVENT, handleStudyCondition);
+    };
+  }, []);
 
   useEffect(() => {
     if (!shouldTrack) {
@@ -166,6 +201,8 @@ export function ReviewAnnouncementsProvider({
       featuredRecommendation,
       dismissedInSession,
       isLoading,
+      studyCondition,
+      isControlGroup,
       dismissBanner,
       refreshRecommendations,
     }),
@@ -176,6 +213,8 @@ export function ReviewAnnouncementsProvider({
       featuredRecommendation,
       dismissedInSession,
       isLoading,
+      studyCondition,
+      isControlGroup,
       dismissBanner,
       refreshRecommendations,
     ],
@@ -196,6 +235,7 @@ export function StudentReviewAnnouncementBanner() {
     hasInProgress,
     featuredRecommendation,
     dismissedInSession,
+    isControlGroup,
     dismissBanner,
     refreshRecommendations,
   } = useStudentReviewAnnouncements();
@@ -210,13 +250,15 @@ export function StudentReviewAnnouncementBanner() {
   });
 
   const effectiveRole = pathname.startsWith("/teacher") ? "teacher" : role;
-  const visible = shouldShowReviewAnnouncementBanner({
-    pathname,
-    role: effectiveRole,
-    activeCount,
-    hasInProgress,
-    dismissedInSession,
-  });
+  const visible =
+    !isControlGroup &&
+    shouldShowReviewAnnouncementBanner({
+      pathname,
+      role: effectiveRole,
+      activeCount,
+      hasInProgress,
+      dismissedInSession,
+    });
 
   if (!visible || !featuredRecommendation) {
     return null;

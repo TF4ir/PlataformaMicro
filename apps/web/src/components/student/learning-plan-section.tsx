@@ -22,6 +22,7 @@ import type { StudentDashboardResponse } from "@/lib/api/learning";
 import type { RecommendationItemResponse } from "@/lib/api/recommendations";
 import {
   formatDurationMinutes,
+  formatStudentDateTime,
   resolvePlanStateView,
 } from "@/lib/student-plan";
 import {
@@ -124,6 +125,38 @@ export function LearningPlanSection({
   conflictNotice,
   onDismissNotice,
 }: LearningPlanSectionProps) {
+  if (dashboard.quarantine_active || dashboard.plan_state === "quarantine_active") {
+    const endsLabel = formatStudentDateTime(dashboard.quarantine_ends_at);
+    return (
+      <section className="space-y-3" aria-labelledby="learning-plan-heading">
+        <h2
+          id="learning-plan-heading"
+          className="text-lg font-bold text-slate-900"
+        >
+          Periodo de consolidación
+        </h2>
+        <Card className="rounded-3xl border border-teal-200 bg-teal-50/60 p-6 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <CalendarClock className="w-5 h-5 text-[#0A635F]" aria-hidden="true" />
+            <h3 className="text-base font-bold text-slate-900">
+              Pausa de práctica antes de tu próxima evaluación
+            </h3>
+          </div>
+          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed max-w-2xl">
+            Tu sección se encuentra en una semana de descanso de práctica para
+            preparar la próxima evaluación programada. Cuando concluya este
+            periodo podrás continuar normalmente con tus actividades.
+          </p>
+          {endsLabel && (
+            <p className="text-xs font-semibold text-teal-900">
+              Próxima apertura estimada: {endsLabel}
+            </p>
+          )}
+        </Card>
+      </section>
+    );
+  }
+
   const planView = resolvePlanStateView(dashboard);
   const noticeMessage = conflictNotice || startError;
 

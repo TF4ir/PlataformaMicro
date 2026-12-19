@@ -15,6 +15,9 @@ import type {
   FeedbackPolicy as ContractFeedbackPolicy,
   KCObservedMetrics,
   KCPredictiveEstimate,
+  KCRelationshipCreateRequest,
+  KCRelationshipItem,
+  KCRelationshipTypeEnum,
   KCResultMetric,
   KCResultSummary,
   LearningOriginEnum,
@@ -25,8 +28,10 @@ import type {
   RecommendationMethodEnum,
   RecommendationStatusEnum,
   RecoverAdaptationResponse,
+  RelearningStatusSummary,
   ScoreEvolutionItem,
   SectionResultMetric,
+  SectionStudyConfigUpdateRequest,
   StartAttemptRequest,
   StartAttemptResponse,
   StudentActivityDetail,
@@ -36,6 +41,7 @@ import type {
   StudentProgressActivityHistory,
   StudentProgressDetailResponse as ContractStudentProgressDetailResponse,
   StudentQuestionItem,
+  StudyConditionEnum,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
   SubmitAttemptResponse,
@@ -59,6 +65,9 @@ export type {
   ColdStartContext,
   KCObservedMetrics,
   KCPredictiveEstimate,
+  KCRelationshipCreateRequest,
+  KCRelationshipItem,
+  KCRelationshipTypeEnum,
   KCResultMetric,
   KCResultSummary,
   LearningOriginEnum,
@@ -67,8 +76,10 @@ export type {
   QuestionResultMetric,
   RecommendationItemResponse,
   RecoverAdaptationResponse,
+  RelearningStatusSummary,
   ScoreEvolutionItem,
   SectionResultMetric,
+  SectionStudyConfigUpdateRequest,
   StartAttemptRequest,
   StartAttemptResponse,
   StudentActivityDetail,
@@ -77,6 +88,7 @@ export type {
   StudentKCMasteryProgress,
   StudentProgressActivityHistory,
   StudentQuestionItem,
+  StudyConditionEnum,
   SubmitAnswerRequest,
   SubmitAnswerResponse,
   SubmitAttemptResponse,
@@ -102,6 +114,7 @@ export interface StudentActivityListItem {
   time_limit_minutes: number | null;
   available_from: string | null;
   available_until: string | null;
+  mastery_criterion_percent?: number | null;
   published_at: string | null;
   attempts_count: number;
   can_attempt: boolean;
@@ -115,6 +128,10 @@ export interface CourseSectionItem {
   course_id: string;
   name: string;
   teacher_id: string;
+  study_condition?: StudyConditionEnum;
+  pilot_start_at?: string | null;
+  quarantine_start_at?: string | null;
+  quarantine_end_at?: string | null;
   created_at: string;
 }
 
@@ -125,6 +142,7 @@ export interface StudentCourseCard {
   description: string | null;
   section_id: string;
   section_name: string;
+  study_condition?: StudyConditionEnum;
   units_count: number;
   kcs_count: number;
   active_activities_count: number;
@@ -174,6 +192,9 @@ export interface StudentDashboardResponse {
   upcoming_reviews: UpcomingReviewItem[];
   recent_activities: StudentActivityListItem[];
   plan_state?: PlanStateEnum;
+  study_condition?: StudyConditionEnum;
+  quarantine_active?: boolean;
+  quarantine_ends_at?: string | null;
   next_review_available_at?: string | null;
   pending_adaptation_attempt_id?: string | null;
   cold_start_context?: ColdStartContext;
@@ -225,6 +246,7 @@ export interface ActivityListItem {
   time_limit_minutes: number | null;
   available_from: string | null;
   available_until: string | null;
+  mastery_criterion_percent?: number | null;
   published_at: string | null;
   created_by: string | null;
   created_at: string;
@@ -251,6 +273,7 @@ export interface ActivityCreatePayload {
   time_limit_minutes?: number | null;
   available_from?: string | null;
   available_until?: string | null;
+  mastery_criterion_percent?: number | null;
 }
 
 /**
@@ -324,6 +347,49 @@ export const learningApi = {
     return apiFetch<CourseSectionItem[]>(`/api/v1/courses/${courseId}/sections`, {
       cache: "no-store",
     }, "teacher");
+  },
+
+  async updateSectionStudyConfig(
+    sectionId: string,
+    payload: SectionStudyConfigUpdateRequest,
+  ): Promise<CourseSectionItem> {
+    return apiFetch<CourseSectionItem>(
+      `/api/v1/sections/${sectionId}/study-config`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      },
+      "teacher",
+    );
+  },
+
+  async listKCRelationships(courseId: string): Promise<KCRelationshipItem[]> {
+    return apiFetch<KCRelationshipItem[]>(
+      `/api/v1/courses/${courseId}/kc-relationships`,
+      { cache: "no-store" },
+      "teacher",
+    );
+  },
+
+  async createKCRelationship(
+    payload: KCRelationshipCreateRequest,
+  ): Promise<KCRelationshipItem> {
+    return apiFetch<KCRelationshipItem>(
+      "/api/v1/kc-relationships",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+      "teacher",
+    );
+  },
+
+  async deleteKCRelationship(relationshipId: string): Promise<void> {
+    return apiFetch<void>(
+      `/api/v1/kc-relationships/${relationshipId}`,
+      { method: "DELETE" },
+      "teacher",
+    );
   },
 
   // -------------------------------------------------------------

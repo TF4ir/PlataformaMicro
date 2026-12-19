@@ -28,6 +28,11 @@ import {
 import { useStartRecommendation } from "@/hooks/use-start-recommendation";
 import { AdaptationRecoveryBanner } from "@/components/student/adaptation-recovery-banner";
 import { LearningPlanSection } from "@/components/student/learning-plan-section";
+import { mapActivityTypeMeta } from "@/lib/activity-types";
+import {
+  isControlStudyCondition,
+  STUDY_CONDITION_CHANGED_EVENT,
+} from "@/lib/study-condition";
 
 export default function StudentDashboardPage() {
   const [dashboardData, setDashboardData] =
@@ -43,6 +48,13 @@ export default function StudentDashboardPage() {
       setIsAuthError(false);
       const res = await studentLearningApi.getDashboard();
       setDashboardData(res);
+      if (typeof window !== "undefined" && res.study_condition) {
+        window.dispatchEvent(
+          new CustomEvent(STUDY_CONDITION_CHANGED_EVENT, {
+            detail: res.study_condition,
+          })
+        );
+      }
     } catch (err: unknown) {
       const authFailure =
         (err instanceof ApiClientError && err.status === 401) ||
@@ -153,10 +165,14 @@ export default function StudentDashboardPage() {
   }
 
   const dashboard = dashboardData!;
+  const isControlGroup =
+    isControlStudyCondition(dashboard.study_condition) ||
+    dashboard.plan_state === "control_group_standard";
   const studentName = dashboard.student_name || "Estudiante";
   const summary = extractDashboardSummary(dashboard);
   const lastActivity = parseLastActivity(dashboard.last_activity);
   const courses = dashboard.enrolled_courses || [];
+  const recentActivities = dashboard.recent_activities || [];
   const activeReviewsCount =
     typeof summary.pendingReviews === "number" ||
     typeof summary.inProgressReviews === "number"
@@ -222,44 +238,128 @@ export default function StudentDashboardPage() {
         </div>
       )}
 
-      {dashboard.pending_adaptation_attempt_id && (
+      {!isControlGroup && dashboard.pending_adaptation_attempt_id && (
         <AdaptationRecoveryBanner
           attemptId={dashboard.pending_adaptation_attempt_id}
           onRecovered={loadDashboard}
         />
       )}
 
-      {/* ZONA 1: Tarjeta protagonista "Tu siguiente paso" */}
-      <LearningPlanSection
-        dashboard={dashboard}
-        onStartRecommendation={handleStartRecommendation}
-        startingRecommendationId={startingRecommendationId}
-        startError={startError}
-        conflictNotice={conflictNotice}
-        onDismissNotice={clearNotices}
-      />
-
-      {/* ZONA 2: Tira compacta de progreso (1 sola fila, 3 indicadores) */}
-      <section aria-label="Resumen de tu progreso" className="space-y-2.5">
-        <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 gap-3 sm:gap-0">
-          <div className="flex items-center justify-between sm:pr-5">
-            <div className="flex items-center gap-2.5 text-xs text-slate-600">
-              <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>Repasos pendientes</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-base font-bold text-slate-900">
-                {formatCountMetric(activeReviewsCount).display}
-              </span>
-              {(summary.inProgressReviews ?? 0) > 0 && (
-                <span className="text-[11px] font-medium text-teal-700">
-                  ({summary.inProgressReviews} en curso)
-                </span>
-              )}
-            </div>
+      {/* ZONA 1: Vista limpia Grupo Control (GC) vs Plan Adaptativo (GE) */}
+      {isControlGroup ? (
+        <section className="space-y-4" aria-labelledby="control-activities-heading">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              id="control-activities-heading"
+              className="text-lg font-bold text-slate-900"
+            >
+              Tus evaluaciones programadas
+            </h2>
+            <Link
+              href="/courses"
+              className="text-xs font-semibold text-teal-700 hover:text-teal-900"
+            >
+              Ver mis cursos →
+            </Link>
           </div>
 
-          <div className="flex items-center justify-between pt-3 sm:pt-0 sm:px-5">
+          {recentActivities.length === 0 ? (
+            <Card className="rounded-2xl border border-slate-200/80 bg-white p-6 text-center space-y-2">
+              <p className="text-sm font-semibold text-slate-900">
+                No tienes evaluaciones pendientes en este momento
+              </p>
+              <p className="text-xs text-slate-500">
+                Cuando tu docente habilite una actividad o evaluación, aparecerá aquí.
+              </p>
+            </Card>
+          ) : (
+            <Card className="rounded-2xl border border-slate-200/80 bg-white divide-y divide-slate-100">
+              {recentActivities.map((act) => {
+                const meta = mapActivityTypeMeta(act.activity_type);
+                return (
+                  <div
+                    key={act.activity_id}
+                    className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-slate-900 truncate">
+                          {act.title}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] ${meta.badgeClassName}`}
+                        >
+                          {meta.shortLabel}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-slate-500">
+                        {act.course_name} · {act.section_name}
+                        {act.time_limit_minutes
+                          ? ` · ${act.time_limit_minutes} min`
+                          : ""}
+                      </p>
+                    </div>
+
+                    {act.can_attempt ? (
+                      <Button asChild size="sm" className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl min-h-[38px]">
+                        <Link href={`/quiz/${act.activity_id}?origin=direct`}>
+                          {act.latest_attempt_status === "in_progress"
+                            ? "Continuar"
+                            : "Ingresar"}
+                        </Link>
+                      </Button>
+                    ) : (
+                      <Badge variant="secondary" className="text-[11px]">
+                        {act.latest_attempt_status === "completed"
+                          ? "Completada"
+                          : "No disponible aún"}
+                      </Badge>
+                    )}
+                  </div>
+                );
+              })}
+            </Card>
+          )}
+        </section>
+      ) : (
+        <LearningPlanSection
+          dashboard={dashboard}
+          onStartRecommendation={handleStartRecommendation}
+          startingRecommendationId={startingRecommendationId}
+          startError={startError}
+          conflictNotice={conflictNotice}
+          onDismissNotice={clearNotices}
+        />
+      )}
+
+      {/* ZONA 2: Tira compacta de progreso */}
+      <section aria-label="Resumen de tu progreso" className="space-y-2.5">
+        <div
+          className={`rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs grid grid-cols-1 ${
+            isControlGroup ? "sm:grid-cols-2" : "sm:grid-cols-3"
+          } divide-y sm:divide-y-0 sm:divide-x divide-slate-100 gap-3 sm:gap-0`}
+        >
+          {!isControlGroup && (
+            <div className="flex items-center justify-between sm:pr-5">
+              <div className="flex items-center gap-2.5 text-xs text-slate-600">
+                <Sparkles className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>Repasos pendientes</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-base font-bold text-slate-900">
+                  {formatCountMetric(activeReviewsCount).display}
+                </span>
+                {(summary.inProgressReviews ?? 0) > 0 && (
+                  <span className="text-[11px] font-medium text-teal-700">
+                    ({summary.inProgressReviews} en curso)
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
+          <div className={`flex items-center justify-between ${isControlGroup ? "sm:pr-5" : "pt-3 sm:pt-0 sm:px-5"}`}>
             <div className="flex items-center gap-2.5 text-xs text-slate-600">
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Cuestionarios completados</span>

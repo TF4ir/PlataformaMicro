@@ -209,19 +209,21 @@ describe("R4.4: Anuncios globales de repaso para estudiantes", () => {
 });
 
 describe("R4.4: Etiquetado experimental de evaluaciones y reportes", () => {
-  test("7. Expone las 4 categorías experimentales separando práctica de instrumentos aislados", () => {
+  test("7. Expone las 5 categorías experimentales separando práctica de instrumentos aislados", () => {
     const values = EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS.map((o) => o.value);
     assert.deepEqual(values, [
       "practice",
       "diagnostic",
       "immediate_assessment",
       "delayed_assessment",
+      "relearning",
     ]);
 
     assert.equal(mapActivityTypeMeta("practice").isReviewEligible, true);
     assert.equal(mapActivityTypeMeta("diagnostic").isReviewEligible, false);
     assert.equal(mapActivityTypeMeta("immediate_assessment").isReviewEligible, false);
     assert.equal(mapActivityTypeMeta("delayed_assessment").isReviewEligible, false);
+    assert.equal(mapActivityTypeMeta("relearning").isReviewEligible, false);
   });
 
   test("8. /teacher/activities y /teacher/reports consumen propósitos experimentales sin hardcode", () => {
