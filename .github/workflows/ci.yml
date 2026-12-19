@@ -110,6 +110,8 @@ jobs:
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d plataformamicro_test -f services/ml-api/tests/test_db_schema.sql
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d plataformamicro_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124000000_r3_0_add_recommendation_in_progress.sql
           PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d plataformamicro_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261124010000_r3_0_contracts_traceability_recovery.sql
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d plataformamicro_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000000_phase1_add_relearning_activity_type.sql
+          PGPASSWORD=postgres psql -h 127.0.0.1 -U postgres -d plataformamicro_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261218010000_phase1_experimental_pilot_schema.sql
 
       - name: Run Backend & ML Pytest Suites
         env:
