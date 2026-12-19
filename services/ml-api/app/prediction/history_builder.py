@@ -193,6 +193,7 @@ class UnifiedHistoryBuilder:
                 LEFT JOIN questions q ON ae.question_id = q.id
                 LEFT JOIN activities act ON ae.activity_id = act.id
                 WHERE ae.student_id = $1 AND ae.tenant_id = $2 AND ae.event_timestamp < $3
+                  AND COALESCE(act.activity_type::text, '') NOT IN ('delayed_assessment', 'immediate_assessment', 'relearning')
             """
             ans_params: list[Any] = [student_id, tenant_id, reference_time]
             if knowledge_component_id is not None:

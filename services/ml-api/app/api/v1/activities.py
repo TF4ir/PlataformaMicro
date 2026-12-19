@@ -16,6 +16,9 @@ from app.schemas.activities import (
     ActivityStatus,
     ActivityUpdateRequest,
     CourseSectionItem,
+    KCRelationshipCreateRequest,
+    KCRelationshipItem,
+    SectionStudyConfigUpdateRequest,
 )
 
 logger = logging.getLogger(__name__)
@@ -375,6 +378,185 @@ async def get_activity_results(
                 "status": 404,
                 "detail": str(e),
                 "code": "ACTIVITY_NOT_FOUND",
+            },
+        ) from e
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no autorizado",
+                "status": 403,
+                "detail": str(e),
+                "code": "COURSE_NOT_AUTHORIZED",
+            },
+        ) from e
+
+
+@router.patch(
+    "/sections/{section_id}/study-config",
+    response_model=CourseSectionItem,
+    summary="Configurar condición de estudio y fechas de cuarentena del piloto",
+)
+async def update_section_study_config(
+    section_id: UUID,
+    payload: SectionStudyConfigUpdateRequest,
+    current_user: Annotated[
+        AuthenticatedUser, Depends(require_role("teacher", "admin", "super_admin"))
+    ],
+    repo: Annotated[ActivityRepository, Depends(get_activity_repo)],
+) -> CourseSectionItem:
+    """Update study_condition (GE vs GC), pilot_start_at, and quarantine window dates."""
+    try:
+        return await repo.update_section_study_config(
+            tenant_id=UUID(current_user.tenant_id),
+            section_id=section_id,
+            payload=payload,
+            user_id=UUID(current_user.user_id),
+            role=current_user.role,
+        )
+    except KeyError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+                "title": "Sección no encontrada",
+                "status": 404,
+                "detail": str(e),
+                "code": "SECTION_NOT_FOUND",
+            },
+        ) from e
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no autorizado",
+                "status": 403,
+                "detail": str(e),
+                "code": "SECTION_NOT_AUTHORIZED",
+            },
+        ) from e
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
+                "title": "Error de validación",
+                "status": 422,
+                "detail": str(e),
+                "code": "SECTION_STUDY_CONFIG_INVALID",
+            },
+        ) from e
+
+
+@router.get(
+    "/courses/{course_id}/kc-relationships",
+    response_model=list[KCRelationshipItem],
+    summary="Listar relaciones entre componentes de conocimiento (Tabla 1 VI)",
+)
+async def list_kc_relationships(
+    course_id: UUID,
+    current_user: Annotated[
+        AuthenticatedUser, Depends(require_role("teacher", "admin", "super_admin", "researcher"))
+    ],
+    repo: Annotated[ActivityRepository, Depends(get_activity_repo)],
+) -> list[KCRelationshipItem]:
+    """List prerequisite/related/corequisite/part_of edges between KCs of a course."""
+    try:
+        return await repo.list_kc_relationships(
+            tenant_id=UUID(current_user.tenant_id),
+            course_id=course_id,
+            user_id=UUID(current_user.user_id),
+            role=current_user.role,
+        )
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no autorizado",
+                "status": 403,
+                "detail": str(e),
+                "code": "COURSE_NOT_AUTHORIZED",
+            },
+        ) from e
+
+
+@router.post(
+    "/kc-relationships",
+    response_model=KCRelationshipItem,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear relación entre componentes de conocimiento",
+)
+async def create_kc_relationship(
+    payload: KCRelationshipCreateRequest,
+    current_user: Annotated[
+        AuthenticatedUser, Depends(require_role("teacher", "admin", "super_admin"))
+    ],
+    repo: Annotated[ActivityRepository, Depends(get_activity_repo)],
+) -> KCRelationshipItem:
+    """Register a semantic relationship edge between two KCs in the same tenant."""
+    try:
+        return await repo.create_kc_relationship(
+            tenant_id=UUID(current_user.tenant_id),
+            payload=payload,
+            user_id=UUID(current_user.user_id),
+            role=current_user.role,
+        )
+    except PermissionError as e:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
+                "title": "Acceso no autorizado",
+                "status": 403,
+                "detail": str(e),
+                "code": "COURSE_NOT_AUTHORIZED",
+            },
+        ) from e
+    except ValueError as e:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
+                "title": "Error de validación",
+                "status": 422,
+                "detail": str(e),
+                "code": "KC_RELATIONSHIP_INVALID",
+            },
+        ) from e
+
+
+@router.delete(
+    "/kc-relationships/{relationship_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Eliminar relación entre componentes de conocimiento",
+)
+async def delete_kc_relationship(
+    relationship_id: UUID,
+    current_user: Annotated[
+        AuthenticatedUser, Depends(require_role("teacher", "admin", "super_admin"))
+    ],
+    repo: Annotated[ActivityRepository, Depends(get_activity_repo)],
+) -> None:
+    """Delete a KC relationship edge."""
+    try:
+        await repo.delete_kc_relationship(
+            tenant_id=UUID(current_user.tenant_id),
+            relationship_id=relationship_id,
+            user_id=UUID(current_user.user_id),
+            role=current_user.role,
+        )
+    except KeyError as e:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={
+                "type": "https://api.plataformamicro.edu.pe/errors/not-found",
+                "title": "Relación no encontrada",
+                "status": 404,
+                "detail": str(e),
+                "code": "KC_RELATIONSHIP_NOT_FOUND",
             },
         ) from e
     except PermissionError as e:

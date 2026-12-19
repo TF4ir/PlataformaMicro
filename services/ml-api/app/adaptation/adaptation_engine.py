@@ -18,6 +18,7 @@ from typing import Any
 
 import asyncpg
 
+from app.adaptation.study_guard import fetch_student_study_guard
 from app.core.config import settings
 from app.prediction.model_registry import RetentionModelRegistry
 from app.schemas.adaptation import (
@@ -164,6 +165,17 @@ class AdaptationEngine:
                 "SELECT pg_advisory_xact_lock(hashtext($1))",
                 f"adaptation_{student_id}",
             )
+
+            # Enforce quasi-experimental isolation: GC, pre-pilot, or quarantine never generate recs
+            guard = await fetch_student_study_guard(conn, tenant_id, student_id, now=now)
+            if not guard.adaptation_allowed:
+                return AdaptationEvaluationResponse(
+                    student_id=student_id,
+                    evaluated_at=now,
+                    decisions=[],
+                    recommendations_created=0,
+                )
+
             for pred in retention_predictions:
                 kc_id = pred.knowledge_component_id
                 kc_name = pred.knowledge_component_name
@@ -327,6 +339,14 @@ class AdaptationEngine:
                         tenant_id,
                     )
 
+                p_now_val = round(max(0.0, min(1.0, float(pred.current_recall_probability))), 4)
+                p_168h_val: float | None = None
+                for h_item in pred.horizons:
+                    if h_item.horizon_hours == 168:
+                        p_168h_val = round(max(0.0, min(1.0, float(h_item.predicted_recall_probability))), 4)
+                        break
+                threshold_used_val = round(max(0.0, min(1.0, float(effective_tau))), 3)
+
                 await conn.execute(
                     """
                     INSERT INTO recommendations (
@@ -334,12 +354,12 @@ class AdaptationEngine:
                         microcontent_id, selection_method, decision_reason,
                         status, policy_name, policy_version, scheduled_for,
                         cooldown_until, expires_at, idempotency_key, requires_quiz,
-                        linked_activity_id, created_at
+                        linked_activity_id, p_now, p_168h, threshold_used, created_at
                     ) VALUES (
                         $1, $2, $3, $4, $5,
                         $6, $7::recommendation_method_enum, $8,
                         'pending'::recommendation_status_enum, $9, $10, $11,
-                        $12, $13, $14, $15, $16, $17
+                        $12, $13, $14, $15, $16, $17, $18, $19, $20
                     )
                     """,
                     rec_id,
@@ -358,6 +378,9 @@ class AdaptationEngine:
                     idempotency_key,
                     requires_quiz,
                     linked_act_id,
+                    p_now_val,
+                    p_168h_val,
+                    threshold_used_val,
                     now,
                 )
 
@@ -397,6 +420,10 @@ class AdaptationEngine:
     ) -> list[RecommendationItemResponse]:
         """Fetch recommendations for the student, resolving KC, course, and snapshot details."""
         async with pool.acquire() as conn:
+            guard = await fetch_student_study_guard(conn, tenant_id, student_id)
+            if not guard.adaptation_allowed:
+                return []
+
             query = """
                 SELECT 
                     r.id,
@@ -415,6 +442,9 @@ class AdaptationEngine:
                     r.requires_quiz,
                     r.linked_activity_id,
                     r.policy_version,
+                    r.p_now::float AS p_now,
+                    r.p_168h::float AS p_168h,
+                    r.threshold_used::float AS threshold_used,
                     mv.version AS model_version,
                     p.predicted_recall_probability::float AS current_p,
                     p.predicted_forgetting_time_seconds::float AS predicted_forgetting_time_seconds,
@@ -504,6 +534,9 @@ class AdaptationEngine:
                         policy_version=r["policy_version"] or self.policy_version,
                         model_version=resolved_mv,
                         predicted_forgetting_time_seconds=r["predicted_forgetting_time_seconds"],
+                        p_now=r["p_now"],
+                        p_168h=r["p_168h"],
+                        threshold_used=r["threshold_used"],
                         created_at=r["created_at"],
                         started_at=r["started_at"],
                         scheduled_for=r["scheduled_for"],
