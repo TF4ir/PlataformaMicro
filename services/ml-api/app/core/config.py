@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     # Retention Prediction & Spaced Repetition Thresholds (AGENTS.md Rule 5.1)
     DEFAULT_TAU_THRESHOLD: float = 0.650
     ADAPTATION_COOLDOWN_HOURS: int = 24
+    # Phase 1 Experimental Pilot settings (configurable, zero hardcoding)
+    DASHBOARD_DECAY_REFRESH_MINUTES: int = 60
+    DASHBOARD_DECAY_TIMEOUT_SECONDS: float = 2.5
+    DEFAULT_RELEARNING_MASTERY_PERCENT: float = 80.0
+    TIME_LIMIT_GRACE_SECONDS: int = 15
 
     # Database connection pooling & Supavisor settings
     DB_POOL_MIN_SIZE: int = 1

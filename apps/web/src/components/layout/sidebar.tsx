@@ -26,7 +26,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const { role, isMobileMenuOpen, setIsMobileMenuOpen, logout, currentUser } =
     useRole();
-  const { activeCount } = useStudentReviewAnnouncements();
+  const { activeCount, isControlGroup } = useStudentReviewAnnouncements();
 
   useEffect(() => {
     if (!isMobileMenuOpen) return;
@@ -42,7 +42,9 @@ export function Sidebar() {
   const studentNavItems = [
     { label: "Inicio / Mi plan", href: "/dashboard", icon: Home },
     { label: "Mis cursos", href: "/courses", icon: BookOpen },
-    { label: "Mis repasos", href: "/recommendations", icon: Sparkles },
+    ...(!isControlGroup
+      ? [{ label: "Mis repasos", href: "/recommendations", icon: Sparkles }]
+      : []),
     { label: "Mi progreso", href: "/progress", icon: BarChart2 },
     { label: "Estados del sistema", href: "/system-status", icon: Layers },
   ];

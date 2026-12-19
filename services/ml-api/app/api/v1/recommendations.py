@@ -11,6 +11,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from app.adaptation.adaptation_engine import AdaptationEngine
+from app.adaptation.study_guard import fetch_student_study_guard
 from app.core.auth import AuthenticatedUser, require_role
 from app.prediction.inference_service import RetentionInferenceService
 from app.schemas.adaptation import (
@@ -110,8 +111,20 @@ async def evaluate_my_recommendations(
     tau: Annotated[float, Query(ge=0.10, le=0.99, description="Umbral crítico de retención")] = 0.650,
 ) -> AdaptationEvaluationResponse:
     """Evalúa los KCs del estudiante y genera recomendaciones respetando el cooldown anti-fatiga de 24h."""
+    from datetime import datetime
+
     user_uuid = UUID(current_user.user_id)
     tenant_uuid = UUID(current_user.tenant_id)
+
+    async with pool.acquire() as conn:
+        guard = await fetch_student_study_guard(conn, tenant_uuid, user_uuid)
+        if not guard.adaptation_allowed:
+            return AdaptationEvaluationResponse(
+                student_id=user_uuid,
+                evaluated_at=datetime.now(UTC),
+                decisions=[],
+                recommendations_created=0,
+            )
 
     # 1. Infer retention states
     profile = await inference_service.get_student_retention_profile(

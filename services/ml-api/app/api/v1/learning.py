@@ -10,6 +10,7 @@ import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from app.adaptation.adaptation_engine import AdaptationEngine
+from app.adaptation.study_guard import fetch_student_study_guard
 from app.core.auth import AuthenticatedUser, require_role
 from app.core.config import settings
 from app.prediction.inference_service import RetentionInferenceService
@@ -81,6 +82,90 @@ def get_adaptation_engine() -> AdaptationEngine:
     return AdaptationEngine()
 
 
+async def _maybe_refresh_dashboard_decay(
+    pool: asyncpg.Pool,
+    tenant_id: UUID,
+    student_id: UUID,
+    inference_service: RetentionInferenceService,
+    adaptation_engine: AdaptationEngine,
+) -> None:
+    """Non-blocking retention decay refresh on dashboard open (GE only, outside quarantine).
+
+    Only executes when:
+    1. Student belongs to experimental arm, pilot has started, and no quarantine is active.
+    2. Student has >= 1 eligible retrieval answer event (excluding O1/O2/relearning).
+    3. Latest prediction is missing or older than settings.DASHBOARD_DECAY_REFRESH_MINUTES.
+    """
+    try:
+        async with asyncio.timeout(settings.DASHBOARD_DECAY_TIMEOUT_SECONDS):
+            async with pool.acquire() as conn:
+                guard = await fetch_student_study_guard(conn, tenant_id, student_id)
+                if not guard.adaptation_allowed:
+                    return
+
+                needs_refresh = await conn.fetchval(
+                    """
+                    SELECT
+                        EXISTS (
+                            SELECT 1
+                            FROM answer_events ae
+                            LEFT JOIN activities a ON a.id = ae.activity_id
+                            WHERE ae.student_id = $1
+                              AND ae.tenant_id = $2
+                              AND COALESCE(a.activity_type::text, '') NOT IN ('delayed_assessment', 'immediate_assessment', 'relearning')
+                            GROUP BY ae.knowledge_component_id
+                            HAVING COUNT(*) >= 3
+                               AND MAX(ae.event_timestamp) <= now() - make_interval(mins => $3)
+                        )
+                        AND NOT EXISTS (
+                            SELECT 1
+                            FROM predictions p
+                            WHERE p.student_id = $1
+                              AND p.tenant_id = $2
+                              AND p.created_at >= now() - make_interval(mins => $3)
+                        );
+                    """,
+                    student_id,
+                    tenant_id,
+                    int(settings.DASHBOARD_DECAY_REFRESH_MINUTES),
+                )
+                if not needs_refresh:
+                    return
+
+            async with pool.acquire() as lock_conn, lock_conn.transaction():
+                await lock_conn.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext($1))",
+                    f"dashboard_decay_{student_id}",
+                )
+                profile = await inference_service.get_student_retention_profile(
+                    pool=pool,
+                    student_id=student_id,
+                    tenant_id=tenant_id,
+                    tau=settings.DEFAULT_TAU_THRESHOLD,
+                    persist_predictions=True,
+                )
+                if profile.kcs:
+                    await adaptation_engine.evaluate_and_generate_recommendations(
+                        pool=pool,
+                        student_id=student_id,
+                        tenant_id=tenant_id,
+                        retention_predictions=profile.kcs,
+                        tau=settings.DEFAULT_TAU_THRESHOLD,
+                    )
+    except TimeoutError:
+        logger.warning(
+            "Dashboard decay refresh timed out (%.1fs) for student %s",
+            settings.DASHBOARD_DECAY_TIMEOUT_SECONDS,
+            student_id,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning(
+            "Non-blocking dashboard decay refresh skipped for student %s: %s",
+            student_id,
+            exc,
+        )
+
+
 @router.get(
     "/learning/student/dashboard",
     response_model=StudentDashboardResponse,
@@ -94,10 +179,20 @@ def get_adaptation_engine() -> AdaptationEngine:
 async def get_student_dashboard(
     current_user: Annotated[AuthenticatedUser, Depends(require_role("student"))],
     repo: Annotated[LearningRepository, Depends(get_learning_repo)],
+    pool: Annotated[asyncpg.Pool, Depends(get_db_pool)],
+    inference_service: Annotated[RetentionInferenceService, Depends(get_inference_service)],
+    adaptation_engine: Annotated[AdaptationEngine, Depends(get_adaptation_engine)],
 ) -> StudentDashboardResponse:
     """Retrieve enrolled courses, upcoming reviews, objective analytics, and recent activities."""
     tenant_uuid = UUID(current_user.tenant_id)
     student_uuid = UUID(current_user.user_id)
+    await _maybe_refresh_dashboard_decay(
+        pool=pool,
+        tenant_id=tenant_uuid,
+        student_id=student_uuid,
+        inference_service=inference_service,
+        adaptation_engine=adaptation_engine,
+    )
     return await repo.get_student_dashboard(
         tenant_id=tenant_uuid,
         student_id=student_uuid,
@@ -194,14 +289,20 @@ async def get_student_activity(
             },
         ) from e
     except PermissionError as e:
+        msg = str(e)
+        err_code = "ACTIVITY_NOT_ACCESSIBLE"
+        if "ACTIVITY_NOT_YET_AVAILABLE" in msg:
+            err_code = "ACTIVITY_NOT_YET_AVAILABLE"
+        elif "QUARANTINE_ACTIVE" in msg:
+            err_code = "QUARANTINE_ACTIVE"
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
                 "title": "Acceso no permitido",
                 "status": 403,
-                "detail": str(e),
-                "code": "ACTIVITY_NOT_ACCESSIBLE",
+                "detail": msg,
+                "code": err_code,
             },
         ) from e
 
@@ -247,25 +348,39 @@ async def start_attempt(
             },
         ) from e
     except PermissionError as e:
+        msg = str(e)
+        if "RELEARNING_CRITERION_ALREADY_MET" in msg:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "type": "https://api.plataformamicro.edu.pe/errors/conflict",
+                    "title": "Criterio de dominio ya alcanzado",
+                    "status": 409,
+                    "detail": msg,
+                    "code": "RELEARNING_CRITERION_ALREADY_MET",
+                },
+            ) from e
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={
                 "type": "https://api.plataformamicro.edu.pe/errors/forbidden",
                 "title": "Intento no permitido",
                 "status": 403,
-                "detail": str(e),
+                "detail": msg,
                 "code": "ATTEMPT_NOT_PERMITTED",
             },
         ) from e
     except ValueError as e:
+        msg = str(e)
+        err_code = "QUARANTINE_ACTIVE" if "QUARANTINE_ACTIVE" in msg else "ACTIVITY_SCHEDULE_ERROR"
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={
                 "type": "https://api.plataformamicro.edu.pe/errors/validation-error",
                 "title": "Error de disponibilidad o validación",
                 "status": 422,
-                "detail": str(e),
-                "code": "ACTIVITY_SCHEDULE_ERROR",
+                "detail": msg,
+                "code": err_code,
             },
         ) from e
 
@@ -317,9 +432,10 @@ async def submit_answer(
         msg = str(e)
         status_to_use = (
             status.HTTP_409_CONFLICT
-            if "already completed" in msg
+            if ("already completed" in msg or "TIME_LIMIT_EXCEEDED" in msg)
             else status.HTTP_422_UNPROCESSABLE_CONTENT
         )
+        err_code = "TIME_LIMIT_EXCEEDED" if "TIME_LIMIT_EXCEEDED" in msg else "ANSWER_VALIDATION_ERROR"
         raise HTTPException(
             status_code=status_to_use,
             detail={
@@ -327,7 +443,7 @@ async def submit_answer(
                 "title": "Error de validación de respuesta",
                 "status": status_to_use,
                 "detail": msg,
-                "code": "ANSWER_VALIDATION_ERROR",
+                "code": err_code,
             },
         ) from e
 

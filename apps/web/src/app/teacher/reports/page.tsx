@@ -41,6 +41,11 @@ import {
   type TeacherReportsResponse,
   type TeacherSectionSummary,
 } from "@/lib/api/teacher";
+import {
+  downloadResearchExportCsv,
+  fetchResearchExportJson,
+  type ResearchExportKind,
+} from "@/lib/api/research";
 import { MASTERY_THRESHOLDS } from "@/lib/data-provenance";
 import { mapActivityTypeMeta } from "@/lib/activity-types";
 import {
@@ -73,6 +78,58 @@ export default function TeacherReportsPage() {
     typeof formatTeacherErrorGuidance
   > | null>(null);
   const [downloadSuccess, setDownloadSuccess] = useState(false);
+  const [researchBusy, setResearchBusy] = useState<string | null>(null);
+  const [researchNotice, setResearchNotice] = useState<string | null>(null);
+
+  const handleResearchExport = async (
+    kind: ResearchExportKind,
+    format: "csv" | "json",
+  ) => {
+    const key = `${kind}:${format}`;
+    setResearchBusy(key);
+    setResearchNotice(null);
+    try {
+      const params = {
+        course_id: selectedCourseId || undefined,
+        section_id: selectedSectionId || undefined,
+      };
+      const stamp = new Date().toISOString().slice(0, 10);
+      if (format === "csv") {
+        const csvText = await downloadResearchExportCsv(kind, params);
+        const blob = new Blob([csvText], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${kind}_${stamp}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      } else {
+        const jsonPayload = await fetchResearchExportJson(kind, params);
+        const blob = new Blob([JSON.stringify(jsonPayload, null, 2)], {
+          type: "application/json;charset=utf-8;",
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${kind}_${stamp}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+      setResearchNotice(`Exportación ${kind}.${format} descargada sin PII.`);
+    } catch (err: unknown) {
+      setResearchNotice(
+        err instanceof Error
+          ? err.message
+          : "No se pudo completar la exportación de investigación.",
+      );
+    } finally {
+      setResearchBusy(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -1065,6 +1122,82 @@ export default function TeacherReportsPage() {
           <PredictiveSummaryPanel predictive={reports?.predictive_summary} />
         </div>
       )}
+
+      {/* Research Exports (Zero PII — Ley N.° 29733) */}
+      <Card className="rounded-3xl border-slate-200/80 p-5 sm:p-6 shadow-2xs bg-white space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-[#0A635F]" aria-hidden="true" />
+              <h2 className="text-base font-bold text-slate-900">
+                Exportaciones de investigación (Sin PII — Ley N.° 29733)
+              </h2>
+            </div>
+            <p className="text-xs text-slate-500">
+              Datasets seudonimizados (<code>student_id_pseudo</code>) listos para HE1, HE2 y HE3.
+            </p>
+          </div>
+          {researchNotice && (
+            <Badge variant="outline" className="text-[11px] bg-teal-50 text-teal-900 border-teal-200">
+              {researchNotice}
+            </Badge>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {[
+            {
+              kind: "interaction-logs" as ResearchExportKind,
+              title: "Bitácora de interacciones",
+              desc: "Eventos por pregunta, tiempos y predicciones (HE1).",
+            },
+            {
+              kind: "retention-summary" as ResearchExportKind,
+              title: "Resumen O₀ / O₁ / O₂ y HE3",
+              desc: "Pérdida de retención y esfuerzo de reaprendizaje.",
+            },
+            {
+              kind: "recommendations-audit" as ResearchExportKind,
+              title: "Auditoría adaptativa",
+              desc: "Snapshot p_now, p_168h, umbral y método.",
+            },
+          ].map((item) => (
+            <div
+              key={item.kind}
+              className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 flex flex-col justify-between gap-3"
+            >
+              <div className="space-y-1">
+                <p className="text-xs font-bold text-slate-900">{item.title}</p>
+                <p className="text-[11px] text-slate-600">{item.desc}</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={researchBusy !== null}
+                  onClick={() => void handleResearchExport(item.kind, "csv")}
+                  className="flex-1 rounded-xl text-xs bg-white gap-1 min-h-[36px]"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  {researchBusy === `${item.kind}:csv` ? "..." : "CSV"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={researchBusy !== null}
+                  onClick={() => void handleResearchExport(item.kind, "json")}
+                  className="flex-1 rounded-xl text-xs bg-white gap-1 min-h-[36px]"
+                >
+                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                  {researchBusy === `${item.kind}:json` ? "..." : "JSON"}
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </Card>
     </div>
   );
 }

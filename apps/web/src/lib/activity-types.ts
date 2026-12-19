@@ -15,7 +15,8 @@ export type ExperimentalActivityType =
   | "diagnostic"
   | "practice"
   | "immediate_assessment"
-  | "delayed_assessment";
+  | "delayed_assessment"
+  | "relearning";
 
 export interface ActivityTypeMeta {
   value: ActivityType | string;
@@ -65,6 +66,16 @@ export const EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS: readonly ActivityTypeMeta[] = [
     description:
       "Instrumento cuasiexperimental de retención diferida (>= 7 días). Estrictamente excluido del ciclo de repasos.",
     badgeClassName: "bg-violet-50 text-violet-800 border-violet-200",
+    isExperimentalInstrument: true,
+    isReviewEligible: false,
+  },
+  {
+    value: "relearning",
+    label: "Reaprendizaje hasta dominio (≥ 80 %, HE3)",
+    shortLabel: "Reaprendizaje",
+    description:
+      "Actividad de reaprendizaje posterior a la evaluación diferida hasta alcanzar el criterio de dominio configurado (por defecto 80 %).",
+    badgeClassName: "bg-emerald-50 text-emerald-800 border-emerald-200",
     isExperimentalInstrument: true,
     isReviewEligible: false,
   },

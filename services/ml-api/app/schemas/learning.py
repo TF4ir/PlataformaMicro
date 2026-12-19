@@ -11,6 +11,7 @@ from app.schemas.activities import (
     AttemptStatus,
     FeedbackPolicy,
     QuestionOptionPublic,
+    StudyConditionEnum,
 )
 from app.schemas.adaptation import (
     ColdStartContext,
@@ -36,6 +37,7 @@ class StudentActivityListItem(BaseModel):
     time_limit_minutes: int | None
     available_from: datetime | None
     available_until: datetime | None
+    mastery_criterion_percent: float | None = None
     published_at: datetime | None
     attempts_count: int
     can_attempt: bool
@@ -70,6 +72,9 @@ class StudentActivityDetail(BaseModel):
     feedback_policy: FeedbackPolicy
     time_limit_minutes: int | None
     max_attempts: int
+    available_from: datetime | None = None
+    available_until: datetime | None = None
+    mastery_criterion_percent: float | None = None
     questions: list[StudentQuestionItem]
     active_attempt_id: UUID | None = None
 
@@ -160,11 +165,24 @@ class AdaptationProcessSummary(BaseModel):
     updated_at: datetime | None = None
 
 
+class RelearningStatusSummary(BaseModel):
+    """Progress summary for Nelson (1985) relearning-to-criterion activities (HE3)."""
+
+    is_relearning: bool = True
+    mastery_criterion_percent: float
+    criterion_met: bool
+    attempts_used: int
+    max_attempts: int
+    cumulative_seconds: int
+    can_retry: bool
+
+
 class SubmitAttemptResponse(BaseModel):
     """Confirmation when an attempt is finalized and scored."""
 
     attempt_id: UUID
     activity_id: UUID | None = None
+    activity_type: ActivityType | None = None
     status: AttemptStatus
     score: float | None = None
     total_questions: int | None = None
@@ -173,6 +191,7 @@ class SubmitAttemptResponse(BaseModel):
     evaluation: AttemptEvaluationSummary | None = None
     recommendation_transition: RecommendationTransitionSummary | None = None
     adaptation: AdaptationProcessSummary | None = None
+    relearning_status: RelearningStatusSummary | None = None
 
 
 class RecoverAdaptationResponse(BaseModel):
@@ -217,6 +236,7 @@ class AttemptResultsResponse(BaseModel):
     attempt_id: UUID
     activity_id: UUID
     activity_title: str
+    activity_type: ActivityType | None = None
     course_name: str
     student_id: UUID
     student_name: str
@@ -227,6 +247,7 @@ class AttemptResultsResponse(BaseModel):
     correct_answers: int
     questions: list[AttemptQuestionReview]
     kc_summaries: list[KCResultSummary]
+    relearning_status: RelearningStatusSummary | None = None
 
 
 class StudentCourseItem(BaseModel):
@@ -238,6 +259,7 @@ class StudentCourseItem(BaseModel):
     description: str | None = None
     section_id: UUID
     section_name: str
+    study_condition: StudyConditionEnum = StudyConditionEnum.EXPERIMENTAL
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -250,6 +272,7 @@ class StudentCourseCard(BaseModel):
     description: str | None = None
     section_id: UUID
     section_name: str
+    study_condition: StudyConditionEnum = StudyConditionEnum.EXPERIMENTAL
     units_count: int = 0
     kcs_count: int = 0
     active_activities_count: int = 0
@@ -291,6 +314,9 @@ class StudentDashboardResponse(BaseModel):
     upcoming_reviews: list[UpcomingReviewItem] = Field(default_factory=list)
     recent_activities: list[StudentActivityListItem] = Field(default_factory=list)
     plan_state: PlanStateEnum = PlanStateEnum.NO_CONTENT_AVAILABLE
+    study_condition: StudyConditionEnum = StudyConditionEnum.EXPERIMENTAL
+    quarantine_active: bool = False
+    quarantine_ends_at: datetime | None = None
     next_review_available_at: datetime | None = None
     pending_adaptation_attempt_id: UUID | None = None
     cold_start_context: ColdStartContext = Field(default_factory=ColdStartContext)

@@ -69,6 +69,8 @@ class PlanStateEnum(str, Enum):
     COLD_START_TEACHER_PATH = "cold_start_teacher_path"
     COLD_START_CATALOG = "cold_start_catalog"
     NO_CONTENT_AVAILABLE = "no_content_available"
+    CONTROL_GROUP_STANDARD = "control_group_standard"
+    QUARANTINE_ACTIVE = "quarantine_active"
 
 
 class RecommendationMethodEnum(str, Enum):
@@ -107,6 +109,9 @@ class RecommendationItemResponse(BaseModel):
     policy_version: str | None = "1.0.0"
     model_version: str | None = None
     predicted_forgetting_time_seconds: float | None = None
+    p_now: float | None = None
+    p_168h: float | None = None
+    threshold_used: float | None = None
     created_at: datetime
     started_at: datetime | None = None
     scheduled_for: datetime | None = None

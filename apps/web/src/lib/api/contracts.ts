@@ -19,6 +19,12 @@ export type RiskLevelEnum = ApiSchemas["RiskLevelEnum"];
 export type AttemptStatus = ApiSchemas["AttemptStatus"];
 export type ActivityType = ApiSchemas["ActivityType"];
 export type FeedbackPolicy = ApiSchemas["FeedbackPolicy"];
+export type StudyConditionEnum = ApiSchemas["StudyConditionEnum"];
+export type KCRelationshipTypeEnum = ApiSchemas["KCRelationshipTypeEnum"];
+export type KCRelationshipItem = ApiSchemas["KCRelationshipItem"];
+export type KCRelationshipCreateRequest = ApiSchemas["KCRelationshipCreateRequest"];
+export type SectionStudyConfigUpdateRequest = ApiSchemas["SectionStudyConfigUpdateRequest"];
+export type RelearningStatusSummary = ApiSchemas["RelearningStatusSummary"];
 
 export type ColdStartContext = ApiSchemas["ColdStartContext"];
 export type MicrocontentSummary = ApiSchemas["MicrocontentSummary"];

@@ -3,7 +3,7 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -14,12 +14,18 @@ from app.adaptation.adaptation_engine import (
     map_retention_band,
     resolve_canonical_quiz_activity,
 )
+from app.adaptation.study_guard import (
+    NON_ADAPTIVE_ACTIVITY_TYPES,
+    PRACTICE_ACTIVITY_TYPES,
+    fetch_student_study_guard,
+)
 from app.core.config import settings
 from app.schemas.activities import (
     ActivityType,
     AttemptStatus,
     FeedbackPolicy,
     QuestionOptionPublic,
+    StudyConditionEnum,
 )
 from app.schemas.adaptation import (
     ColdStartContext,
@@ -38,6 +44,7 @@ from app.schemas.learning import (
     AttemptResultsResponse,
     KCResultSummary,
     RecommendationTransitionSummary,
+    RelearningStatusSummary,
     ScoreEvolutionItem,
     StartAttemptResponse,
     StudentActivityDetail,
@@ -87,7 +94,8 @@ class LearningRepository:
             query = """
             SELECT DISTINCT c.id AS course_id, c.code AS course_code,
                    c.name AS course_name, c.description,
-                   s.id AS section_id, s.name AS section_name
+                   s.id AS section_id, s.name AS section_name,
+                   s.study_condition::text AS study_condition
             FROM enrollments e
             JOIN sections s ON s.id = e.section_id
             JOIN courses c ON c.id = s.course_id
@@ -103,6 +111,7 @@ class LearningRepository:
                     description=r["description"],
                     section_id=r["section_id"],
                     section_name=r["section_name"],
+                    study_condition=StudyConditionEnum(r["study_condition"]),
                 )
                 for r in rows
             ]
@@ -120,7 +129,7 @@ class LearningRepository:
                    c.name AS course_name, s.id AS section_id, s.name AS section_name,
                    a.activity_type::text, a.feedback_policy::text,
                    a.max_attempts, a.time_limit_minutes, a.available_from,
-                   a.available_until, a.published_at,
+                   a.available_until, a.mastery_criterion_percent, a.published_at,
                    COUNT(qa.id) AS attempts_count,
                    (
                        SELECT qa2.id FROM quiz_attempts qa2
@@ -152,22 +161,30 @@ class LearningRepository:
             rows = await active_conn.fetch(query, tenant_id, student_id)
 
             now = datetime.now(UTC)
+            guard = await fetch_student_study_guard(active_conn, tenant_id, student_id, now=now)
             results: list[StudentActivityListItem] = []
             for r in rows:
                 attempts_count = r["attempts_count"]
                 max_attempts = r["max_attempts"]
 
-                # Availability check
+                # Availability check (including strict quarantine block)
                 is_available = True
                 if r["available_from"] and now < r["available_from"]:
                     is_available = False
                 if r["available_until"] and now > r["available_until"]:
+                    is_available = False
+                if guard.quarantine_active and r["activity_type"] in PRACTICE_ACTIVITY_TYPES:
                     is_available = False
 
                 can_attempt = is_available and (attempts_count < max_attempts)
 
                 latest_score = float(r["latest_score"]) if r["latest_score"] is not None else None
                 latest_status = AttemptStatus(r["latest_attempt_status"]) if r["latest_attempt_status"] else None
+                mastery_crit = (
+                    float(r["mastery_criterion_percent"])
+                    if r["mastery_criterion_percent"] is not None
+                    else None
+                )
 
                 results.append(
                     StudentActivityListItem(
@@ -184,6 +201,7 @@ class LearningRepository:
                         time_limit_minutes=r["time_limit_minutes"],
                         available_from=r["available_from"],
                         available_until=r["available_until"],
+                        mastery_criterion_percent=mastery_crit,
                         published_at=r["published_at"],
                         attempts_count=attempts_count,
                         can_attempt=can_attempt,
@@ -209,7 +227,8 @@ class LearningRepository:
                 """
                 SELECT a.id, a.title, a.description, a.course_id, c.name AS course_name,
                        a.activity_type::text, a.feedback_policy::text,
-                       a.time_limit_minutes, a.max_attempts, a.status, a.is_active
+                       a.time_limit_minutes, a.max_attempts, a.status, a.is_active,
+                       a.available_from, a.available_until, a.mastery_criterion_percent
                 FROM activities a
                 JOIN courses c ON c.id = a.course_id
                 JOIN activity_sections acts ON acts.activity_id = a.id
@@ -226,6 +245,7 @@ class LearningRepository:
             if act_row["status"] != "published" or not act_row["is_active"]:
                 raise PermissionError(f"Activity {activity_id} is not currently published.")
 
+            now = datetime.now(UTC)
             # Check for active in_progress attempt
             active_attempt = await active_conn.fetchval(
                 """
@@ -236,6 +256,30 @@ class LearningRepository:
                 activity_id,
                 student_id,
             )
+
+            # Strict quarantine gate: block preview/access before available_from
+            if act_row["available_from"] is not None and now < act_row["available_from"]:
+                raise PermissionError(
+                    "ACTIVITY_NOT_YET_AVAILABLE: Esta evaluación aún no está disponible según el calendario programado."
+                )
+            if (
+                act_row["available_until"] is not None
+                and now > act_row["available_until"]
+                and active_attempt is None
+            ):
+                raise PermissionError(
+                    "El periodo de disponibilidad para esta actividad ha concluido."
+                )
+
+            guard = await fetch_student_study_guard(active_conn, tenant_id, student_id, now=now)
+            if (
+                guard.quarantine_active
+                and act_row["activity_type"] in PRACTICE_ACTIVITY_TYPES
+                and active_attempt is None
+            ):
+                raise PermissionError(
+                    "QUARANTINE_ACTIVE: La práctica adaptativa está en pausa durante el periodo previo a la evaluación diferida."
+                )
 
             # Fetch sanitized questions
             q_rows = await active_conn.fetch(
@@ -291,6 +335,13 @@ class LearningRepository:
                 feedback_policy=FeedbackPolicy(act_row["feedback_policy"]),
                 time_limit_minutes=act_row["time_limit_minutes"],
                 max_attempts=act_row["max_attempts"],
+                available_from=act_row["available_from"],
+                available_until=act_row["available_until"],
+                mastery_criterion_percent=(
+                    float(act_row["mastery_criterion_percent"])
+                    if act_row["mastery_criterion_percent"] is not None
+                    else None
+                ),
                 questions=questions,
                 active_attempt_id=active_attempt,
             )
@@ -368,7 +419,9 @@ class LearningRepository:
             enrollment_row = await conn.fetchrow(
                 """
                 SELECT e.id AS enrollment_id, a.status, a.is_active,
-                       a.available_from, a.available_until, a.max_attempts
+                       a.activity_type::text AS activity_type,
+                       a.available_from, a.available_until, a.max_attempts,
+                       a.mastery_criterion_percent
                 FROM activities a
                 JOIN activity_sections acts ON acts.activity_id = a.id
                 JOIN enrollments e ON e.section_id = acts.section_id AND e.student_id = $2
@@ -389,6 +442,29 @@ class LearningRepository:
                 raise ValueError("La actividad aún no está disponible según el calendario programado.")
             if enrollment_row["available_until"] and now > enrollment_row["available_until"]:
                 raise ValueError("El periodo de disponibilidad para esta actividad ha concluido.")
+
+            guard = await fetch_student_study_guard(conn, tenant_id, student_id, now=now)
+            if guard.quarantine_active and enrollment_row["activity_type"] in PRACTICE_ACTIVITY_TYPES:
+                raise ValueError(
+                    "QUARANTINE_ACTIVE: La práctica adaptativa está en pausa durante el periodo previo a la evaluación diferida."
+                )
+
+            if enrollment_row["activity_type"] == ActivityType.RELEARNING.value:
+                already_met = await conn.fetchval(
+                    """
+                    SELECT EXISTS (
+                        SELECT 1 FROM quiz_attempts
+                        WHERE activity_id = $1 AND student_id = $2
+                          AND status = 'completed' AND criterion_met = true
+                    );
+                    """,
+                    activity_id,
+                    student_id,
+                )
+                if already_met:
+                    raise PermissionError(
+                        "RELEARNING_CRITERION_ALREADY_MET: Ya alcanzaste el criterio de dominio en esta actividad de reaprendizaje."
+                    )
 
             # 3. Check for existing in_progress attempt
             existing_active = await conn.fetchrow(
@@ -555,7 +631,8 @@ class LearningRepository:
             attempt = await conn.fetchrow(
                 """
                 SELECT qa.id, qa.activity_id, qa.attempt_number, qa.status::text,
-                       a.course_id, a.feedback_policy::text
+                       qa.started_at, a.course_id, a.feedback_policy::text,
+                       a.time_limit_minutes
                 FROM quiz_attempts qa
                 JOIN activities a ON a.id = qa.activity_id
                 WHERE qa.id = $1 AND qa.student_id = $2 AND qa.tenant_id = $3;
@@ -569,6 +646,16 @@ class LearningRepository:
 
             if attempt["status"] != "in_progress":
                 raise ValueError("Cannot submit answers to an already completed or abandoned attempt.")
+
+            if attempt["time_limit_minutes"] is not None and attempt["started_at"] is not None:
+                deadline = attempt["started_at"] + timedelta(
+                    minutes=int(attempt["time_limit_minutes"]),
+                    seconds=settings.TIME_LIMIT_GRACE_SECONDS,
+                )
+                if datetime.now(UTC) > deadline:
+                    raise ValueError(
+                        "TIME_LIMIT_EXCEEDED: El tiempo límite de la evaluación ha concluido."
+                    )
 
             activity_id = attempt["activity_id"]
             course_id = attempt["course_id"]
@@ -699,13 +786,18 @@ class LearningRepository:
             # 1. Fetch attempt and lock row with FOR UPDATE
             attempt = await conn.fetchrow(
                 """
-                SELECT id, activity_id, status::text, score, total_questions,
-                       correct_answers, started_at, completed_at, origin::text AS origin,
-                       recommendation_id, adaptation_status::text AS adaptation_status,
-                       adaptation_error_code, adaptation_updated_at
-                FROM quiz_attempts
-                WHERE id = $1 AND student_id = $2 AND tenant_id = $3
-                FOR UPDATE;
+                SELECT qa.id, qa.activity_id, qa.status::text, qa.score, qa.total_questions,
+                       qa.correct_answers, qa.started_at, qa.completed_at, qa.origin::text AS origin,
+                       qa.recommendation_id, qa.adaptation_status::text AS adaptation_status,
+                       qa.adaptation_error_code, qa.adaptation_updated_at,
+                       qa.criterion_met, qa.cumulative_relearning_seconds,
+                       a.activity_type::text AS activity_type,
+                       a.max_attempts,
+                       a.mastery_criterion_percent
+                FROM quiz_attempts qa
+                JOIN activities a ON a.id = qa.activity_id
+                WHERE qa.id = $1 AND qa.student_id = $2 AND qa.tenant_id = $3
+                FOR UPDATE OF qa;
                 """,
                 attempt_id,
                 student_id,
@@ -713,6 +805,9 @@ class LearningRepository:
             )
             if not attempt:
                 raise KeyError(f"Attempt {attempt_id} not found or not owned by student.")
+
+            activity_type_str = str(attempt["activity_type"])
+            activity_type_enum = ActivityType(activity_type_str)
 
             # If already completed, return idempotent response
             if attempt["status"] == "completed":
@@ -734,9 +829,36 @@ class LearningRepository:
                         error_code=attempt["adaptation_error_code"],
                         updated_at=attempt["adaptation_updated_at"],
                     )
+                relearning_summary_idem: RelearningStatusSummary | None = None
+                if activity_type_enum == ActivityType.RELEARNING:
+                    crit = float(
+                        attempt["mastery_criterion_percent"]
+                        if attempt["mastery_criterion_percent"] is not None
+                        else settings.DEFAULT_RELEARNING_MASTERY_PERCENT
+                    )
+                    attempts_used_val = await conn.fetchval(
+                        """
+                        SELECT COUNT(*)::int FROM quiz_attempts
+                        WHERE activity_id = $1 AND student_id = $2 AND status = 'completed';
+                        """,
+                        attempt["activity_id"],
+                        student_id,
+                    ) or 0
+                    met_val = bool(attempt["criterion_met"])
+                    max_att_val = int(attempt["max_attempts"] or 1)
+                    relearning_summary_idem = RelearningStatusSummary(
+                        is_relearning=True,
+                        mastery_criterion_percent=crit,
+                        criterion_met=met_val,
+                        attempts_used=int(attempts_used_val),
+                        max_attempts=max_att_val,
+                        cumulative_seconds=int(attempt["cumulative_relearning_seconds"] or (dur or 0)),
+                        can_retry=(not met_val) and (int(attempts_used_val) < max_att_val),
+                    )
                 return SubmitAttemptResponse(
                     attempt_id=attempt["id"],
                     activity_id=attempt["activity_id"],
+                    activity_type=activity_type_enum,
                     status=AttemptStatus.COMPLETED,
                     score=float(attempt["score"] or 0.0),
                     total_questions=attempt["total_questions"] or 0,
@@ -745,6 +867,7 @@ class LearningRepository:
                     evaluation=eval_sum,
                     recommendation_transition=None,
                     adaptation=adapt_proc,
+                    relearning_status=relearning_summary_idem,
                 )
 
             activity_id = attempt["activity_id"]
@@ -773,8 +896,60 @@ class LearningRepository:
             # Score on scale 0.0 - 100.0
             score = round((correct_count / total_q) * 100.0, 2)
 
-            # 4. Seal attempt and transition recommendation if in_progress
+            # 4. Seal attempt, evaluate relearning criterion (HE3), and gate Phase B adaptation
             completed_at = datetime.now(UTC)
+            dur_secs = None
+            if attempt["started_at"]:
+                dur_secs = max(0, int((completed_at - attempt["started_at"]).total_seconds()))
+
+            criterion_met_val: bool | None = None
+            cumulative_relearning_secs: int | None = None
+            relearning_summary: RelearningStatusSummary | None = None
+
+            if activity_type_enum == ActivityType.RELEARNING:
+                crit = float(
+                    attempt["mastery_criterion_percent"]
+                    if attempt["mastery_criterion_percent"] is not None
+                    else settings.DEFAULT_RELEARNING_MASTERY_PERCENT
+                )
+                criterion_met_val = score >= crit
+                prev_row = await conn.fetchrow(
+                    """
+                    SELECT
+                        COUNT(*)::int AS prev_count,
+                        COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM (completed_at - started_at)))), 0)::int AS prev_seconds
+                    FROM quiz_attempts
+                    WHERE activity_id = $1
+                      AND student_id = $2
+                      AND status = 'completed'
+                      AND id <> $3;
+                    """,
+                    activity_id,
+                    student_id,
+                    attempt_id,
+                )
+                prev_count = int(prev_row["prev_count"]) if prev_row else 0
+                prev_seconds = int(prev_row["prev_seconds"]) if prev_row else 0
+                cumulative_relearning_secs = prev_seconds + (dur_secs or 0)
+                attempts_used = prev_count + 1
+                max_att = int(attempt["max_attempts"] or 1)
+                relearning_summary = RelearningStatusSummary(
+                    is_relearning=True,
+                    mastery_criterion_percent=crit,
+                    criterion_met=criterion_met_val,
+                    attempts_used=attempts_used,
+                    max_attempts=max_att,
+                    cumulative_seconds=cumulative_relearning_secs,
+                    can_retry=(not criterion_met_val) and (attempts_used < max_att),
+                )
+
+            guard = await fetch_student_study_guard(conn, tenant_id, student_id, now=completed_at)
+            should_trigger_adaptation = (
+                guard.adaptation_allowed
+                and activity_type_str not in NON_ADAPTIVE_ACTIVITY_TYPES
+            )
+            next_adapt_status = "pending" if should_trigger_adaptation else "not_applicable"
+
             await conn.execute(
                 """
                 UPDATE quiz_attempts
@@ -784,13 +959,18 @@ class LearningRepository:
                     score = $2,
                     total_questions = $3,
                     correct_answers = $4,
-                    adaptation_status = 'pending'::adaptation_status_enum
-                WHERE id = $5;
+                    adaptation_status = $5::adaptation_status_enum,
+                    criterion_met = $6,
+                    cumulative_relearning_seconds = $7
+                WHERE id = $8;
                 """,
                 completed_at,
                 score,
                 total_q,
                 correct_count,
+                next_adapt_status,
+                criterion_met_val,
+                cumulative_relearning_secs,
                 attempt_id,
             )
 
@@ -823,10 +1003,6 @@ class LearningRepository:
                         current_status="completed",
                     )
 
-            dur_secs = None
-            if attempt["started_at"]:
-                dur_secs = max(0, int((completed_at - attempt["started_at"]).total_seconds()))
-
             eval_summary = AttemptEvaluationSummary(
                 score=score,
                 correct_answers=correct_count,
@@ -838,6 +1014,7 @@ class LearningRepository:
             return SubmitAttemptResponse(
                 attempt_id=attempt_id,
                 activity_id=activity_id,
+                activity_type=activity_type_enum,
                 status=AttemptStatus.COMPLETED,
                 score=score,
                 total_questions=total_q,
@@ -846,9 +1023,10 @@ class LearningRepository:
                 evaluation=eval_summary,
                 recommendation_transition=rec_trans,
                 adaptation=AdaptationProcessSummary(
-                    status="pending",
-                    recoverable=True,
+                    status=next_adapt_status,
+                    recoverable=should_trigger_adaptation,
                 ),
+                relearning_status=relearning_summary,
             )
 
     async def get_attempt_results(
@@ -866,7 +1044,10 @@ class LearningRepository:
                 SELECT qa.id, qa.activity_id, qa.student_id, qa.started_at,
                        qa.completed_at, qa.score, qa.total_questions,
                        qa.correct_answers, qa.status::text,
-                       a.title AS activity_title, c.name AS course_name,
+                       qa.criterion_met, qa.cumulative_relearning_seconds,
+                       a.title AS activity_title, a.activity_type::text AS activity_type,
+                       a.max_attempts, a.mastery_criterion_percent,
+                       c.name AS course_name,
                        p.full_name AS student_name,
                        a.feedback_policy::text, a.available_until,
                        s.teacher_id AS section_teacher_id
@@ -995,10 +1176,49 @@ class LearningRepository:
                 for kc in kc_counts.values()
             ]
 
+            act_type_enum = ActivityType(attempt["activity_type"])
+            relearning_status_res: RelearningStatusSummary | None = None
+            if act_type_enum == ActivityType.RELEARNING:
+                crit = float(
+                    attempt["mastery_criterion_percent"]
+                    if attempt["mastery_criterion_percent"] is not None
+                    else settings.DEFAULT_RELEARNING_MASTERY_PERCENT
+                )
+                att_stats = await conn.fetchrow(
+                    """
+                    SELECT
+                        COUNT(*)::int AS completed_count,
+                        COALESCE(BOOL_OR(criterion_met), false) AS any_met,
+                        COALESCE(SUM(GREATEST(0, EXTRACT(EPOCH FROM (completed_at - started_at)))), 0)::int AS total_seconds
+                    FROM quiz_attempts
+                    WHERE activity_id = $1 AND student_id = $2 AND status = 'completed';
+                    """,
+                    attempt["activity_id"],
+                    attempt["student_id"],
+                )
+                completed_count = int(att_stats["completed_count"]) if att_stats else 1
+                any_met = bool(att_stats["any_met"]) if att_stats else bool(attempt["criterion_met"])
+                total_secs = (
+                    int(attempt["cumulative_relearning_seconds"])
+                    if attempt["cumulative_relearning_seconds"] is not None
+                    else int(att_stats["total_seconds"] if att_stats else 0)
+                )
+                max_att = int(attempt["max_attempts"] or 1)
+                relearning_status_res = RelearningStatusSummary(
+                    is_relearning=True,
+                    mastery_criterion_percent=crit,
+                    criterion_met=bool(attempt["criterion_met"]) if attempt["criterion_met"] is not None else (float(attempt["score"] or 0.0) >= crit),
+                    attempts_used=completed_count,
+                    max_attempts=max_att,
+                    cumulative_seconds=total_secs,
+                    can_retry=(not any_met) and (completed_count < max_att),
+                )
+
             return AttemptResultsResponse(
                 attempt_id=attempt["id"],
                 activity_id=attempt["activity_id"],
                 activity_title=attempt["activity_title"],
+                activity_type=act_type_enum,
                 course_name=attempt["course_name"],
                 student_id=attempt["student_id"],
                 student_name=attempt["student_name"],
@@ -1009,6 +1229,7 @@ class LearningRepository:
                 correct_answers=attempt["correct_answers"] or sum(1 for q in questions if q.is_correct),
                 questions=questions,
                 kc_summaries=kc_summaries,
+                relearning_status=relearning_status_res,
             )
 
     async def _fetch_student_analytics(
@@ -1197,6 +1418,7 @@ class LearningRepository:
                 SELECT
                     c.id AS course_id, c.code AS course_code, c.name AS course_name, c.description,
                     s.id AS section_id, s.name AS section_name,
+                    s.study_condition::text AS study_condition,
                     (SELECT COUNT(*)::int FROM units WHERE course_id = c.id) AS units_count,
                     (
                         SELECT COUNT(kc.id)::int
@@ -1239,6 +1461,7 @@ class LearningRepository:
                         description=r["description"],
                         section_id=r["section_id"],
                         section_name=r["section_name"],
+                        study_condition=StudyConditionEnum(r["study_condition"]),
                         units_count=r["units_count"] or 0,
                         kcs_count=r["kcs_count"] or 0,
                         active_activities_count=tot_acts,
@@ -1279,6 +1502,9 @@ class LearningRepository:
                     r.requires_quiz,
                     r.linked_activity_id,
                     r.policy_version,
+                    r.p_now::float AS p_now,
+                    r.p_168h::float AS p_168h,
+                    r.threshold_used::float AS threshold_used,
                     mv.version AS model_version,
                     p.predicted_recall_probability::float AS current_p,
                     (p.predicted_forgetting_time_seconds / 86400.0)::float AS decay_days,
@@ -1354,6 +1580,9 @@ class LearningRepository:
                         linked_activity_id=linked_act,
                         policy_version=r["policy_version"] or "1.0.0",
                         model_version=r["model_version"],
+                        p_now=r["p_now"],
+                        p_168h=r["p_168h"],
+                        threshold_used=r["threshold_used"],
                         created_at=r["created_at"],
                         started_at=r["started_at"],
                         scheduled_for=r["scheduled_for"],
@@ -1469,11 +1698,30 @@ class LearningRepository:
                 } if last_att else None,
             }
 
-            # 9. Plan State Precedence (R3 Section 3.1)
+            # 9. Study-arm / quarantine check + Plan State Precedence (R3 Section 3.1)
+            guard = await fetch_student_study_guard(active_conn, tenant_id, student_id)
             cold_start_ctx = ColdStartContext()
             next_rev_available_at = None
 
-            if in_prog_revs_count > 0:
+            if not guard.is_experimental:
+                learning_plan = []
+                upcoming_reviews = []
+                pending_adapt_attempt_id = None
+                pending_revs_count = 0
+                in_prog_revs_count = 0
+                summary_dict["pending_reviews"] = 0
+                summary_dict["in_progress_reviews"] = 0
+                plan_state = PlanStateEnum.CONTROL_GROUP_STANDARD
+            elif guard.quarantine_active:
+                learning_plan = []
+                upcoming_reviews = []
+                pending_adapt_attempt_id = None
+                pending_revs_count = 0
+                in_prog_revs_count = 0
+                summary_dict["pending_reviews"] = 0
+                summary_dict["in_progress_reviews"] = 0
+                plan_state = PlanStateEnum.QUARANTINE_ACTIVE
+            elif in_prog_revs_count > 0:
                 plan_state = PlanStateEnum.ACTIVE_IN_PROGRESS
             elif pending_revs_count > 0:
                 plan_state = PlanStateEnum.ACTIVE_RECOMMENDATIONS
@@ -1518,14 +1766,19 @@ class LearningRepository:
                     cold_start_ctx.diagnostic_activity_id = diag_row["id"]
                     cold_start_ctx.diagnostic_title = diag_row["title"]
                 else:
-                    # Check teacher assigned path
+                    # Check teacher assigned path (exclude research instruments & out-of-window activities)
                     teach_row = await active_conn.fetchrow(
                         """
                         SELECT a.id, a.title, a.course_id
                         FROM activities a
                         JOIN activity_sections acts ON acts.activity_id = a.id
                         JOIN enrollments e ON e.section_id = acts.section_id AND e.student_id = $1
-                        WHERE a.tenant_id = $2 AND a.status = 'published' AND a.is_active = true
+                        WHERE a.tenant_id = $2
+                          AND a.status = 'published'
+                          AND a.is_active = true
+                          AND a.activity_type NOT IN ('delayed_assessment', 'immediate_assessment', 'relearning')
+                          AND (a.available_from IS NULL OR a.available_from <= now())
+                          AND (a.available_until IS NULL OR a.available_until > now())
                         ORDER BY a.created_at ASC
                         LIMIT 1;
                         """,
@@ -1599,6 +1852,9 @@ class LearningRepository:
                 upcoming_reviews=upcoming_reviews,
                 recent_activities=recent_acts[:5],
                 plan_state=plan_state,
+                study_condition=guard.study_condition,
+                quarantine_active=guard.quarantine_active,
+                quarantine_ends_at=guard.quarantine_ends_at,
                 next_review_available_at=next_rev_available_at,
                 pending_adaptation_attempt_id=pending_adapt_attempt_id,
                 cold_start_context=cold_start_ctx,

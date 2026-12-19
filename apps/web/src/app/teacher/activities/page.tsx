@@ -51,6 +51,12 @@ import {
   EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS,
   mapActivityTypeMeta,
 } from "@/lib/activity-types";
+import {
+  isoToLocalDateTimeInput,
+  localDateTimeToIso,
+  mapFeedbackPolicyLabel,
+  teacherActivityConfigSchema,
+} from "@/lib/study-condition";
 import { formatObservedMetric } from "@/lib/teacher-analytics";
 
 export default function TeacherActivitiesPage() {
@@ -365,9 +371,7 @@ export default function TeacherActivitiesPage() {
 
                     {/* Feedback Policy */}
                     <td className="py-4 px-4 text-[11px] text-slate-600">
-                      {act.feedback_policy === "immediate_with_explanation"
-                        ? "Inmediata c/ explicación"
-                        : "Al finalizar intento"}
+                      {mapFeedbackPolicyLabel(act.feedback_policy)}
                     </td>
 
                     {/* Attempts count */}
@@ -481,8 +485,19 @@ function CreateActivityModal({
     initialActivity?.feedback_policy || "immediate_with_explanation",
   );
   const [maxAttempts, setMaxAttempts] = useState(initialActivity?.max_attempts || 1);
-  const [timeLimitMinutes, setTimeLimitMinutes] = useState<number | undefined>(
-    initialActivity?.time_limit_minutes ?? undefined,
+  const [timeLimitMinutes, setTimeLimitMinutes] = useState<string>(
+    initialActivity?.time_limit_minutes ? String(initialActivity.time_limit_minutes) : "",
+  );
+  const [availableFrom, setAvailableFrom] = useState<string>(
+    isoToLocalDateTimeInput(initialActivity?.available_from),
+  );
+  const [availableUntil, setAvailableUntil] = useState<string>(
+    isoToLocalDateTimeInput(initialActivity?.available_until),
+  );
+  const [masteryCriterionPercent, setMasteryCriterionPercent] = useState<string>(
+    initialActivity?.mastery_criterion_percent
+      ? String(initialActivity.mastery_criterion_percent)
+      : "80",
   );
 
   // Available sections & Canonical questions
@@ -553,18 +568,59 @@ function CreateActivityModal({
       return;
     }
 
+    const parsedTimeLimit = timeLimitMinutes.trim()
+      ? Number.parseInt(timeLimitMinutes, 10)
+      : null;
+    const parsedFromIso = localDateTimeToIso(availableFrom);
+    const parsedUntilIso = localDateTimeToIso(availableUntil);
+    const parsedCriterion =
+      activityType === "relearning"
+        ? Number.parseFloat(masteryCriterionPercent || "80")
+        : null;
+
+    const validation = teacherActivityConfigSchema.safeParse({
+      title: title.trim(),
+      activity_type: activityType,
+      feedback_policy: feedbackPolicy,
+      max_attempts: maxAttempts,
+      time_limit_minutes:
+        parsedTimeLimit !== null && Number.isFinite(parsedTimeLimit)
+          ? parsedTimeLimit
+          : parsedTimeLimit,
+      available_from: parsedFromIso,
+      available_until: parsedUntilIso,
+      mastery_criterion_percent:
+        parsedCriterion !== null && Number.isFinite(parsedCriterion)
+          ? parsedCriterion
+          : parsedCriterion,
+    });
+
+    if (!validation.success) {
+      setFormError(
+        validation.error.issues[0]?.message ||
+          "Revisa los parámetros de configuración de la actividad.",
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const payload: ActivityCreatePayload = {
-        title: title.trim(),
+        title: validation.data.title,
         description: description.trim() || null,
         course_id: courseId,
         section_ids: sectionIds,
         question_ids: selectedQuestionIds,
-        activity_type: activityType,
-        feedback_policy: feedbackPolicy,
-        max_attempts: maxAttempts,
-        time_limit_minutes: timeLimitMinutes || null,
+        activity_type: validation.data.activity_type,
+        feedback_policy: validation.data.feedback_policy,
+        max_attempts: validation.data.max_attempts,
+        time_limit_minutes: validation.data.time_limit_minutes ?? null,
+        available_from: validation.data.available_from ?? null,
+        available_until: validation.data.available_until ?? null,
+        mastery_criterion_percent:
+          activityType === "relearning"
+            ? validation.data.mastery_criterion_percent ?? 80
+            : null,
       };
 
       if (initialActivity) {
@@ -656,7 +712,13 @@ function CreateActivityModal({
             </label>
             <select id="activity-purpose"
               value={activityType}
-              onChange={(e) => setActivityType(e.target.value as ActivityType)}
+              onChange={(e) => {
+                const nextType = e.target.value as ActivityType;
+                setActivityType(nextType);
+                if (nextType === "relearning" && maxAttempts < 5) {
+                  setMaxAttempts(10);
+                }
+              }}
               className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900 font-medium"
             >
               {EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS.map((opt) => (
@@ -689,8 +751,8 @@ function CreateActivityModal({
             />
           </div>
 
-          {/* Config: Feedback & Attempts */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Config: Feedback, Attempts, Timer & Relearning Criterion */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-semibold text-slate-700" htmlFor="activity-feedback">Política de retroalimentación</label>
               <select id="activity-feedback"
@@ -700,6 +762,7 @@ function CreateActivityModal({
               >
                 <option value="immediate_with_explanation">Inmediata (pregunta a pregunta)</option>
                 <option value="upon_completion">Al completar el intento</option>
+                <option value="after_deadline">Después de la fecha límite (O₀ / O₁ / O₂)</option>
               </select>
             </div>
 
@@ -710,12 +773,79 @@ function CreateActivityModal({
                 onChange={(e) => setMaxAttempts(Number(e.target.value))}
                 className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900 font-medium"
               >
-                <option value={1}>1 intento</option>
-                <option value={2}>2 intentos</option>
-                <option value={3}>3 intentos</option>
+                {[1, 2, 3, 5, 10, 15, 20].map((val) => (
+                  <option key={val} value={val}>
+                    {val} {val === 1 ? "intento" : "intentos"}
+                  </option>
+                ))}
               </select>
             </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-time-limit">Tiempo límite (minutos)</label>
+              <input
+                id="activity-time-limit"
+                type="number"
+                min={1}
+                max={180}
+                value={timeLimitMinutes}
+                onChange={(e) => setTimeLimitMinutes(e.target.value)}
+                placeholder="Sin límite"
+                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900"
+              />
+            </div>
           </div>
+
+          {/* Availability Window (Quarantine / O0 / O1 / O2) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-available-from">
+                Disponible desde (opcional)
+              </label>
+              <input
+                id="activity-available-from"
+                type="datetime-local"
+                value={availableFrom}
+                onChange={(e) => setAvailableFrom(e.target.value)}
+                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-available-until">
+                Disponible hasta {feedbackPolicy === "after_deadline" ? "*" : "(opcional)"}
+              </label>
+              <input
+                id="activity-available-until"
+                type="datetime-local"
+                value={availableUntil}
+                onChange={(e) => setAvailableUntil(e.target.value)}
+                required={feedbackPolicy === "after_deadline"}
+                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900"
+              />
+            </div>
+          </div>
+
+          {activityType === "relearning" && (
+            <div className="space-y-1.5 max-w-xs">
+              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-mastery-criterion">
+                Criterio de dominio para reaprendizaje (%)
+              </label>
+              <input
+                id="activity-mastery-criterion"
+                type="number"
+                min={50}
+                max={100}
+                step={1}
+                value={masteryCriterionPercent}
+                onChange={(e) => setMasteryCriterionPercent(e.target.value)}
+                className="w-full text-xs h-10 px-3.5 rounded-xl border border-emerald-300 bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 text-slate-900 font-semibold"
+              />
+              <p className="text-[11px] text-slate-500">
+                Por defecto 80 % (criterio HE3 de reaprendizaje de Nelson).
+              </p>
+            </div>
+          )}
 
           {/* Target Sections */}
           <div className="space-y-2">

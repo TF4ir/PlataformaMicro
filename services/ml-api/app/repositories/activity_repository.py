@@ -7,6 +7,7 @@ from uuid import UUID
 
 import asyncpg
 
+from app.core.config import settings
 from app.schemas.activities import (
     ActivityCreateRequest,
     ActivityDetailResponse,
@@ -20,11 +21,16 @@ from app.schemas.activities import (
     AttemptStatus,
     CourseSectionItem,
     FeedbackPolicy,
+    KCRelationshipCreateRequest,
+    KCRelationshipItem,
+    KCRelationshipTypeEnum,
     KCResultMetric,
     QuestionOptionDetail,
     QuestionResultMetric,
     SectionResultMetric,
+    SectionStudyConfigUpdateRequest,
     StudentAttemptSummary,
+    StudyConditionEnum,
 )
 from app.schemas.teacher_analytics import compute_low_sample_warning
 
@@ -98,7 +104,15 @@ class ActivityRepository:
 
             if role in ("admin", "super_admin"):
                 rows = await conn.fetch(
-                    "SELECT id, course_id, name, teacher_id, created_at FROM sections WHERE course_id = $1 AND tenant_id = $2 ORDER BY name ASC;",
+                    """
+                    SELECT id, course_id, name, teacher_id,
+                           study_condition::text AS study_condition,
+                           pilot_start_at, quarantine_start_at, quarantine_end_at,
+                           created_at
+                    FROM sections
+                    WHERE course_id = $1 AND tenant_id = $2
+                    ORDER BY name ASC;
+                    """,
                     course_id,
                     tenant_id,
                 )
@@ -110,7 +124,11 @@ class ActivityRepository:
                     raise PermissionError(f"Teacher {teacher_id} is not authorized for course {course_id}.")
                 rows = await conn.fetch(
                     """
-                    SELECT id, course_id, name, teacher_id, created_at FROM sections
+                    SELECT id, course_id, name, teacher_id,
+                           study_condition::text AS study_condition,
+                           pilot_start_at, quarantine_start_at, quarantine_end_at,
+                           created_at
+                    FROM sections
                     WHERE course_id = $1 AND tenant_id = $2 AND teacher_id = $3
                     ORDER BY name ASC;
                     """,
@@ -124,10 +142,83 @@ class ActivityRepository:
                     course_id=r["course_id"],
                     name=r["name"],
                     teacher_id=r["teacher_id"],
+                    study_condition=StudyConditionEnum(r["study_condition"]),
+                    pilot_start_at=r["pilot_start_at"],
+                    quarantine_start_at=r["quarantine_start_at"],
+                    quarantine_end_at=r["quarantine_end_at"],
                     created_at=r["created_at"],
                 )
                 for r in rows
             ]
+
+    async def _validate_item_pool_quarantine(
+        self,
+        conn: asyncpg.Connection,
+        tenant_id: UUID,
+        course_id: UUID,
+        activity_type: str,
+        question_ids: list[UUID],
+        exclude_activity_id: UUID | None = None,
+    ) -> None:
+        """Enforce strict item quarantine between research assessments and practice pools."""
+        if not question_ids:
+            return
+
+        if exclude_activity_id is not None:
+            conflicts = await conn.fetch(
+                """
+                SELECT aq.question_id, a.id AS conflict_activity_id, a.activity_type::text AS conflict_type, a.title
+                FROM activity_questions aq
+                JOIN activities a ON a.id = aq.activity_id
+                WHERE a.tenant_id = $1
+                  AND a.course_id = $2
+                  AND a.is_active = true
+                  AND a.id <> $3
+                  AND aq.question_id = ANY($4::uuid[]);
+                """,
+                tenant_id,
+                course_id,
+                exclude_activity_id,
+                question_ids,
+            )
+        else:
+            conflicts = await conn.fetch(
+                """
+                SELECT aq.question_id, a.id AS conflict_activity_id, a.activity_type::text AS conflict_type, a.title
+                FROM activity_questions aq
+                JOIN activities a ON a.id = aq.activity_id
+                WHERE a.tenant_id = $1
+                  AND a.course_id = $2
+                  AND a.is_active = true
+                  AND aq.question_id = ANY($3::uuid[]);
+                """,
+                tenant_id,
+                course_id,
+                question_ids,
+            )
+
+        practice_pool = {"practice", "formative", "remediation", "retention_check"}
+        research_pre_imm = {"diagnostic", "immediate_assessment"}
+
+        for row in conflicts:
+            other_type = str(row["conflict_type"])
+            qid = row["question_id"]
+            if activity_type == "delayed_assessment":
+                raise ValueError(
+                    f"ITEM_QUARANTINE_VIOLATION: Question {qid} is already assigned to active activity '{row['title']}' ({other_type}). Delayed assessment items must be strictly disjoint."
+                )
+            if other_type == "delayed_assessment":
+                raise ValueError(
+                    f"ITEM_QUARANTINE_VIOLATION: Question {qid} is reserved for delayed assessment '{row['title']}' and cannot be reused in '{activity_type}'."
+                )
+            if activity_type in practice_pool and other_type in research_pre_imm:
+                raise ValueError(
+                    f"ITEM_QUARANTINE_VIOLATION: Question {qid} belongs to research instrument '{row['title']}' ({other_type}) and cannot be reused in adaptive practice '{activity_type}'."
+                )
+            if activity_type in research_pre_imm and other_type in practice_pool:
+                raise ValueError(
+                    f"ITEM_QUARANTINE_VIOLATION: Question {qid} belongs to practice activity '{row['title']}' ({other_type}) and cannot be reused in research instrument '{activity_type}'."
+                )
 
     async def create_activity(
         self,
@@ -187,18 +278,36 @@ class ActivityRepository:
                 missing = set(payload.question_ids) - found_ids
                 raise ValueError(f"Questions {missing} are unapproved, inactive, or not in the canonical bank.")
 
+            # 3b. Enforce item quarantine (O0 / O1 / O2 / practice isolation)
+            await self._validate_item_pool_quarantine(
+                conn=conn,
+                tenant_id=tenant_id,
+                course_id=payload.course_id,
+                activity_type=payload.activity_type.value,
+                question_ids=payload.question_ids,
+            )
+
+            effective_mastery_criterion = payload.mastery_criterion_percent
+            if (
+                payload.activity_type == ActivityType.RELEARNING
+                and effective_mastery_criterion is None
+            ):
+                effective_mastery_criterion = settings.DEFAULT_RELEARNING_MASTERY_PERCENT
+
             # 4. Insert into activities
             activity_row = await conn.fetchrow(
                 """
                 INSERT INTO activities (
                     tenant_id, course_id, created_by, title, description,
                     activity_type, status, feedback_policy, max_attempts,
-                    time_limit_minutes, available_from, available_until, is_active
+                    time_limit_minutes, available_from, available_until,
+                    mastery_criterion_percent, is_active
                 ) VALUES (
                     $1, $2, $3, $4, $5,
                     $6::activity_type_enum, 'draft'::activity_status_enum,
                     $7::feedback_policy_enum, $8,
-                    $9, $10, $11, true
+                    $9, $10, $11,
+                    $12, true
                 )
                 RETURNING id, created_at, updated_at;
                 """,
@@ -213,6 +322,7 @@ class ActivityRepository:
                 payload.time_limit_minutes,
                 payload.available_from,
                 payload.available_until,
+                effective_mastery_criterion,
             )
             activity_id = activity_row["id"]
 
@@ -258,7 +368,12 @@ class ActivityRepository:
         async with self.pool.acquire() as conn, conn.transaction():
             # Check activity existence
             current = await conn.fetchrow(
-                "SELECT id, course_id, status, created_by FROM activities WHERE id = $1 AND tenant_id = $2;",
+                """
+                SELECT id, course_id, status, created_by, activity_type::text AS activity_type,
+                       available_from, available_until, mastery_criterion_percent
+                FROM activities
+                WHERE id = $1 AND tenant_id = $2;
+                """,
                 activity_id,
                 tenant_id,
             )
@@ -278,6 +393,16 @@ class ActivityRepository:
             if current["status"] == "closed":
                 raise ValueError("Cannot modify a closed activity.")
 
+            target_activity_type = (
+                payload.activity_type.value
+                if payload.activity_type is not None
+                else str(current["activity_type"])
+            )
+            merged_from = payload.available_from if payload.available_from is not None else current["available_from"]
+            merged_until = payload.available_until if payload.available_until is not None else current["available_until"]
+            if merged_from is not None and merged_until is not None and merged_until <= merged_from:
+                raise ValueError("available_until must be strictly later than available_from.")
+
             # If modifying questions, check if any attempts exist
             if payload.question_ids is not None:
                 attempts_count = await conn.fetchval(
@@ -296,6 +421,15 @@ class ActivityRepository:
                 if len(valid_questions) != len(payload.question_ids):
                     raise ValueError("Some questions are invalid or inactive.")
 
+                await self._validate_item_pool_quarantine(
+                    conn=conn,
+                    tenant_id=tenant_id,
+                    course_id=current["course_id"],
+                    activity_type=target_activity_type,
+                    question_ids=payload.question_ids,
+                    exclude_activity_id=activity_id,
+                )
+
                 # Replace activity_questions
                 await conn.execute("DELETE FROM activity_questions WHERE activity_id = $1;", activity_id)
                 question_records = [
@@ -305,6 +439,19 @@ class ActivityRepository:
                 await conn.executemany(
                     "INSERT INTO activity_questions (activity_id, question_id, order_index) VALUES ($1, $2, $3);",
                     question_records,
+                )
+            elif payload.activity_type is not None and payload.activity_type.value != str(current["activity_type"]):
+                existing_q_rows = await conn.fetch(
+                    "SELECT question_id FROM activity_questions WHERE activity_id = $1;",
+                    activity_id,
+                )
+                await self._validate_item_pool_quarantine(
+                    conn=conn,
+                    tenant_id=tenant_id,
+                    course_id=current["course_id"],
+                    activity_type=target_activity_type,
+                    question_ids=[r["question_id"] for r in existing_q_rows],
+                    exclude_activity_id=activity_id,
                 )
 
             # If modifying sections
@@ -347,6 +494,13 @@ class ActivityRepository:
             add_update("time_limit_minutes", payload.time_limit_minutes)
             add_update("available_from", payload.available_from)
             add_update("available_until", payload.available_until)
+            if payload.mastery_criterion_percent is not None:
+                add_update("mastery_criterion_percent", payload.mastery_criterion_percent)
+            elif (
+                payload.activity_type == ActivityType.RELEARNING
+                and current["mastery_criterion_percent"] is None
+            ):
+                add_update("mastery_criterion_percent", settings.DEFAULT_RELEARNING_MASTERY_PERCENT)
 
             if updates:
                 query = f"""
@@ -459,7 +613,7 @@ class ActivityRepository:
             SELECT a.id, a.tenant_id, a.course_id, c.name AS course_name,
                    a.title, a.description, a.activity_type::text, a.status::text,
                    a.feedback_policy::text, a.max_attempts, a.time_limit_minutes,
-                   a.available_from, a.available_until, a.published_at,
+                   a.available_from, a.available_until, a.mastery_criterion_percent, a.published_at,
                    a.created_by, a.created_at, a.updated_at,
                    (SELECT COUNT(*) FROM activity_questions aq WHERE aq.activity_id = a.id) AS questions_count,
                    (SELECT COUNT(*) FROM activity_sections acts WHERE acts.activity_id = a.id) AS sections_count,
@@ -504,6 +658,11 @@ class ActivityRepository:
                         time_limit_minutes=row["time_limit_minutes"],
                         available_from=row["available_from"],
                         available_until=row["available_until"],
+                        mastery_criterion_percent=(
+                            float(row["mastery_criterion_percent"])
+                            if row["mastery_criterion_percent"] is not None
+                            else None
+                        ),
                         published_at=row["published_at"],
                         created_by=row["created_by"],
                         created_at=row["created_at"],
@@ -532,7 +691,7 @@ class ActivityRepository:
                 SELECT a.id, a.tenant_id, a.course_id, c.name AS course_name,
                        a.title, a.description, a.activity_type::text, a.status::text,
                        a.feedback_policy::text, a.max_attempts, a.time_limit_minutes,
-                       a.available_from, a.available_until, a.published_at,
+                       a.available_from, a.available_until, a.mastery_criterion_percent, a.published_at,
                        a.created_by, a.created_at, a.updated_at,
                        (SELECT COUNT(*) FROM activity_questions aq WHERE aq.activity_id = a.id) AS questions_count,
                        (SELECT COUNT(*) FROM activity_sections acts WHERE acts.activity_id = a.id) AS sections_count,
@@ -658,6 +817,11 @@ class ActivityRepository:
                 time_limit_minutes=row["time_limit_minutes"],
                 available_from=row["available_from"],
                 available_until=row["available_until"],
+                mastery_criterion_percent=(
+                    float(row["mastery_criterion_percent"])
+                    if row["mastery_criterion_percent"] is not None
+                    else None
+                ),
                 published_at=row["published_at"],
                 created_by=row["created_by"],
                 created_at=row["created_at"],
@@ -1073,4 +1237,229 @@ class ActivityRepository:
                 questions_breakdown=questions_breakdown,
                 kc_breakdown=kc_breakdown,
                 student_attempts=student_attempts,
+            )
+
+    async def update_section_study_config(
+        self,
+        tenant_id: UUID,
+        section_id: UUID,
+        payload: SectionStudyConfigUpdateRequest,
+        user_id: UUID,
+        role: str,
+    ) -> CourseSectionItem:
+        """Update quasi-experimental study condition and pilot/quarantine dates on a section."""
+        async with self.pool.acquire() as conn, conn.transaction():
+            sec = await conn.fetchrow(
+                """
+                SELECT id, course_id, name, teacher_id,
+                       study_condition::text AS study_condition,
+                       pilot_start_at, quarantine_start_at, quarantine_end_at, created_at
+                FROM sections
+                WHERE id = $1 AND tenant_id = $2
+                FOR UPDATE;
+                """,
+                section_id,
+                tenant_id,
+            )
+            if not sec:
+                raise KeyError(f"Section {section_id} not found.")
+
+            if role not in ("admin", "super_admin") and str(sec["teacher_id"]) != str(user_id):
+                raise PermissionError(f"Teacher {user_id} is not authorized to configure section {section_id}.")
+
+            fields_set = payload.model_fields_set
+            new_condition = (
+                payload.study_condition.value
+                if "study_condition" in fields_set and payload.study_condition is not None
+                else str(sec["study_condition"])
+            )
+            new_pilot_start = payload.pilot_start_at if "pilot_start_at" in fields_set else sec["pilot_start_at"]
+            new_q_start = payload.quarantine_start_at if "quarantine_start_at" in fields_set else sec["quarantine_start_at"]
+            new_q_end = payload.quarantine_end_at if "quarantine_end_at" in fields_set else sec["quarantine_end_at"]
+
+            if new_q_start is not None and new_q_end is not None and new_q_end <= new_q_start:
+                raise ValueError("quarantine_end_at must be strictly later than quarantine_start_at.")
+
+            updated = await conn.fetchrow(
+                """
+                UPDATE sections
+                SET study_condition = $1::study_condition_enum,
+                    pilot_start_at = $2,
+                    quarantine_start_at = $3,
+                    quarantine_end_at = $4
+                WHERE id = $5 AND tenant_id = $6
+                RETURNING id, course_id, name, teacher_id,
+                          study_condition::text AS study_condition,
+                          pilot_start_at, quarantine_start_at, quarantine_end_at, created_at;
+                """,
+                new_condition,
+                new_pilot_start,
+                new_q_start,
+                new_q_end,
+                section_id,
+                tenant_id,
+            )
+            return CourseSectionItem(
+                id=updated["id"],
+                course_id=updated["course_id"],
+                name=updated["name"],
+                teacher_id=updated["teacher_id"],
+                study_condition=StudyConditionEnum(updated["study_condition"]),
+                pilot_start_at=updated["pilot_start_at"],
+                quarantine_start_at=updated["quarantine_start_at"],
+                quarantine_end_at=updated["quarantine_end_at"],
+                created_at=updated["created_at"],
+            )
+
+    async def list_kc_relationships(
+        self,
+        tenant_id: UUID,
+        course_id: UUID,
+        user_id: UUID,
+        role: str,
+    ) -> list[KCRelationshipItem]:
+        """List Knowledge Component relationships for a course."""
+        if role not in ("admin", "super_admin", "researcher"):
+            await self._verify_teacher_course_access(
+                tenant_id=tenant_id,
+                course_id=course_id,
+                user_id=user_id,
+                role=role,
+            )
+        async with self.pool.acquire() as conn:
+            rows = await conn.fetch(
+                """
+                SELECT
+                    kr.id, kr.tenant_id, kr.source_kc_id, src.name AS source_kc_name,
+                    kr.target_kc_id, tgt.name AS target_kc_name,
+                    kr.relationship_type::text AS relationship_type,
+                    kr.strength::float AS strength,
+                    kr.created_by, kr.created_at
+                FROM kc_relationships kr
+                JOIN knowledge_components src ON src.id = kr.source_kc_id
+                JOIN units u_src ON u_src.id = src.unit_id
+                JOIN knowledge_components tgt ON tgt.id = kr.target_kc_id
+                WHERE kr.tenant_id = $1 AND u_src.course_id = $2
+                ORDER BY kr.created_at DESC;
+                """,
+                tenant_id,
+                course_id,
+            )
+            return [
+                KCRelationshipItem(
+                    id=r["id"],
+                    tenant_id=r["tenant_id"],
+                    source_kc_id=r["source_kc_id"],
+                    source_kc_name=r["source_kc_name"],
+                    target_kc_id=r["target_kc_id"],
+                    target_kc_name=r["target_kc_name"],
+                    relationship_type=KCRelationshipTypeEnum(r["relationship_type"]),
+                    strength=float(r["strength"]),
+                    created_by=r["created_by"],
+                    created_at=r["created_at"],
+                )
+                for r in rows
+            ]
+
+    async def create_kc_relationship(
+        self,
+        tenant_id: UUID,
+        payload: KCRelationshipCreateRequest,
+        user_id: UUID,
+        role: str,
+    ) -> KCRelationshipItem:
+        """Create a Knowledge Component relationship edge (Table 1 VI)."""
+        async with self.pool.acquire() as conn, conn.transaction():
+            kc_rows = await conn.fetch(
+                """
+                SELECT kc.id, kc.name, u.course_id
+                FROM knowledge_components kc
+                JOIN units u ON u.id = kc.unit_id
+                WHERE kc.tenant_id = $1 AND kc.id = ANY($2::uuid[]);
+                """,
+                tenant_id,
+                [payload.source_kc_id, payload.target_kc_id],
+            )
+            if len(kc_rows) != 2:
+                raise ValueError("Both source_kc_id and target_kc_id must exist within the active tenant.")
+
+            by_id = {r["id"]: r for r in kc_rows}
+            src_row = by_id[payload.source_kc_id]
+            tgt_row = by_id[payload.target_kc_id]
+
+            await self._verify_teacher_course_access(
+                tenant_id=tenant_id,
+                course_id=src_row["course_id"],
+                user_id=user_id,
+                role=role,
+            )
+
+            try:
+                inserted = await conn.fetchrow(
+                    """
+                    INSERT INTO kc_relationships (
+                        tenant_id, source_kc_id, target_kc_id,
+                        relationship_type, strength, created_by
+                    ) VALUES (
+                        $1, $2, $3, $4::kc_relationship_type_enum, $5, $6
+                    )
+                    RETURNING id, created_at;
+                    """,
+                    tenant_id,
+                    payload.source_kc_id,
+                    payload.target_kc_id,
+                    payload.relationship_type.value,
+                    payload.strength,
+                    user_id,
+                )
+            except asyncpg.UniqueViolationError as exc:
+                raise ValueError("This Knowledge Component relationship already exists.") from exc
+
+            return KCRelationshipItem(
+                id=inserted["id"],
+                tenant_id=tenant_id,
+                source_kc_id=payload.source_kc_id,
+                source_kc_name=src_row["name"],
+                target_kc_id=payload.target_kc_id,
+                target_kc_name=tgt_row["name"],
+                relationship_type=payload.relationship_type,
+                strength=payload.strength,
+                created_by=user_id,
+                created_at=inserted["created_at"],
+            )
+
+    async def delete_kc_relationship(
+        self,
+        tenant_id: UUID,
+        relationship_id: UUID,
+        user_id: UUID,
+        role: str,
+    ) -> None:
+        """Delete a Knowledge Component relationship edge."""
+        async with self.pool.acquire() as conn, conn.transaction():
+            rel = await conn.fetchrow(
+                """
+                SELECT kr.id, u.course_id
+                FROM kc_relationships kr
+                JOIN knowledge_components kc ON kc.id = kr.source_kc_id
+                JOIN units u ON u.id = kc.unit_id
+                WHERE kr.id = $1 AND kr.tenant_id = $2;
+                """,
+                relationship_id,
+                tenant_id,
+            )
+            if not rel:
+                raise KeyError(f"KC relationship {relationship_id} not found.")
+
+            await self._verify_teacher_course_access(
+                tenant_id=tenant_id,
+                course_id=rel["course_id"],
+                user_id=user_id,
+                role=role,
+            )
+
+            await conn.execute(
+                "DELETE FROM kc_relationships WHERE id = $1 AND tenant_id = $2;",
+                relationship_id,
+                tenant_id,
             )

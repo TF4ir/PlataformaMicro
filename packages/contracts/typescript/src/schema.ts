@@ -154,6 +154,13 @@ export interface paths {
      */
     post: operations["upload_material_api_v1_content_generation_upload_material_post"];
   };
+  "/api/v1/courses/{course_id}/kc-relationships": {
+    /**
+     * Listar relaciones entre componentes de conocimiento (Tabla 1 VI)
+     * @description List prerequisite/related/corequisite/part_of edges between KCs of a course.
+     */
+    get: operations["list_kc_relationships_api_v1_courses__course_id__kc_relationships_get"];
+  };
   "/api/v1/courses/{course_id}/sections": {
     /**
      * Listar secciones de un curso para asignación de cuestionarios
@@ -171,9 +178,23 @@ export interface paths {
   "/api/v1/health/warmup": {
     /**
      * Warmup
-     * @description Warmup endpoint to mitigate blitz.cloud container cold starts.
+     * @description Warmup endpoint to mitigate AWS Lambda container cold starts.
      */
     post: operations["warmup_api_v1_health_warmup_post"];
+  };
+  "/api/v1/kc-relationships": {
+    /**
+     * Crear relación entre componentes de conocimiento
+     * @description Register a semantic relationship edge between two KCs in the same tenant.
+     */
+    post: operations["create_kc_relationship_api_v1_kc_relationships_post"];
+  };
+  "/api/v1/kc-relationships/{relationship_id}": {
+    /**
+     * Eliminar relación entre componentes de conocimiento
+     * @description Delete a KC relationship edge.
+     */
+    delete: operations["delete_kc_relationship_api_v1_kc_relationships__relationship_id__delete"];
   };
   "/api/v1/learning/attempts/{attempt_id}/answers": {
     /**
@@ -233,6 +254,34 @@ export interface paths {
      * @description Publish microcontent to enrolled students after verifying readiness criteria.
      */
     post: operations["publish_microcontent_api_v1_microcontents__microcontent_id__publish_post"];
+  };
+  "/api/v1/research/exports/interaction-logs": {
+    /**
+     * Exportar bitácora de interacciones seudonimizada (sin PII)
+     * @description Export rows from public.view_research_interaction_logs with strict tenant/teacher scoping.
+     */
+    get: operations["export_interaction_logs_api_v1_research_exports_interaction_logs_get"];
+  };
+  "/api/v1/research/exports/recommendations-audit": {
+    /**
+     * Exportar auditoría de recomendaciones adaptativas (sin PII)
+     * @description Export pseudonymized recommendation audit records with p_now, p_168h, and threshold_used.
+     */
+    get: operations["export_recommendations_audit_api_v1_research_exports_recommendations_audit_get"];
+  };
+  "/api/v1/research/exports/retention-summary": {
+    /**
+     * Exportar resumen O0/O1/O2 y reaprendizaje (HE2/HE3, sin PII)
+     * @description Aggregate per-student diagnostic (O0), immediate (O1), delayed (O2), and relearning (HE3) metrics.
+     */
+    get: operations["export_retention_summary_api_v1_research_exports_retention_summary_get"];
+  };
+  "/api/v1/sections/{section_id}/study-config": {
+    /**
+     * Configurar condición de estudio y fechas de cuarentena del piloto
+     * @description Update study_condition (GE vs GC), pilot_start_at, and quarantine window dates.
+     */
+    patch: operations["update_section_study_config_api_v1_sections__section_id__study_config_patch"];
   };
   "/api/v1/students/me/activities": {
     /**
@@ -450,6 +499,11 @@ export interface components {
        * @description Fin del periodo de disponibilidad
        */
       available_until?: string | null;
+      /**
+       * Mastery Criterion Percent
+       * @description Criterio de logro (%) para actividades de reaprendizaje (HE3, ej. 80.0)
+       */
+      mastery_criterion_percent?: number | null;
     };
     /**
      * ActivityDetailResponse
@@ -488,6 +542,8 @@ export interface components {
       available_from: string | null;
       /** Available Until */
       available_until: string | null;
+      /** Mastery Criterion Percent */
+      mastery_criterion_percent?: number | null;
       /** Published At */
       published_at: string | null;
       /** Created By */
@@ -553,6 +609,8 @@ export interface components {
       available_from: string | null;
       /** Available Until */
       available_until: string | null;
+      /** Mastery Criterion Percent */
+      mastery_criterion_percent?: number | null;
       /** Published At */
       published_at: string | null;
       /** Created By */
@@ -690,7 +748,7 @@ export interface components {
      * @description Pedagogical classification of an activity.
      * @enum {string}
      */
-    ActivityType: "diagnostic" | "practice" | "immediate_assessment" | "delayed_assessment" | "formative" | "summative" | "remediation" | "retention_check";
+    ActivityType: "diagnostic" | "practice" | "immediate_assessment" | "delayed_assessment" | "formative" | "summative" | "remediation" | "retention_check" | "relearning";
     /**
      * ActivityTypeBreakdownItem
      * @description Observed evaluation summary grouped by experimental activity purpose.
@@ -755,6 +813,8 @@ export interface components {
       available_from?: string | null;
       /** Available Until */
       available_until?: string | null;
+      /** Mastery Criterion Percent */
+      mastery_criterion_percent?: number | null;
     };
     /**
      * AdaptationEvaluationResponse
@@ -967,6 +1027,7 @@ export interface components {
       activity_id: string;
       /** Activity Title */
       activity_title: string;
+      activity_type?: components["schemas"]["ActivityType"] | null;
       /** Course Name */
       course_name: string;
       /**
@@ -993,6 +1054,7 @@ export interface components {
       questions: components["schemas"]["AttemptQuestionReview"][];
       /** Kc Summaries */
       kc_summaries: components["schemas"]["KCResultSummary"][];
+      relearning_status?: components["schemas"]["RelearningStatusSummary"] | null;
     };
     /**
      * AttemptStatus
@@ -1189,6 +1251,14 @@ export interface components {
        * Format: uuid
        */
       teacher_id: string;
+      /** @default experimental */
+      study_condition?: components["schemas"]["StudyConditionEnum"];
+      /** Pilot Start At */
+      pilot_start_at?: string | null;
+      /** Quarantine Start At */
+      quarantine_start_at?: string | null;
+      /** Quarantine End At */
+      quarantine_end_at?: string | null;
       /**
        * Created At
        * Format: date-time
@@ -1557,6 +1627,75 @@ export interface components {
        */
       disclaimer_code?: string;
     };
+    /**
+     * KCRelationshipCreateRequest
+     * @description Payload to register a semantic relationship between two Knowledge Components.
+     */
+    KCRelationshipCreateRequest: {
+      /**
+       * Source Kc Id
+       * Format: uuid
+       */
+      source_kc_id: string;
+      /**
+       * Target Kc Id
+       * Format: uuid
+       */
+      target_kc_id: string;
+      /** @default prerequisite */
+      relationship_type?: components["schemas"]["KCRelationshipTypeEnum"];
+      /**
+       * Strength
+       * @default 1
+       */
+      strength?: number;
+    };
+    /**
+     * KCRelationshipItem
+     * @description Semantic relationship record between two Knowledge Components.
+     */
+    KCRelationshipItem: {
+      /**
+       * Id
+       * Format: uuid
+       */
+      id: string;
+      /**
+       * Tenant Id
+       * Format: uuid
+       */
+      tenant_id: string;
+      /**
+       * Source Kc Id
+       * Format: uuid
+       */
+      source_kc_id: string;
+      /** Source Kc Name */
+      source_kc_name: string;
+      /**
+       * Target Kc Id
+       * Format: uuid
+       */
+      target_kc_id: string;
+      /** Target Kc Name */
+      target_kc_name: string;
+      relationship_type: components["schemas"]["KCRelationshipTypeEnum"];
+      /** Strength */
+      strength: number;
+      /** Created By */
+      created_by?: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+    };
+    /**
+     * KCRelationshipTypeEnum
+     * @description Semantic relationship between two Knowledge Components (Table 1 VI).
+     * @enum {string}
+     */
+    KCRelationshipTypeEnum: "prerequisite" | "related" | "corequisite" | "part_of";
     /**
      * KCResultMetric
      * @description Aggregated mastery rate per Knowledge Component.
@@ -1960,7 +2099,7 @@ export interface components {
      * @description Deterministic states of the student's learning and review plan.
      * @enum {string}
      */
-    PlanStateEnum: "active_in_progress" | "active_recommendations" | "cooldown_all_active" | "all_up_to_date" | "cold_start_diagnostic" | "cold_start_teacher_path" | "cold_start_catalog" | "no_content_available";
+    PlanStateEnum: "active_in_progress" | "active_recommendations" | "cooldown_all_active" | "all_up_to_date" | "cold_start_diagnostic" | "cold_start_teacher_path" | "cold_start_catalog" | "no_content_available" | "control_group_standard" | "quarantine_active";
     /** ProficiencyDistributionItem */
     ProficiencyDistributionItem: {
       /**
@@ -2209,6 +2348,12 @@ export interface components {
       model_version?: string | null;
       /** Predicted Forgetting Time Seconds */
       predicted_forgetting_time_seconds?: number | null;
+      /** P Now */
+      p_now?: number | null;
+      /** P 168H */
+      p_168h?: number | null;
+      /** Threshold Used */
+      threshold_used?: number | null;
       /**
        * Created At
        * Format: date-time
@@ -2407,6 +2552,268 @@ export interface components {
       reason?: string | null;
     };
     /**
+     * RelearningStatusSummary
+     * @description Progress summary for Nelson (1985) relearning-to-criterion activities (HE3).
+     */
+    RelearningStatusSummary: {
+      /**
+       * Is Relearning
+       * @default true
+       */
+      is_relearning?: boolean;
+      /** Mastery Criterion Percent */
+      mastery_criterion_percent: number;
+      /** Criterion Met */
+      criterion_met: boolean;
+      /** Attempts Used */
+      attempts_used: number;
+      /** Max Attempts */
+      max_attempts: number;
+      /** Cumulative Seconds */
+      cumulative_seconds: number;
+      /** Can Retry */
+      can_retry: boolean;
+    };
+    /**
+     * ResearchInteractionLogRow
+     * @description Single row from public.view_research_interaction_logs (zero PII).
+     */
+    ResearchInteractionLogRow: {
+      /**
+       * Event Id
+       * Format: uuid
+       */
+      event_id: string;
+      /**
+       * Tenant Id
+       * Format: uuid
+       */
+      tenant_id: string;
+      /**
+       * Student Id Pseudo
+       * Format: uuid
+       */
+      student_id_pseudo: string;
+      /**
+       * Section Id
+       * Format: uuid
+       */
+      section_id: string;
+      study_condition: components["schemas"]["StudyConditionEnum"];
+      /**
+       * Course Id
+       * Format: uuid
+       */
+      course_id: string;
+      /**
+       * Activity Id
+       * Format: uuid
+       */
+      activity_id: string;
+      activity_type: components["schemas"]["ActivityType"];
+      /**
+       * Attempt Id
+       * Format: uuid
+       */
+      attempt_id: string;
+      attempt_origin: components["schemas"]["LearningOriginEnum"];
+      /** Recommendation Id */
+      recommendation_id?: string | null;
+      /**
+       * Knowledge Component Id
+       * Format: uuid
+       */
+      knowledge_component_id: string;
+      /**
+       * Question Id
+       * Format: uuid
+       */
+      question_id: string;
+      /** Question Difficulty Prior */
+      question_difficulty_prior?: number | null;
+      /** Is Correct */
+      is_correct: boolean;
+      /** Response Time Seconds */
+      response_time_seconds: number;
+      /** Response Time Ms */
+      response_time_ms?: number | null;
+      /** Attempt Number */
+      attempt_number: number;
+      /** Question Sequence */
+      question_sequence: number;
+      attempt_status: components["schemas"]["AttemptStatus"];
+      /** Criterion Met */
+      criterion_met?: boolean | null;
+      /**
+       * Event Timestamp
+       * Format: date-time
+       */
+      event_timestamp: string;
+      /** Model Version */
+      model_version?: string | null;
+      /** Predicted Recall Probability */
+      predicted_recall_probability?: number | null;
+      /** Predicted Forgetting Risk */
+      predicted_forgetting_risk?: number | null;
+    };
+    /**
+     * ResearchInteractionLogsExportResponse
+     * @description Envelope for pseudonymized interaction log exports.
+     */
+    ResearchInteractionLogsExportResponse: {
+      /**
+       * Generated At
+       * Format: date-time
+       */
+      generated_at: string;
+      /** Row Count */
+      row_count: number;
+      /**
+       * Pii Stripped
+       * @default true
+       */
+      pii_stripped?: boolean;
+      /** Rows */
+      rows?: components["schemas"]["ResearchInteractionLogRow"][];
+    };
+    /**
+     * ResearchRecommendationAuditRow
+     * @description Pseudonymized adaptive recommendation decision audit record.
+     */
+    ResearchRecommendationAuditRow: {
+      /**
+       * Recommendation Id
+       * Format: uuid
+       */
+      recommendation_id: string;
+      /**
+       * Student Id Pseudo
+       * Format: uuid
+       */
+      student_id_pseudo: string;
+      /**
+       * Section Id
+       * Format: uuid
+       */
+      section_id: string;
+      study_condition: components["schemas"]["StudyConditionEnum"];
+      /**
+       * Knowledge Component Id
+       * Format: uuid
+       */
+      knowledge_component_id: string;
+      selection_method: components["schemas"]["RecommendationMethodEnum"];
+      /** P Now */
+      p_now?: number | null;
+      /** P 168H */
+      p_168h?: number | null;
+      /** Threshold Used */
+      threshold_used?: number | null;
+      status: components["schemas"]["RecommendationStatusEnum"];
+      /** Policy Version */
+      policy_version?: string | null;
+      /** Model Version */
+      model_version?: string | null;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Started At */
+      started_at?: string | null;
+      /** Completed At */
+      completed_at?: string | null;
+      /**
+       * Requires Quiz
+       * @default false
+       */
+      requires_quiz?: boolean;
+    };
+    /**
+     * ResearchRecommendationsAuditExportResponse
+     * @description Envelope for adaptive recommendation audit exports.
+     */
+    ResearchRecommendationsAuditExportResponse: {
+      /**
+       * Generated At
+       * Format: date-time
+       */
+      generated_at: string;
+      /** Row Count */
+      row_count: number;
+      /**
+       * Pii Stripped
+       * @default true
+       */
+      pii_stripped?: boolean;
+      /** Rows */
+      rows?: components["schemas"]["ResearchRecommendationAuditRow"][];
+    };
+    /**
+     * ResearchRetentionSummaryExportResponse
+     * @description Envelope for retention summary exports.
+     */
+    ResearchRetentionSummaryExportResponse: {
+      /**
+       * Generated At
+       * Format: date-time
+       */
+      generated_at: string;
+      /** Row Count */
+      row_count: number;
+      /**
+       * Pii Stripped
+       * @default true
+       */
+      pii_stripped?: boolean;
+      /** Rows */
+      rows?: components["schemas"]["ResearchRetentionSummaryRow"][];
+    };
+    /**
+     * ResearchRetentionSummaryRow
+     * @description Per-student retention & relearning summary row (O0/O1/O2 + HE3).
+     */
+    ResearchRetentionSummaryRow: {
+      /**
+       * Student Id Pseudo
+       * Format: uuid
+       */
+      student_id_pseudo: string;
+      /**
+       * Section Id
+       * Format: uuid
+       */
+      section_id: string;
+      study_condition: components["schemas"]["StudyConditionEnum"];
+      /**
+       * Course Id
+       * Format: uuid
+       */
+      course_id: string;
+      /** Diagnostic Score O0 */
+      diagnostic_score_o0?: number | null;
+      /** Immediate Score O1 */
+      immediate_score_o1?: number | null;
+      /** Delayed Score O2 */
+      delayed_score_o2?: number | null;
+      /** Absolute Retention Loss */
+      absolute_retention_loss?: number | null;
+      /** Relative Retention Loss */
+      relative_retention_loss?: number | null;
+      /** O1 Completed At */
+      o1_completed_at?: string | null;
+      /** O2 Completed At */
+      o2_completed_at?: string | null;
+      /** Retention Interval Hours */
+      retention_interval_hours?: number | null;
+      /** Relearning Criterion Met */
+      relearning_criterion_met?: boolean | null;
+      /** Relearning Attempts To Criterion */
+      relearning_attempts_to_criterion?: number | null;
+      /** Relearning Seconds To Criterion */
+      relearning_seconds_to_criterion?: number | null;
+    };
+    /**
      * RetentionBandDistribution
      * @description Distribution of empathetic retention bands estimated by the predictive model.
      */
@@ -2566,6 +2973,19 @@ export interface components {
       low_sample_warning?: boolean;
     };
     /**
+     * SectionStudyConfigUpdateRequest
+     * @description Payload to configure quasi-experimental study arm and quarantine window on a section.
+     */
+    SectionStudyConfigUpdateRequest: {
+      study_condition?: components["schemas"]["StudyConditionEnum"] | null;
+      /** Pilot Start At */
+      pilot_start_at?: string | null;
+      /** Quarantine Start At */
+      quarantine_start_at?: string | null;
+      /** Quarantine End At */
+      quarantine_end_at?: string | null;
+    };
+    /**
      * StartAttemptRequest
      * @description Optional payload to start an attempt with an idempotency key and provenance origin.
      */
@@ -2639,6 +3059,12 @@ export interface components {
       time_limit_minutes: number | null;
       /** Max Attempts */
       max_attempts: number;
+      /** Available From */
+      available_from?: string | null;
+      /** Available Until */
+      available_until?: string | null;
+      /** Mastery Criterion Percent */
+      mastery_criterion_percent?: number | null;
       /** Questions */
       questions: components["schemas"]["StudentQuestionItem"][];
       /** Active Attempt Id */
@@ -2682,6 +3108,8 @@ export interface components {
       available_from: string | null;
       /** Available Until */
       available_until: string | null;
+      /** Mastery Criterion Percent */
+      mastery_criterion_percent?: number | null;
       /** Published At */
       published_at: string | null;
       /** Attempts Count */
@@ -2796,6 +3224,8 @@ export interface components {
       section_id: string;
       /** Section Name */
       section_name: string;
+      /** @default experimental */
+      study_condition?: components["schemas"]["StudyConditionEnum"];
       /**
        * Units Count
        * @default 0
@@ -2845,6 +3275,8 @@ export interface components {
       section_id: string;
       /** Section Name */
       section_name: string;
+      /** @default experimental */
+      study_condition?: components["schemas"]["StudyConditionEnum"];
     };
     /**
      * StudentDashboardResponse
@@ -2864,6 +3296,15 @@ export interface components {
       recent_activities?: components["schemas"]["StudentActivityListItem"][];
       /** @default no_content_available */
       plan_state?: components["schemas"]["PlanStateEnum"];
+      /** @default experimental */
+      study_condition?: components["schemas"]["StudyConditionEnum"];
+      /**
+       * Quarantine Active
+       * @default false
+       */
+      quarantine_active?: boolean;
+      /** Quarantine Ends At */
+      quarantine_ends_at?: string | null;
       /** Next Review Available At */
       next_review_available_at?: string | null;
       /** Pending Adaptation Attempt Id */
@@ -3008,6 +3449,12 @@ export interface components {
       audit_note?: string;
     };
     /**
+     * StudyConditionEnum
+     * @description Quasi-experimental study arm assigned to a section.
+     * @enum {string}
+     */
+    StudyConditionEnum: "experimental" | "control_no_platform" | "control_static";
+    /**
      * SubmitAnswerRequest
      * @description Payload to submit an individual answer during an attempt.
      */
@@ -3080,6 +3527,7 @@ export interface components {
       attempt_id: string;
       /** Activity Id */
       activity_id?: string | null;
+      activity_type?: components["schemas"]["ActivityType"] | null;
       status: components["schemas"]["AttemptStatus"];
       /** Score */
       score?: number | null;
@@ -3092,6 +3540,7 @@ export interface components {
       evaluation?: components["schemas"]["AttemptEvaluationSummary"] | null;
       recommendation_transition?: components["schemas"]["RecommendationTransitionSummary"] | null;
       adaptation?: components["schemas"]["AdaptationProcessSummary"] | null;
+      relearning_status?: components["schemas"]["RelearningStatusSummary"] | null;
     };
     /** TeacherAiInsight */
     TeacherAiInsight: {
@@ -4810,6 +5259,38 @@ export interface operations {
     };
   };
   /**
+   * Listar relaciones entre componentes de conocimiento (Tabla 1 VI)
+   * @description List prerequisite/related/corequisite/part_of edges between KCs of a course.
+   */
+  list_kc_relationships_api_v1_courses__course_id__kc_relationships_get: {
+    parameters: {
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+      path: {
+        course_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["KCRelationshipItem"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
    * Listar secciones de un curso para asignación de cuestionarios
    * @description List sections of a course in the tenant for assignment by teachers.
    */
@@ -4859,7 +5340,7 @@ export interface operations {
   };
   /**
    * Warmup
-   * @description Warmup endpoint to mitigate blitz.cloud container cold starts.
+   * @description Warmup endpoint to mitigate AWS Lambda container cold starts.
    */
   warmup_api_v1_health_warmup_post: {
     responses: {
@@ -4869,6 +5350,70 @@ export interface operations {
           "application/json": {
             [key: string]: string;
           };
+        };
+      };
+    };
+  };
+  /**
+   * Crear relación entre componentes de conocimiento
+   * @description Register a semantic relationship edge between two KCs in the same tenant.
+   */
+  create_kc_relationship_api_v1_kc_relationships_post: {
+    parameters: {
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["KCRelationshipCreateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        content: {
+          "application/json": components["schemas"]["KCRelationshipItem"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Eliminar relación entre componentes de conocimiento
+   * @description Delete a KC relationship edge.
+   */
+  delete_kc_relationship_api_v1_kc_relationships__relationship_id__delete: {
+    parameters: {
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+      path: {
+        relationship_id: string;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      204: {
+        content: never;
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };
@@ -5170,6 +5715,153 @@ export interface operations {
       200: {
         content: {
           "application/json": components["schemas"]["MicrocontentDetailResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Exportar bitácora de interacciones seudonimizada (sin PII)
+   * @description Export rows from public.view_research_interaction_logs with strict tenant/teacher scoping.
+   */
+  export_interaction_logs_api_v1_research_exports_interaction_logs_get: {
+    parameters: {
+      query?: {
+        format?: "json" | "csv";
+        course_id?: string | null;
+        section_id?: string | null;
+        study_condition?: components["schemas"]["StudyConditionEnum"] | null;
+        from_ts?: string | null;
+        to_ts?: string | null;
+      };
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ResearchInteractionLogsExportResponse"];
+          "text/csv": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Exportar auditoría de recomendaciones adaptativas (sin PII)
+   * @description Export pseudonymized recommendation audit records with p_now, p_168h, and threshold_used.
+   */
+  export_recommendations_audit_api_v1_research_exports_recommendations_audit_get: {
+    parameters: {
+      query?: {
+        format?: "json" | "csv";
+        course_id?: string | null;
+        section_id?: string | null;
+        study_condition?: components["schemas"]["StudyConditionEnum"] | null;
+      };
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ResearchRecommendationsAuditExportResponse"];
+          "text/csv": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Exportar resumen O0/O1/O2 y reaprendizaje (HE2/HE3, sin PII)
+   * @description Aggregate per-student diagnostic (O0), immediate (O1), delayed (O2), and relearning (HE3) metrics.
+   */
+  export_retention_summary_api_v1_research_exports_retention_summary_get: {
+    parameters: {
+      query?: {
+        format?: "json" | "csv";
+        course_id?: string | null;
+        section_id?: string | null;
+        study_condition?: components["schemas"]["StudyConditionEnum"] | null;
+      };
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["ResearchRetentionSummaryExportResponse"];
+          "text/csv": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  /**
+   * Configurar condición de estudio y fechas de cuarentena del piloto
+   * @description Update study_condition (GE vs GC), pilot_start_at, and quarantine window dates.
+   */
+  update_section_study_config_api_v1_sections__section_id__study_config_patch: {
+    parameters: {
+      header?: {
+        Authorization?: string | null;
+        "X-User-Id"?: string | null;
+        "X-Tenant-Id"?: string | null;
+        "X-User-Role"?: string | null;
+        "X-Course-Ids"?: string | null;
+      };
+      path: {
+        section_id: string;
+      };
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SectionStudyConfigUpdateRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        content: {
+          "application/json": components["schemas"]["CourseSectionItem"];
         };
       };
       /** @description Validation Error */

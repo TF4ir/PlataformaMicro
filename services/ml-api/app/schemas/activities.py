@@ -4,7 +4,7 @@ from datetime import datetime
 from enum import Enum
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class ActivityStatus(str, Enum):
@@ -26,6 +26,24 @@ class ActivityType(str, Enum):
     SUMMATIVE = "summative"
     REMEDIATION = "remediation"
     RETENTION_CHECK = "retention_check"
+    RELEARNING = "relearning"
+
+
+class StudyConditionEnum(str, Enum):
+    """Quasi-experimental study arm assigned to a section."""
+
+    EXPERIMENTAL = "experimental"
+    CONTROL_NO_PLATFORM = "control_no_platform"
+    CONTROL_STATIC = "control_static"
+
+
+class KCRelationshipTypeEnum(str, Enum):
+    """Semantic relationship between two Knowledge Components (Table 1 VI)."""
+
+    PREREQUISITE = "prerequisite"
+    RELATED = "related"
+    COREQUISITE = "corequisite"
+    PART_OF = "part_of"
 
 
 class FeedbackPolicy(str, Enum):
@@ -102,10 +120,26 @@ class ActivityCreateRequest(BaseModel):
         default=FeedbackPolicy.IMMEDIATE_WITH_EXPLANATION,
         description="Política de retroalimentación",
     )
-    max_attempts: int = Field(default=1, ge=1, le=10, description="Número máximo de intentos permitidos")
+    max_attempts: int = Field(default=1, ge=1, le=20, description="Número máximo de intentos permitidos")
     time_limit_minutes: int | None = Field(default=None, ge=1, le=180, description="Límite de tiempo en minutos")
     available_from: datetime | None = Field(default=None, description="Inicio del periodo de disponibilidad")
     available_until: datetime | None = Field(default=None, description="Fin del periodo de disponibilidad")
+    mastery_criterion_percent: float | None = Field(
+        default=None,
+        gt=0.0,
+        le=100.0,
+        description="Criterio de logro (%) para actividades de reaprendizaje (HE3, ej. 80.0)",
+    )
+
+    @model_validator(mode="after")
+    def _validate_availability_window(self) -> "ActivityCreateRequest":
+        if (
+            self.available_from is not None
+            and self.available_until is not None
+            and self.available_until <= self.available_from
+        ):
+            raise ValueError("available_until must be strictly later than available_from.")
+        return self
 
 
 class ActivityUpdateRequest(BaseModel):
@@ -117,10 +151,21 @@ class ActivityUpdateRequest(BaseModel):
     question_ids: list[UUID] | None = Field(default=None, min_length=1)
     activity_type: ActivityType | None = None
     feedback_policy: FeedbackPolicy | None = None
-    max_attempts: int | None = Field(default=None, ge=1, le=10)
+    max_attempts: int | None = Field(default=None, ge=1, le=20)
     time_limit_minutes: int | None = Field(default=None, ge=1, le=180)
     available_from: datetime | None = None
     available_until: datetime | None = None
+    mastery_criterion_percent: float | None = Field(default=None, gt=0.0, le=100.0)
+
+    @model_validator(mode="after")
+    def _validate_availability_window(self) -> "ActivityUpdateRequest":
+        if (
+            self.available_from is not None
+            and self.available_until is not None
+            and self.available_until <= self.available_from
+        ):
+            raise ValueError("available_until must be strictly later than available_from.")
+        return self
 
 
 class ActivityListItem(BaseModel):
@@ -139,6 +184,7 @@ class ActivityListItem(BaseModel):
     time_limit_minutes: int | None
     available_from: datetime | None
     available_until: datetime | None
+    mastery_criterion_percent: float | None = None
     published_at: datetime | None
     created_by: UUID | None
     created_at: datetime
@@ -255,6 +301,61 @@ class CourseSectionItem(BaseModel):
     course_id: UUID
     name: str
     teacher_id: UUID
+    study_condition: StudyConditionEnum = StudyConditionEnum.EXPERIMENTAL
+    pilot_start_at: datetime | None = None
+    quarantine_start_at: datetime | None = None
+    quarantine_end_at: datetime | None = None
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class SectionStudyConfigUpdateRequest(BaseModel):
+    """Payload to configure quasi-experimental study arm and quarantine window on a section."""
+
+    study_condition: StudyConditionEnum | None = None
+    pilot_start_at: datetime | None = None
+    quarantine_start_at: datetime | None = None
+    quarantine_end_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def _validate_quarantine_window(self) -> "SectionStudyConfigUpdateRequest":
+        if (
+            self.quarantine_start_at is not None
+            and self.quarantine_end_at is not None
+            and self.quarantine_end_at <= self.quarantine_start_at
+        ):
+            raise ValueError("quarantine_end_at must be strictly later than quarantine_start_at.")
+        return self
+
+
+class KCRelationshipCreateRequest(BaseModel):
+    """Payload to register a semantic relationship between two Knowledge Components."""
+
+    source_kc_id: UUID
+    target_kc_id: UUID
+    relationship_type: KCRelationshipTypeEnum = KCRelationshipTypeEnum.PREREQUISITE
+    strength: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _validate_distinct_nodes(self) -> "KCRelationshipCreateRequest":
+        if self.source_kc_id == self.target_kc_id:
+            raise ValueError("source_kc_id and target_kc_id must be distinct Knowledge Components.")
+        return self
+
+
+class KCRelationshipItem(BaseModel):
+    """Semantic relationship record between two Knowledge Components."""
+
+    id: UUID
+    tenant_id: UUID
+    source_kc_id: UUID
+    source_kc_name: str
+    target_kc_id: UUID
+    target_kc_name: str
+    relationship_type: KCRelationshipTypeEnum
+    strength: float
+    created_by: UUID | None = None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

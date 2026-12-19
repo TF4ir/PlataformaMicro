@@ -387,7 +387,8 @@ async def test_r44_adaptation_engine_production_synthetic_test_mode(r44_context)
                 ctx["seed_q_ids"][0],
             )
 
-        # Insert >= 3 historical incorrect retrieval attempts 10 days ago so Calibrated-DAS3H predicts below tau
+        # Insert >= 3 historical incorrect retrieval attempts 10 days ago on practice_id
+        # (never delayed_id, which is strictly quarantined from ML history)
         att_id = uuid.uuid4()
         await conn.execute(
             """
@@ -397,7 +398,7 @@ async def test_r44_adaptation_engine_production_synthetic_test_mode(r44_context)
             att_id,
             ctx["tenant_id"],
             ctx["enrollment_id"],
-            delayed_id,
+            practice_id,
             ctx["student_id"],
             now - timedelta(days=10),
         )
@@ -411,7 +412,7 @@ async def test_r44_adaptation_engine_production_synthetic_test_mode(r44_context)
                 ctx["tenant_id"],
                 att_id,
                 ctx["student_id"],
-                delayed_id,
+                practice_id,
                 ctx["seed_q_ids"][idx],
                 ctx["kc_id"],
                 ctx["seed_wrong_opt_ids"][idx],
