@@ -20,9 +20,10 @@ description: Controlled production release protocol for PlataformaMicro covering
    - Organizar commits limpios y atómicos (migraciones/contratos, backend, frontend, tests/docs, infraestructura) y abrir PR hacia `main` con `gh pr create` incluyendo explícitamente el orden de migraciones SQL si existen.
 2. **Validación de CI y esquema de pruebas:**
    - Confirmar que todos los jobs de [.github/workflows/ci.yml](file:///root/PlataformaMicro/.github/workflows/ci.yml) pasen en verde:
-     - `contracts`: `python3 scripts/sync_openapi.py --check` (cero drift entre FastAPI y `packages/contracts/openapi/openapi.json`).
+     - `contracts`: `python3 scripts/sync_openapi.py --check` (cero drift entre FastAPI y `packages/contracts/openapi/openapi.json`). Cuando cambien contratos, regenerar tipos TypeScript de forma determinística con:
+       `npx --yes openapi-typescript@6.7.5 packages/contracts/openapi/openapi.json -o packages/contracts/typescript/src/schema.ts`
      - `frontend`: `type-check`, `lint`, `test` (`npm --prefix apps/web run ...`).
-     - `backend`: `ruff check services/ml-api scripts/sync_openapi.py`, `mypy`, `pytest`.
+     - `backend`: `ruff check services/ml-api ml scripts/sync_openapi.py`, `mypy`, `pytest services/ml-api/tests`, `pytest ml/tests`.
    - Si el release añade migraciones SQL nuevas, verificar que [.github/workflows/ci.yml](file:///root/PlataformaMicro/.github/workflows/ci.yml) las aplique en orden sobre `plataformamicro_test` después de `services/ml-api/tests/test_db_schema.sql` y exporte `DATABASE_URL` / `TEST_DATABASE_URL` en el paso de `pytest`.
 3. **Validación de pool serverless (`DB_POOL_MAX_SIZE >= 2`):**
    - Inspeccionar `deploy/aws/template.yaml` y confirmar que `DB_POOL_MAX_SIZE` sea `>= 2` (valor homologado actual: `"5"`). **Nunca** usar `"1"`, ya que operaciones con `pg_advisory_xact_lock` + ejecución concurrente en pool (p. ej. Fase B de `/submit` y `/recover-adaptation`) entrarían en deadlock.
@@ -67,7 +68,8 @@ description: Controlled production release protocol for PlataformaMicro covering
      - `information_schema.columns` (columnas nuevas, tipos, nulabilidad y defaults).
      - `pg_indexes` (índices únicos parciales y de trazabilidad).
      - `pg_constraint` (`CHECK` y `FK` con `ON DELETE RESTRICT`).
-     - `pg_trigger` (`tgenabled = 'O'`) verificando tanto los triggers nuevos como la integridad intacta de los triggers `append-only` en `answer_events` (`trg_prevent_answer_events_*`) y `content_exposure_events` (`trg_prevent_content_exposure_*`).
+     - `pg_trigger` (`tgenabled::text = 'O'`; nota: `pg_trigger.tgenabled` es de tipo `"char"` y requiere cast `::text` al concatenar en `SELECT`) verificando tanto los triggers nuevos como la integridad intacta de los triggers `append-only` en `answer_events` (`trg_prevent_answer_events_*`) y `content_exposure_events` (`trg_prevent_content_exposure_*`).
+     - Vistas analíticas sin PII (`view_research_interaction_logs`) confirmando que no expongan columnas sensibles (`student_id`, `full_name`, `email`, `student_code`, `dni`) cuando cambien vistas o exportaciones.
    - **Regla de aborto:** Si falta cualquier objeto o hubo error parcial, **abortar el despliegue** y reportar exactamente qué falta.
 
 ---
@@ -108,9 +110,10 @@ Ejecutar **antes** del merge a `main`, usando exclusivamente el perfil `platmicr
        Timeout=60 \
        Environment=production \
        LlmProvider=<LLM_PROVIDER> \
-       LlmModelId=<VALIDATED_LLM_MODEL_ID>
+       LlmModelId=<VALIDATED_LLM_MODEL_ID> \
+       AllowMockLlmInProduction=false
    ```
-   *(Antes de desplegar cambios de `content_generation`, confirmar que `LlmModelId` coincida exactamente con un modelo vigente del proveedor y que `Timeout >= 60` sea superior al presupuesto de timeout interno + reintentos del cliente LLM.)*
+   *(Omitir `GeminiApiKey` y `OpenaiApiKey` —parámetros `NoEcho`— en `--parameter-overrides` para que SAM/CloudFormation conserve automáticamente sus valores previos vía `UsePreviousValue` y nunca sobrescriba secretos con cadenas vacías. Antes de desplegar cambios de `content_generation`, confirmar que `LlmModelId` coincida exactamente con un modelo vigente del proveedor y que `Timeout >= 60` sea superior al presupuesto de timeout interno + reintentos del cliente LLM.)*
 4. **Verificación inmediata del backend desplegado:**
    - Confirmar `StackStatus == UPDATE_COMPLETE`, `DB_POOL_MAX_SIZE >= 2` y parámetros vigentes (`LlmProvider`, `LlmModelId`, `Timeout`) en CloudFormation (sin imprimir valores `NoEcho`):
      ```bash
@@ -138,7 +141,7 @@ Ejecutar **antes** del merge a `main`, usando exclusivamente el perfil `platmicr
 2. **Monitoreo de CI y Cloudflare Workers Builds:**
    - Monitorear los check-runs sobre el commit de merge en `main` (`gh api repos/TF4ir/PlataformaMicro/commits/<MAIN_SHA>/check-runs`):
      - Jobs de GitHub Actions (`Contracts & OpenAPI Drift Check`, `Frontend Quality & Security Verification`, `Backend Quality, Typing & Automated Tests`).
-     - **Cloudflare Workers Builds (`Workers Builds: plataformamicro`)**: el merge a `main` dispara automáticamente el build remoto de OpenNext y publicación de `apps/web` (`apps/web/wrangler.jsonc`). Este build remoto puede tardar **más de 8 minutos**; durante ese lapso el despliegue anterior sigue respondiendo sin caída.
+     - **Cloudflare Workers Builds (`Workers Builds: plataformamicro`)**: el merge a `main` dispara automáticamente el build remoto de OpenNext y publicación de `apps/web` (`wrangler.jsonc` en la raíz del monorepo). Este build remoto puede tardar **más de 8 minutos**; durante ese lapso el despliegue anterior sigue respondiendo sin caída.
 3. **Nota sobre Wrangler CLI local:**
    - El entorno local puede no tener sesión activa en `wrangler` (`wrangler whoami` no autenticado). No ejecutar `wrangler deploy` manual salvo contingencia autorizada; confirmar el estado del build en el Dashboard de Cloudflare o mediante el check-run `Workers Builds: plataformamicro` en GitHub.
 
@@ -158,7 +161,9 @@ Ejecutar **sin datos reales de estudiantes**:
        "/api/v1/students/me/progress" \
        "/api/v1/teacher/dashboard" \
        "/api/v1/teacher/students" \
-       "/api/v1/teacher/students/00000000-0000-0000-0000-000000000000"; do
+       "/api/v1/teacher/students/00000000-0000-0000-0000-000000000000" \
+       "/api/v1/research/exports/interaction-logs" \
+       "/api/v1/research/exports/retention-summary"; do
        code=$(curl -sS -o /dev/null -w "%{http_code}" "https://54wsiki2ruyk2r5l3xvasykqo40oxokx.lambda-url.us-east-2.on.aws${ep}")
        echo "GET $ep -> $code"
      done
