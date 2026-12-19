@@ -2992,6 +2992,134 @@
         }
       }
     },
+    "/api/v1/courses/{course_id}/kc-relationships": {
+      "get": {
+        "tags": [
+          "Gestión Docente de Cuestionarios"
+        ],
+        "summary": "Listar relaciones entre componentes de conocimiento (Tabla 1 VI)",
+        "description": "List prerequisite/related/corequisite/part_of edges between KCs of a course.",
+        "operationId": "list_kc_relationships_api_v1_courses__course_id__kc_relationships_get",
+        "parameters": [
+          {
+            "name": "course_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/KCRelationshipItem"
+                  },
+                  "title": "Response List Kc Relationships Api V1 Courses  Course Id  Kc Relationships Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/courses/{course_id}/sections": {
       "get": {
         "tags": [
@@ -3159,6 +3287,247 @@
                   },
                   "type": "object",
                   "title": "Response Warmup Api V1 Health Warmup Post"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kc-relationships": {
+      "post": {
+        "tags": [
+          "Gestión Docente de Cuestionarios"
+        ],
+        "summary": "Crear relación entre componentes de conocimiento",
+        "description": "Register a semantic relationship edge between two KCs in the same tenant.",
+        "operationId": "create_kc_relationship_api_v1_kc_relationships_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KCRelationshipCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KCRelationshipItem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/kc-relationships/{relationship_id}": {
+      "delete": {
+        "tags": [
+          "Gestión Docente de Cuestionarios"
+        ],
+        "summary": "Eliminar relación entre componentes de conocimiento",
+        "description": "Delete a KC relationship edge.",
+        "operationId": "delete_kc_relationship_api_v1_kc_relationships__relationship_id__delete",
+        "parameters": [
+          {
+            "name": "relationship_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Relationship Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4357,6 +4726,711 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MicrocontentDetailResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/research/exports/interaction-logs": {
+      "get": {
+        "tags": [
+          "Exportaciones de Investigación"
+        ],
+        "summary": "Exportar bitácora de interacciones seudonimizada (sin PII)",
+        "description": "Export rows from public.view_research_interaction_logs with strict tenant/teacher scoping.",
+        "operationId": "export_interaction_logs_api_v1_research_exports_interaction_logs_get",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "section_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Section Id"
+            }
+          },
+          {
+            "name": "study_condition",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StudyConditionEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Study Condition"
+            }
+          },
+          {
+            "name": "from_ts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "From Ts"
+            }
+          },
+          {
+            "name": "to_ts",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "To Ts"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchInteractionLogsExportResponse"
+                }
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/research/exports/recommendations-audit": {
+      "get": {
+        "tags": [
+          "Exportaciones de Investigación"
+        ],
+        "summary": "Exportar auditoría de recomendaciones adaptativas (sin PII)",
+        "description": "Export pseudonymized recommendation audit records with p_now, p_168h, and threshold_used.",
+        "operationId": "export_recommendations_audit_api_v1_research_exports_recommendations_audit_get",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "section_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Section Id"
+            }
+          },
+          {
+            "name": "study_condition",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StudyConditionEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Study Condition"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchRecommendationsAuditExportResponse"
+                }
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/research/exports/retention-summary": {
+      "get": {
+        "tags": [
+          "Exportaciones de Investigación"
+        ],
+        "summary": "Exportar resumen O0/O1/O2 y reaprendizaje (HE2/HE3, sin PII)",
+        "description": "Aggregate per-student diagnostic (O0), immediate (O1), delayed (O2), and relearning (HE3) metrics.",
+        "operationId": "export_retention_summary_api_v1_research_exports_retention_summary_get",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "type": "string",
+              "default": "json",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "course_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Course Id"
+            }
+          },
+          {
+            "name": "section_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Section Id"
+            }
+          },
+          {
+            "name": "study_condition",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StudyConditionEnum"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Study Condition"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchRetentionSummaryExportResponse"
+                }
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sections/{section_id}/study-config": {
+      "patch": {
+        "tags": [
+          "Gestión Docente de Cuestionarios"
+        ],
+        "summary": "Configurar condición de estudio y fechas de cuarentena del piloto",
+        "description": "Update study_condition (GE vs GC), pilot_start_at, and quarantine window dates.",
+        "operationId": "update_section_study_config_api_v1_sections__section_id__study_config_patch",
+        "parameters": [
+          {
+            "name": "section_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Section Id"
+            }
+          },
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          },
+          {
+            "name": "X-Tenant-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          },
+          {
+            "name": "X-User-Role",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Role"
+            }
+          },
+          {
+            "name": "X-Course-Ids",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Course-Ids"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SectionStudyConfigUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseSectionItem"
                 }
               }
             }
@@ -7223,7 +8297,7 @@
           },
           "max_attempts": {
             "type": "integer",
-            "maximum": 10.0,
+            "maximum": 20.0,
             "minimum": 1.0,
             "title": "Max Attempts",
             "description": "Número máximo de intentos permitidos",
@@ -7268,6 +8342,20 @@
             ],
             "title": "Available Until",
             "description": "Fin del periodo de disponibilidad"
+          },
+          "mastery_criterion_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mastery Criterion Percent",
+            "description": "Criterio de logro (%) para actividades de reaprendizaje (HE3, ej. 80.0)"
           }
         },
         "type": "object",
@@ -7363,6 +8451,17 @@
               }
             ],
             "title": "Available Until"
+          },
+          "mastery_criterion_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mastery Criterion Percent"
           },
           "published_at": {
             "anyOf": [
@@ -7534,6 +8633,17 @@
               }
             ],
             "title": "Available Until"
+          },
+          "mastery_criterion_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mastery Criterion Percent"
           },
           "published_at": {
             "anyOf": [
@@ -7839,7 +8949,8 @@
           "formative",
           "summative",
           "remediation",
-          "retention_check"
+          "retention_check",
+          "relearning"
         ],
         "title": "ActivityType",
         "description": "Pedagogical classification of an activity."
@@ -8012,7 +9123,7 @@
             "anyOf": [
               {
                 "type": "integer",
-                "maximum": 10.0,
+                "maximum": 20.0,
                 "minimum": 1.0
               },
               {
@@ -8057,6 +9168,19 @@
               }
             ],
             "title": "Available Until"
+          },
+          "mastery_criterion_percent": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mastery Criterion Percent"
           }
         },
         "type": "object",
@@ -8439,6 +9563,16 @@
             "type": "string",
             "title": "Activity Title"
           },
+          "activity_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "course_name": {
             "type": "string",
             "title": "Course Name"
@@ -8494,6 +9628,16 @@
             },
             "type": "array",
             "title": "Kc Summaries"
+          },
+          "relearning_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RelearningStatusSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -8997,6 +10141,46 @@
             "type": "string",
             "format": "uuid",
             "title": "Teacher Id"
+          },
+          "study_condition": {
+            "$ref": "#/components/schemas/StudyConditionEnum",
+            "default": "experimental"
+          },
+          "pilot_start_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pilot Start At"
+          },
+          "quarantine_start_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quarantine Start At"
+          },
+          "quarantine_end_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quarantine End At"
           },
           "created_at": {
             "type": "string",
@@ -9821,6 +11005,119 @@
         "type": "object",
         "title": "KCPredictiveEstimate",
         "description": "Estimaciones predictivas del modelo de retención con metadatos y disclaimer ético."
+      },
+      "KCRelationshipCreateRequest": {
+        "properties": {
+          "source_kc_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Kc Id"
+          },
+          "target_kc_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Kc Id"
+          },
+          "relationship_type": {
+            "$ref": "#/components/schemas/KCRelationshipTypeEnum",
+            "default": "prerequisite"
+          },
+          "strength": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Strength",
+            "default": 1.0
+          }
+        },
+        "type": "object",
+        "required": [
+          "source_kc_id",
+          "target_kc_id"
+        ],
+        "title": "KCRelationshipCreateRequest",
+        "description": "Payload to register a semantic relationship between two Knowledge Components."
+      },
+      "KCRelationshipItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tenant Id"
+          },
+          "source_kc_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Kc Id"
+          },
+          "source_kc_name": {
+            "type": "string",
+            "title": "Source Kc Name"
+          },
+          "target_kc_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Target Kc Id"
+          },
+          "target_kc_name": {
+            "type": "string",
+            "title": "Target Kc Name"
+          },
+          "relationship_type": {
+            "$ref": "#/components/schemas/KCRelationshipTypeEnum"
+          },
+          "strength": {
+            "type": "number",
+            "title": "Strength"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "tenant_id",
+          "source_kc_id",
+          "source_kc_name",
+          "target_kc_id",
+          "target_kc_name",
+          "relationship_type",
+          "strength",
+          "created_at"
+        ],
+        "title": "KCRelationshipItem",
+        "description": "Semantic relationship record between two Knowledge Components."
+      },
+      "KCRelationshipTypeEnum": {
+        "type": "string",
+        "enum": [
+          "prerequisite",
+          "related",
+          "corequisite",
+          "part_of"
+        ],
+        "title": "KCRelationshipTypeEnum",
+        "description": "Semantic relationship between two Knowledge Components (Table 1 VI)."
       },
       "KCResultMetric": {
         "properties": {
@@ -10785,7 +12082,9 @@
           "cold_start_diagnostic",
           "cold_start_teacher_path",
           "cold_start_catalog",
-          "no_content_available"
+          "no_content_available",
+          "control_group_standard",
+          "quarantine_active"
         ],
         "title": "PlanStateEnum",
         "description": "Deterministic states of the student's learning and review plan."
@@ -11330,6 +12629,39 @@
             ],
             "title": "Predicted Forgetting Time Seconds"
           },
+          "p_now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Now"
+          },
+          "p_168h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P 168H"
+          },
+          "threshold_used": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold Used"
+          },
           "created_at": {
             "type": "string",
             "format": "date-time",
@@ -11773,6 +13105,618 @@
         "title": "RejectDraftRequest",
         "description": "Payload when discarding a question draft."
       },
+      "RelearningStatusSummary": {
+        "properties": {
+          "is_relearning": {
+            "type": "boolean",
+            "title": "Is Relearning",
+            "default": true
+          },
+          "mastery_criterion_percent": {
+            "type": "number",
+            "title": "Mastery Criterion Percent"
+          },
+          "criterion_met": {
+            "type": "boolean",
+            "title": "Criterion Met"
+          },
+          "attempts_used": {
+            "type": "integer",
+            "title": "Attempts Used"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts"
+          },
+          "cumulative_seconds": {
+            "type": "integer",
+            "title": "Cumulative Seconds"
+          },
+          "can_retry": {
+            "type": "boolean",
+            "title": "Can Retry"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mastery_criterion_percent",
+          "criterion_met",
+          "attempts_used",
+          "max_attempts",
+          "cumulative_seconds",
+          "can_retry"
+        ],
+        "title": "RelearningStatusSummary",
+        "description": "Progress summary for Nelson (1985) relearning-to-criterion activities (HE3)."
+      },
+      "ResearchInteractionLogRow": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Event Id"
+          },
+          "tenant_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Tenant Id"
+          },
+          "student_id_pseudo": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id Pseudo"
+          },
+          "section_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Section Id"
+          },
+          "study_condition": {
+            "$ref": "#/components/schemas/StudyConditionEnum"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "activity_type": {
+            "$ref": "#/components/schemas/ActivityType"
+          },
+          "attempt_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Attempt Id"
+          },
+          "attempt_origin": {
+            "$ref": "#/components/schemas/LearningOriginEnum"
+          },
+          "recommendation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommendation Id"
+          },
+          "knowledge_component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Component Id"
+          },
+          "question_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Question Id"
+          },
+          "question_difficulty_prior": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question Difficulty Prior"
+          },
+          "is_correct": {
+            "type": "boolean",
+            "title": "Is Correct"
+          },
+          "response_time_seconds": {
+            "type": "number",
+            "title": "Response Time Seconds"
+          },
+          "response_time_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Response Time Ms"
+          },
+          "attempt_number": {
+            "type": "integer",
+            "title": "Attempt Number"
+          },
+          "question_sequence": {
+            "type": "integer",
+            "title": "Question Sequence"
+          },
+          "attempt_status": {
+            "$ref": "#/components/schemas/AttemptStatus"
+          },
+          "criterion_met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criterion Met"
+          },
+          "event_timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Event Timestamp"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "predicted_recall_probability": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Recall Probability"
+          },
+          "predicted_forgetting_risk": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Forgetting Risk"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "tenant_id",
+          "student_id_pseudo",
+          "section_id",
+          "study_condition",
+          "course_id",
+          "activity_id",
+          "activity_type",
+          "attempt_id",
+          "attempt_origin",
+          "knowledge_component_id",
+          "question_id",
+          "is_correct",
+          "response_time_seconds",
+          "attempt_number",
+          "question_sequence",
+          "attempt_status",
+          "event_timestamp"
+        ],
+        "title": "ResearchInteractionLogRow",
+        "description": "Single row from public.view_research_interaction_logs (zero PII)."
+      },
+      "ResearchInteractionLogsExportResponse": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "pii_stripped": {
+            "type": "boolean",
+            "title": "Pii Stripped",
+            "default": true
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchInteractionLogRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "row_count"
+        ],
+        "title": "ResearchInteractionLogsExportResponse",
+        "description": "Envelope for pseudonymized interaction log exports."
+      },
+      "ResearchRecommendationAuditRow": {
+        "properties": {
+          "recommendation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recommendation Id"
+          },
+          "student_id_pseudo": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id Pseudo"
+          },
+          "section_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Section Id"
+          },
+          "study_condition": {
+            "$ref": "#/components/schemas/StudyConditionEnum"
+          },
+          "knowledge_component_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Knowledge Component Id"
+          },
+          "selection_method": {
+            "$ref": "#/components/schemas/RecommendationMethodEnum"
+          },
+          "p_now": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P Now"
+          },
+          "p_168h": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P 168H"
+          },
+          "threshold_used": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold Used"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RecommendationStatusEnum"
+          },
+          "policy_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "requires_quiz": {
+            "type": "boolean",
+            "title": "Requires Quiz",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommendation_id",
+          "student_id_pseudo",
+          "section_id",
+          "study_condition",
+          "knowledge_component_id",
+          "selection_method",
+          "status",
+          "created_at"
+        ],
+        "title": "ResearchRecommendationAuditRow",
+        "description": "Pseudonymized adaptive recommendation decision audit record."
+      },
+      "ResearchRecommendationsAuditExportResponse": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "pii_stripped": {
+            "type": "boolean",
+            "title": "Pii Stripped",
+            "default": true
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchRecommendationAuditRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "row_count"
+        ],
+        "title": "ResearchRecommendationsAuditExportResponse",
+        "description": "Envelope for adaptive recommendation audit exports."
+      },
+      "ResearchRetentionSummaryExportResponse": {
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          },
+          "row_count": {
+            "type": "integer",
+            "title": "Row Count"
+          },
+          "pii_stripped": {
+            "type": "boolean",
+            "title": "Pii Stripped",
+            "default": true
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/ResearchRetentionSummaryRow"
+            },
+            "type": "array",
+            "title": "Rows"
+          }
+        },
+        "type": "object",
+        "required": [
+          "generated_at",
+          "row_count"
+        ],
+        "title": "ResearchRetentionSummaryExportResponse",
+        "description": "Envelope for retention summary exports."
+      },
+      "ResearchRetentionSummaryRow": {
+        "properties": {
+          "student_id_pseudo": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Student Id Pseudo"
+          },
+          "section_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Section Id"
+          },
+          "study_condition": {
+            "$ref": "#/components/schemas/StudyConditionEnum"
+          },
+          "course_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Course Id"
+          },
+          "diagnostic_score_o0": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diagnostic Score O0"
+          },
+          "immediate_score_o1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Immediate Score O1"
+          },
+          "delayed_score_o2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delayed Score O2"
+          },
+          "absolute_retention_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Absolute Retention Loss"
+          },
+          "relative_retention_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relative Retention Loss"
+          },
+          "o1_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "O1 Completed At"
+          },
+          "o2_completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "O2 Completed At"
+          },
+          "retention_interval_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Interval Hours"
+          },
+          "relearning_criterion_met": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relearning Criterion Met"
+          },
+          "relearning_attempts_to_criterion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relearning Attempts To Criterion"
+          },
+          "relearning_seconds_to_criterion": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Relearning Seconds To Criterion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "student_id_pseudo",
+          "section_id",
+          "study_condition",
+          "course_id"
+        ],
+        "title": "ResearchRetentionSummaryRow",
+        "description": "Per-student retention & relearning summary row (O0/O1/O2 + HE3)."
+      },
       "RetentionBandDistribution": {
         "properties": {
           "consolidated": {
@@ -12076,6 +14020,59 @@
         "title": "SectionResultMetric",
         "description": "Performance metric per section in an activity."
       },
+      "SectionStudyConfigUpdateRequest": {
+        "properties": {
+          "study_condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StudyConditionEnum"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pilot_start_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pilot Start At"
+          },
+          "quarantine_start_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quarantine Start At"
+          },
+          "quarantine_end_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quarantine End At"
+          }
+        },
+        "type": "object",
+        "title": "SectionStudyConfigUpdateRequest",
+        "description": "Payload to configure quasi-experimental study arm and quarantine window on a section."
+      },
       "StartAttemptRequest": {
         "properties": {
           "idempotency_key": {
@@ -12238,6 +14235,41 @@
             "type": "integer",
             "title": "Max Attempts"
           },
+          "available_from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available From"
+          },
+          "available_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Available Until"
+          },
+          "mastery_criterion_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mastery Criterion Percent"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/StudentQuestionItem"
@@ -12358,6 +14390,17 @@
               }
             ],
             "title": "Available Until"
+          },
+          "mastery_criterion_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mastery Criterion Percent"
           },
           "published_at": {
             "anyOf": [
@@ -12605,6 +14648,10 @@
             "type": "string",
             "title": "Section Name"
           },
+          "study_condition": {
+            "$ref": "#/components/schemas/StudyConditionEnum",
+            "default": "experimental"
+          },
           "units_count": {
             "type": "integer",
             "title": "Units Count",
@@ -12676,6 +14723,10 @@
           "section_name": {
             "type": "string",
             "title": "Section Name"
+          },
+          "study_condition": {
+            "$ref": "#/components/schemas/StudyConditionEnum",
+            "default": "experimental"
           }
         },
         "type": "object",
@@ -12733,6 +14784,27 @@
           "plan_state": {
             "$ref": "#/components/schemas/PlanStateEnum",
             "default": "no_content_available"
+          },
+          "study_condition": {
+            "$ref": "#/components/schemas/StudyConditionEnum",
+            "default": "experimental"
+          },
+          "quarantine_active": {
+            "type": "boolean",
+            "title": "Quarantine Active",
+            "default": false
+          },
+          "quarantine_ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quarantine Ends At"
           },
           "next_review_available_at": {
             "anyOf": [
@@ -13104,6 +15176,16 @@
         "title": "StudentRetentionSummaryResponse",
         "description": "Aggregated retention state of all accessible KCs for the authenticated student."
       },
+      "StudyConditionEnum": {
+        "type": "string",
+        "enum": [
+          "experimental",
+          "control_no_platform",
+          "control_static"
+        ],
+        "title": "StudyConditionEnum",
+        "description": "Quasi-experimental study arm assigned to a section."
+      },
       "SubmitAnswerRequest": {
         "properties": {
           "question_id": {
@@ -13242,6 +15324,16 @@
             ],
             "title": "Activity Id"
           },
+          "activity_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "status": {
             "$ref": "#/components/schemas/AttemptStatus"
           },
@@ -13314,6 +15406,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/AdaptationProcessSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "relearning_status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RelearningStatusSummary"
               },
               {
                 "type": "null"
