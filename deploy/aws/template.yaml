@@ -116,19 +116,6 @@ Parameters:
       - 90
     Description: CloudWatch Logs retention window in days.
 
-  ReservedConcurrency:
-    Type: Number
-    Default: 0
-    MinValue: 0
-    MaxValue: 100
-    Description: >
-      Optional per-function concurrency cap to bound Function URL bursts and
-      Supavisor pool usage (0 = unreserved/account default; set e.g. 10 when
-      account concurrency quota exceeds 10).
-
-Conditions:
-  HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
-
 Globals:
   Function:
     Tags:
@@ -192,10 +179,6 @@ Resources:
         - !Ref LambdaArchitecture
       MemorySize: !Ref MemorySize
       Timeout: !Ref Timeout
-      ReservedConcurrentExecutions: !If
-        - HasReservedConcurrency
-        - !Ref ReservedConcurrency
-        - !Ref "AWS::NoValue"
       Environment:
         Variables:
           ENVIRONMENT: !Ref Environment

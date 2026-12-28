@@ -977,9 +977,7 @@ def test_aws_templates_resource_optimization_guardrails() -> None:
         "LogRetentionDays:",
         "Default: 14",
         "LambdaArchitecture:",
-        "ReservedConcurrency:",
-        "HasReservedConcurrency:",
-        "ReservedConcurrentExecutions:",
         'DB_POOL_MAX_SIZE: "5"',
     ):
         assert token in template_text, f"Missing '{token}' in deploy/aws/template.yaml"
+    assert "ReservedConcurrentExecutions:" not in template_text
