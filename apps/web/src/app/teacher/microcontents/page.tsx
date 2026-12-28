@@ -9,6 +9,7 @@ import { z } from "zod";
 import {
   AlertCircle,
   ArrowDown,
+  ArrowRight,
   ArrowUp,
   CheckCircle2,
   ClipboardCheck,
@@ -29,6 +30,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AccessibleModal } from "@/components/ui/modal";
+import {
+  buildTeacherFlowHref,
+  readStoredTeacherCourseId,
+  writeStoredTeacherCourseId,
+} from "@/lib/teacher-flow";
+import { TeacherFlowStepper } from "@/components/teacher/teacher-flow-stepper";
 import { SafeVideoEmbed } from "@/components/microcontent/safe-video-embed";
 import { MicrocontentPreviewModal } from "@/components/teacher/microcontent-preview-modal";
 import { extractErrorMessage } from "@/lib/api/learning";
@@ -160,22 +167,29 @@ function defaultSections(titleSeed = ""): AuthoringFormValues["sections"] {
 
 function TeacherMicrocontentsWorkspace() {
   const searchParams = useSearchParams();
+  const requestedCourseId = searchParams.get("courseId");
   const requestedKcId = searchParams.get("kcId");
+  const requestedAction = searchParams.get("action");
 
   const [courses, setCourses] = useState<TeacherCourseDetail[]>([]);
   const [microcontents, setMicrocontents] = useState<MicrocontentListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [banner, setBanner] = useState<{ type: "success" | "error"; text: string } | null>(
-    null
-  );
+  const [banner, setBanner] = useState<{
+    type: "success" | "error";
+    text: string;
+    nextStepHref?: string;
+    nextStepLabel?: string;
+  } | null>(null);
 
   // Filters
-  const [courseFilter, setCourseFilter] = useState<string>("all");
+  const [courseFilter, setCourseFilter] = useState<string>(
+    requestedCourseId || "all"
+  );
   const [kcFilter, setKcFilter] = useState<string>("all");
   const [publishFilter, setPublishFilter] = useState<"all" | "published" | "draft">("all");
   const [searchTerm, setSearchTerm] = useState("");
-  const [handledInitialKcParam, setHandledInitialKcParam] = useState(false);
+  const [handledInitialParams, setHandledInitialParams] = useState(false);
 
   // Editor modal state
   const [editorOpen, setEditorOpen] = useState(false);
@@ -329,17 +343,51 @@ function TeacherMicrocontentsWorkspace() {
     [courseFilter, flatKcs, form, kcById, kcFilter]
   );
 
-  // Preselect requested `?kcId=...` from AdaptiveCyclePanel alerts
+  // Preselect requested `?courseId=...`, `?kcId=...`, or `?action=new`
   useEffect(() => {
-    if (!requestedKcId || handledInitialKcParam || flatKcs.length === 0) return;
-    const match = kcById.get(requestedKcId);
-    setHandledInitialKcParam(true);
-    if (match) {
-      setCourseFilter(match.courseId);
-      setKcFilter(match.kc.id);
-      openCreateForKc(match.kc.id);
+    if (handledInitialParams || courses.length === 0) return;
+
+    if (requestedKcId && flatKcs.length > 0) {
+      const match = kcById.get(requestedKcId);
+      setHandledInitialParams(true);
+      if (match) {
+        setCourseFilter(match.courseId);
+        writeStoredTeacherCourseId(match.courseId);
+        setKcFilter(match.kc.id);
+        openCreateForKc(match.kc.id);
+      }
+      return;
     }
-  }, [flatKcs.length, handledInitialKcParam, kcById, openCreateForKc, requestedKcId]);
+
+    if (requestedCourseId && courses.some((c) => c.course_id === requestedCourseId)) {
+      setCourseFilter(requestedCourseId);
+      writeStoredTeacherCourseId(requestedCourseId);
+      setHandledInitialParams(true);
+      if (requestedAction === "new") {
+        const firstInCourse = flatKcs.find((e) => e.courseId === requestedCourseId);
+        openCreateForKc(firstInCourse?.kc.id);
+      }
+      return;
+    }
+
+    const storedId = readStoredTeacherCourseId();
+    if (storedId && courses.some((c) => c.course_id === storedId)) {
+      setCourseFilter(storedId);
+    }
+    setHandledInitialParams(true);
+    if (requestedAction === "new") {
+      openCreateForKc();
+    }
+  }, [
+    courses,
+    flatKcs,
+    handledInitialParams,
+    kcById,
+    openCreateForKc,
+    requestedAction,
+    requestedCourseId,
+    requestedKcId,
+  ]);
 
   const openEditModal = async (id: string) => {
     try {
@@ -487,6 +535,15 @@ function TeacherMicrocontentsWorkspace() {
       setSaveMode(publishNow ? "publish" : "draft");
       setEditorError(null);
 
+      const targetCourseId =
+        values.courseId ||
+        kcById.get(values.knowledgeComponentId)?.courseId ||
+        undefined;
+      const questionsNextHref = buildTeacherFlowHref("/teacher/questions", {
+        courseId: targetCourseId,
+        kcId: values.knowledgeComponentId,
+      });
+
       if (editingItem) {
         await updateMicrocontent(editingItem.id, {
           knowledge_component_id: values.knowledgeComponentId,
@@ -503,6 +560,10 @@ function TeacherMicrocontentsWorkspace() {
           text: publishNow
             ? "Microcontenido actualizado y publicado para tus estudiantes."
             : "Cambios guardados correctamente.",
+          nextStepHref: publishNow ? questionsNextHref : undefined,
+          nextStepLabel: publishNow
+            ? "Siguiente paso: Crear preguntas para este tema"
+            : undefined,
         });
       } else {
         await createMicrocontent({
@@ -520,6 +581,10 @@ function TeacherMicrocontentsWorkspace() {
           text: publishNow
             ? "Microcontenido creado y publicado. Ya está activo para recomendaciones adaptativas."
             : "Borrador creado correctamente.",
+          nextStepHref: publishNow ? questionsNextHref : undefined,
+          nextStepLabel: publishNow
+            ? "Siguiente paso: Crear preguntas para este tema"
+            : undefined,
         });
       }
 
@@ -541,10 +606,24 @@ function TeacherMicrocontentsWorkspace() {
     try {
       setPublishingId(id);
       setBanner(null);
+      const publishedItem = microcontents.find((m) => m.id === id);
       await publishMicrocontent(id);
+      const nextHref = publishedItem
+        ? buildTeacherFlowHref("/teacher/questions", {
+            courseId:
+              publishedItem.course_id ||
+              kcById.get(publishedItem.knowledge_component_id)?.courseId ||
+              (courseFilter !== "all" ? courseFilter : undefined),
+            kcId: publishedItem.knowledge_component_id,
+          })
+        : undefined;
       setBanner({
         type: "success",
         text: "Microcontenido publicado correctamente. Ahora el motor adaptativo puede recomendarlo.",
+        nextStepHref: nextHref,
+        nextStepLabel: nextHref
+          ? "Siguiente paso: Crear preguntas para este tema"
+          : undefined,
       });
       await loadWorkspaceData();
     } catch (err: unknown) {
@@ -574,8 +653,34 @@ function TeacherMicrocontentsWorkspace() {
     return flatKcs.filter((e) => e.courseId === courseFilter);
   }, [courseFilter, flatKcs]);
 
+  const activeFlowCourseId =
+    courseFilter !== "all" ? courseFilter : courses[0]?.course_id;
+  const scopedKcs =
+    courseFilter !== "all"
+      ? flatKcs.filter((e) => e.courseId === courseFilter)
+      : flatKcs;
+  const coveredKcsCount = scopedKcs.filter((entry) => {
+    const pubCount =
+      typeof entry.kc.published_microcontents_count === "number"
+        ? entry.kc.published_microcontents_count
+        : microcontents.filter(
+            (m) => m.knowledge_component_id === entry.kc.id && m.is_published
+          ).length;
+    return pubCount > 0;
+  }).length;
+
   return (
-    <div className="space-y-7 pb-12">
+    <div className="space-y-6 pb-12">
+      {/* 4-Step Authoring Flow Stepper */}
+      <TeacherFlowStepper
+        activeStep="microcontents"
+        courseId={activeFlowCourseId}
+        stepBadges={{
+          courses: `${scopedKcs.length} temas`,
+          microcontents: `${coveredKcsCount}/${scopedKcs.length} listos`,
+        }}
+      />
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -588,42 +693,58 @@ function TeacherMicrocontentsWorkspace() {
         </div>
 
         <Button
+          type="button"
           size="sm"
           onClick={() => openCreateForKc()}
           disabled={flatKcs.length === 0}
-          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[40px] px-4 text-xs"
+          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[42px] px-4 text-xs"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" aria-hidden="true" />
           Nuevo microcontenido
         </Button>
       </div>
 
-      {/* Feedback Banner */}
+      {/* Feedback Banner with Guided Next-Step CTA */}
       {banner && (
         <div
           role={banner.type === "error" ? "alert" : "status"}
+          aria-live="polite"
           className={
             banner.type === "error"
-              ? "rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-center justify-between gap-3"
-              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex items-center justify-between gap-3"
+              ? "rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex flex-wrap items-center justify-between gap-3 nexo-toast-enter"
+              : "rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-900 flex flex-wrap items-center justify-between gap-3 nexo-toast-enter"
           }
         >
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
             {banner.type === "error" ? (
-              <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />
+              <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" aria-hidden="true" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" aria-hidden="true" />
             )}
             <span>{banner.text}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => setBanner(null)}
-            className="p-1 rounded-md hover:bg-black/5"
-            aria-label="Cerrar notificación"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {banner.nextStepHref && banner.nextStepLabel && (
+              <Button
+                asChild
+                size="sm"
+                className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs gap-1.5 min-h-[36px]"
+              >
+                <Link href={banner.nextStepHref}>
+                  <span>{banner.nextStepLabel}</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={() => setBanner(null)}
+              className="p-1.5 rounded-md hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+              aria-label="Cerrar notificación"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       )}
 
@@ -693,8 +814,10 @@ function TeacherMicrocontentsWorkspace() {
             <select id="mc-filter-course"
               value={courseFilter}
               onChange={(e) => {
-                setCourseFilter(e.target.value);
+                const next = e.target.value;
+                setCourseFilter(next);
                 setKcFilter("all");
+                writeStoredTeacherCourseId(next === "all" ? null : next);
               }}
               className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
             >
@@ -780,8 +903,116 @@ function TeacherMicrocontentsWorkspace() {
             </Button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+            {/* Mobile Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filteredMicrocontents.map((mc) => {
+                const kcMeta = kcById.get(mc.knowledge_component_id)?.kc;
+                return (
+                  <div key={mc.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-bold text-sm text-slate-900 leading-snug">
+                          {mc.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">
+                          {mc.course_name || "Curso"}
+                          {mc.unit_title ? ` · ${mc.unit_title}` : ""}
+                        </p>
+                      </div>
+                      <Badge
+                        variant={mc.is_published ? "success" : "secondary"}
+                        className="text-[10px] flex-shrink-0"
+                      >
+                        {mc.is_published ? "Publicado" : "Borrador"}
+                      </Badge>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <Badge variant="lavender" className="text-[10px] normal-case tracking-normal font-semibold">
+                        {mc.knowledge_component_name}
+                      </Badge>
+                      <Badge variant="outline" className="text-[10px]">
+                        {CONTENT_TYPE_LABELS[mc.content_type] ?? mc.content_type}
+                      </Badge>
+                      {mc.has_video && (
+                        <Badge variant="info" className="text-[10px] gap-1">
+                          <PlayCircle className="w-3 h-3" aria-hidden="true" />
+                          Video
+                        </Badge>
+                      )}
+                      <span className="inline-flex items-center gap-1 text-slate-600 ml-auto tabular-nums">
+                        <Clock className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                        {Math.ceil(mc.estimated_duration_seconds / 60)} min
+                      </span>
+                    </div>
+
+                    {kcMeta && (
+                      <p className="text-[11px] text-slate-500">
+                        {(kcMeta.published_activities_count ?? 0) > 0
+                          ? "Con cuestionario activo"
+                          : "Cierre directo (sin cuestionario)"}
+                      </p>
+                    )}
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={loadingPreviewId === mc.id}
+                        onClick={() => void openSavedPreview(mc.id)}
+                        className="flex-1 min-h-[44px] text-xs text-teal-700 bg-teal-50/60 hover:bg-teal-100 rounded-xl gap-1"
+                      >
+                        {loadingPreviewId === mc.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        Ver
+                      </Button>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={loadingEditId === mc.id}
+                        onClick={() => void openEditModal(mc.id)}
+                        className="flex-1 min-h-[44px] text-xs rounded-xl gap-1"
+                      >
+                        {loadingEditId === mc.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                        )}
+                        Editar
+                      </Button>
+
+                      {!mc.is_published && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={publishingId === mc.id}
+                          onClick={() => void handlePublishExisting(mc.id)}
+                          className="flex-1 min-h-[44px] bg-[#0A635F] hover:bg-[#0B2D34] text-white text-xs rounded-xl gap-1"
+                        >
+                          {publishingId === mc.id ? (
+                            <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Send className="w-3 h-3" aria-hidden="true" />
+                          )}
+                          Publicar
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-600 uppercase font-bold tracking-wider text-[10px] bg-slate-50/70">
                   <th className="py-4 pl-6 pr-4">Microlección</th>
@@ -913,6 +1144,7 @@ function TeacherMicrocontentsWorkspace() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 

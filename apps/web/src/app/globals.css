@@ -44,6 +44,14 @@
     --nexo-lavender-bg: #f5f3ff;
     --nexo-lavender-border: #ddd6fe;
     --nexo-lavender-text: #6d28d9;
+
+    /* Motion tokens (GPU-composited, crisp dashboard feel) */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    --duration-press: 150ms;
+    --duration-ui: 200ms;
+    --duration-modal: 220ms;
   }
 }
 
@@ -134,4 +142,241 @@
 
 .animate-pulse-glow {
   animation: pulse-glow 3.5s ease-in-out infinite;
+}
+
+/* Nexo Motion System — GPU-composited transitions & micro-interactions */
+@keyframes nexo-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes nexo-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nexo-popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes nexo-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nexo-modal-enter {
+  animation: nexo-modal-in var(--duration-modal) var(--ease-out) both;
+}
+
+.nexo-backdrop-enter {
+  animation: nexo-fade-in 180ms ease-out both;
+}
+
+.nexo-popover-enter {
+  animation: nexo-popover-in 160ms var(--ease-out) both;
+}
+
+.nexo-toast-enter {
+  animation: nexo-toast-in var(--duration-ui) var(--ease-out) both;
+}
+
+.nexo-interactive-card {
+  transition: transform 180ms var(--ease-out), border-color 180ms ease,
+    box-shadow 180ms ease, background-color 180ms ease;
+  touch-action: manipulation;
+}
+
+.nexo-interactive-card:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nexo-interactive-card:hover {
+    transform: translateY(-1px);
+  }
+}
+
+.nexo-chevron {
+  transition: transform var(--duration-ui) var(--ease-out);
+}
+
+/* AI action button, drag-and-drop dropzone & staged PDF progress (GPU-only) */
+@keyframes nexo-float-y {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes nexo-chip-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes nexo-shimmer-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(220%);
+  }
+}
+
+.nexo-ai-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: manipulation;
+  background: linear-gradient(135deg, #0B2D34 0%, #0A635F 55%, #0D9488 100%);
+  box-shadow: 0 1px 2px rgba(11, 45, 52, 0.18),
+    0 6px 16px -4px rgba(13, 148, 136, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 180ms var(--ease-out), box-shadow 200ms ease,
+    filter 180ms ease;
+}
+
+.nexo-ai-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.22) 50%,
+    transparent 80%
+  );
+  transform: translateX(-140%) skewX(-18deg);
+}
+
+.nexo-ai-btn > * {
+  position: relative;
+  z-index: 1;
+}
+
+.nexo-ai-btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.nexo-ai-btn:disabled {
+  background: #cbd5e1;
+  color: #64748b;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nexo-ai-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(11, 45, 52, 0.2),
+      0 10px 22px -6px rgba(13, 148, 136, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  }
+
+  .nexo-ai-btn:hover:not(:disabled)::after {
+    transform: translateX(220%) skewX(-18deg);
+    transition: transform 650ms var(--ease-out);
+  }
+}
+
+.nexo-dropzone {
+  transition: transform 200ms var(--ease-out), border-color 180ms ease,
+    background-color 180ms ease, box-shadow 200ms ease;
+}
+
+.nexo-dropzone-dragging {
+  transform: scale(1.015);
+  box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.14);
+}
+
+.nexo-dropzone-icon-float {
+  animation: nexo-float-y 1.1s ease-in-out infinite;
+}
+
+.nexo-file-chip-enter {
+  animation: nexo-chip-in 220ms var(--ease-out) both;
+}
+
+.nexo-progress-shimmer {
+  animation: nexo-shimmer-slide 1.5s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-orbit-fast,
+  .animate-counter-fast,
+  .animate-orbit-medium,
+  .animate-counter-medium,
+  .animate-orbit-slow,
+  .animate-counter-slow,
+  .animate-orbit-outer,
+  .animate-counter-outer,
+  .animate-pulse-glow,
+  .nexo-dropzone-icon-float,
+  .nexo-progress-shimmer {
+    animation: none !important;
+  }
+
+  .nexo-ai-btn::after {
+    display: none;
+  }
+
+  .nexo-modal-enter,
+  .nexo-popover-enter,
+  .nexo-toast-enter,
+  .nexo-file-chip-enter {
+    animation: nexo-fade-in 150ms ease both;
+  }
+
+  .nexo-interactive-card,
+  .nexo-interactive-card:hover,
+  .nexo-interactive-card:active,
+  .nexo-dropzone-dragging,
+  .nexo-ai-btn,
+  .nexo-ai-btn:hover,
+  .nexo-ai-btn:active {
+    transform: none !important;
+    transition: border-color 150ms ease, box-shadow 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .nexo-chevron {
+    transition: none;
+  }
+
+  button,
+  a {
+    transform: none !important;
+  }
 }

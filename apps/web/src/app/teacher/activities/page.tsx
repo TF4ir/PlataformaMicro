@@ -1,27 +1,17 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { Suspense, useState, useEffect, useCallback, useMemo } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ClipboardCheck,
   Plus,
   Search,
-  Filter,
   CheckCircle2,
-  Clock,
-  Layers,
-  BookOpen,
-  Check,
+  ChevronDown,
   AlertCircle,
   RotateCw,
   BarChart3,
-  Users,
-  ChevronRight,
   X,
-  ArrowUpDown,
-  FileQuestion,
-  HelpCircle,
-  Eye,
-  Send,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -57,9 +47,19 @@ import {
   mapFeedbackPolicyLabel,
   teacherActivityConfigSchema,
 } from "@/lib/study-condition";
+import {
+  getDifficultyMeta,
+  readStoredTeacherCourseId,
+  writeStoredTeacherCourseId,
+} from "@/lib/teacher-flow";
+import { TeacherFlowStepper } from "@/components/teacher/teacher-flow-stepper";
 import { formatObservedMetric } from "@/lib/teacher-analytics";
 
-export default function TeacherActivitiesPage() {
+function TeacherActivitiesWorkspace() {
+  const searchParams = useSearchParams();
+  const paramCourseId = searchParams.get("courseId");
+  const paramAction = searchParams.get("action");
+
   const [activities, setActivities] = useState<ActivityListItem[]>([]);
   const [courses, setCourses] = useState<CourseItem[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
@@ -68,6 +68,7 @@ export default function TeacherActivitiesPage() {
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [handledActionParam, setHandledActionParam] = useState(false);
 
   // Modals state
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
@@ -81,21 +82,37 @@ export default function TeacherActivitiesPage() {
     setTimeout(() => setNotification(null), 4000);
   };
 
-  // 1. Initial Load: Courses
+  // 1. Initial Load: Courses (honoring ?courseId= then sessionStorage)
   useEffect(() => {
     async function loadCourses() {
       try {
         const courseList = await contentGenerationApi.getCourses();
         setCourses(courseList);
         if (courseList.length > 0) {
-          setSelectedCourseId(courseList[0].id);
+          const stored = readStoredTeacherCourseId();
+          const preferred =
+            (paramCourseId && courseList.some((c) => c.id === paramCourseId)
+              ? paramCourseId
+              : null) ||
+            (stored && courseList.some((c) => c.id === stored) ? stored : null) ||
+            courseList[0].id;
+          setSelectedCourseId(preferred);
+          writeStoredTeacherCourseId(preferred);
         }
       } catch (err) {
         console.error("Error loading courses:", err);
       }
     }
-    loadCourses();
-  }, []);
+    void loadCourses();
+  }, [paramCourseId]);
+
+  useEffect(() => {
+    if (!handledActionParam && paramAction === "new" && courses.length > 0) {
+      setHandledActionParam(true);
+      setEditingActivity(null);
+      setIsCreateModalOpen(true);
+    }
+  }, [courses.length, handledActionParam, paramAction]);
 
   // 2. Load Activities
   const loadActivities = useCallback(async () => {
@@ -164,25 +181,38 @@ export default function TeacherActivitiesPage() {
     return matchesSearch && matchesType;
   });
 
+  const publishedCount = activities.filter((a) => a.status === "published").length;
+
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-6 pb-12">
       {/* Toast Notification */}
       {notification && (
         <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-lg border text-xs font-semibold animate-in slide-in-from-bottom duration-200 ${
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-lg border text-xs font-semibold nexo-toast-enter ${
             notification.type === "success"
               ? "bg-emerald-50 border-emerald-200 text-emerald-800"
               : "bg-rose-50 border-rose-200 text-rose-800"
           }`}
         >
           {notification.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600" />
+            <AlertCircle className="w-4 h-4 text-rose-600" aria-hidden="true" />
           )}
           {notification.message}
         </div>
       )}
+
+      {/* 4-Step Authoring Flow Stepper */}
+      <TeacherFlowStepper
+        activeStep="activities"
+        courseId={selectedCourseId || courses[0]?.id}
+        stepBadges={{
+          activities: `${publishedCount} publicados`,
+        }}
+      />
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -197,14 +227,15 @@ export default function TeacherActivitiesPage() {
 
         <div>
           <Button
+            type="button"
             size="sm"
             onClick={() => {
-            setEditingActivity(null);
-            setIsCreateModalOpen(true);
+              setEditingActivity(null);
+              setIsCreateModalOpen(true);
             }}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[40px] px-4 text-xs transition-all"
+            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[42px] px-4 text-xs"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" aria-hidden="true" />
             Nuevo cuestionario
           </Button>
         </div>
@@ -216,9 +247,14 @@ export default function TeacherActivitiesPage() {
         <div className="flex flex-wrap items-center gap-3">
           {courses.length > 0 && (
             <select
+              aria-label="Filtrar por curso"
               value={selectedCourseId}
-              onChange={(e) => setSelectedCourseId(e.target.value)}
-              className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3.5 py-2 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+              onChange={(e) => {
+                const next = e.target.value;
+                setSelectedCourseId(next);
+                writeStoredTeacherCourseId(next || null);
+              }}
+              className="bg-white border border-slate-200 text-slate-800 text-xs font-semibold rounded-xl px-3.5 py-2 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-600/30 min-h-[40px]"
             >
               <option value="">Todos los cursos</option>
               {courses.map((c) => (
@@ -301,8 +337,114 @@ export default function TeacherActivitiesPage() {
             </Button>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+          <>
+            {/* Mobile Cards */}
+            <div className="md:hidden divide-y divide-slate-100">
+              {filteredActivities.map((act) => {
+                const typeMeta = mapActivityTypeMeta(act.activity_type);
+                return (
+                  <div key={act.id} className="p-4 space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="font-bold text-sm text-slate-900 leading-snug">
+                          {act.title}
+                        </p>
+                        {act.description && (
+                          <p className="text-[11px] text-slate-500 line-clamp-2">
+                            {act.description}
+                          </p>
+                        )}
+                      </div>
+                      {act.status === "published" ? (
+                        <Badge
+                          variant="active"
+                          className="text-[10px] bg-emerald-100 text-emerald-800 border-emerald-200 shrink-0"
+                        >
+                          Publicado
+                        </Badge>
+                      ) : act.status === "draft" ? (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] bg-amber-50 text-amber-800 border-amber-200 shrink-0"
+                        >
+                          Borrador
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] bg-slate-100 text-slate-600 border-slate-200 shrink-0"
+                        >
+                          Cerrado
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] font-semibold ${typeMeta.badgeClassName}`}
+                      >
+                        {typeMeta.shortLabel}
+                      </Badge>
+                      <span className="text-slate-600">
+                        {act.course_name} ·{" "}
+                        {act.sections.map((s) => s.section_name).join(", ") ||
+                          `${act.sections_count} secciones`}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 tabular-nums">
+                      <span>{act.questions_count} preguntas</span>
+                      <span>
+                        <strong className="text-slate-900">{act.attempts_count}</strong> intentos
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {mapFeedbackPolicyLabel(act.feedback_policy)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      {act.status === "draft" && (
+                        <>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleEditDraftActivity(act.id)}
+                            className="flex-1 min-h-[44px] rounded-xl text-xs font-semibold"
+                          >
+                            Editar
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => handlePublish(act.id)}
+                            className="flex-1 min-h-[44px] bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold shadow-xs"
+                          >
+                            Publicar
+                          </Button>
+                        </>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleViewResults(act.id)}
+                        disabled={isLoadingResults}
+                        className={`${act.status === "draft" ? "" : "flex-1"} min-h-[44px] rounded-xl text-xs font-semibold gap-1.5`}
+                      >
+                        <BarChart3 className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+                        Analítica
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-100 text-slate-600 uppercase font-bold tracking-wider text-[10px] bg-slate-50/50">
                   <th className="py-4 pl-6 pr-4 font-semibold">CUESTIONARIO</th>
@@ -419,6 +561,7 @@ export default function TeacherActivitiesPage() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card>
 
@@ -426,22 +569,34 @@ export default function TeacherActivitiesPage() {
       {isCreateModalOpen && (
         <CreateActivityModal
           courses={courses}
+          defaultCourseId={selectedCourseId || undefined}
           initialActivity={editingActivity}
           onClose={() => {
             setIsCreateModalOpen(false);
             setEditingActivity(null);
           }}
-          onSuccess={() => {
+          onSuccess={(published, publishWarning) => {
             const wasEditing = Boolean(editingActivity);
             setIsCreateModalOpen(false);
             setEditingActivity(null);
-            showToast(
-              "success",
-              wasEditing
-                ? "Cuestionario actualizado exitosamente."
-                : "¡Cuestionario creado exitosamente!"
-            );
-            loadActivities();
+            if (publishWarning) {
+              showToast("error", publishWarning);
+            } else if (published) {
+              showToast(
+                "success",
+                wasEditing
+                  ? "Cuestionario actualizado y publicado."
+                  : "¡Cuestionario creado y publicado!"
+              );
+            } else {
+              showToast(
+                "success",
+                wasEditing
+                  ? "Cuestionario actualizado en borrador."
+                  : "¡Cuestionario guardado en borrador!"
+              );
+            }
+            void loadActivities();
           }}
         />
       )}
@@ -463,20 +618,22 @@ export default function TeacherActivitiesPage() {
 
 function CreateActivityModal({
   courses,
+  defaultCourseId,
   initialActivity,
   onClose,
   onSuccess,
 }: {
   courses: CourseItem[];
+  defaultCourseId?: string;
   initialActivity?: ActivityDetailResponse | null;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (published: boolean, publishWarning?: string) => void;
 }) {
   const isEditMode = Boolean(initialActivity);
   const [title, setTitle] = useState(initialActivity?.title || "");
   const [description, setDescription] = useState(initialActivity?.description || "");
   const [courseId, setCourseId] = useState(
-    initialActivity?.course_id || courses[0]?.id || "",
+    initialActivity?.course_id || defaultCourseId || courses[0]?.id || "",
   );
   const [activityType, setActivityType] = useState<ActivityType>(
     initialActivity?.activity_type || "practice",
@@ -505,14 +662,61 @@ function CreateActivityModal({
   const [selectedQuestionIds, setSelectedQuestionIds] = useState<string[]>(
     initialActivity?.questions?.map((q) => q.question_id) || [],
   );
+  const [questionSearch, setQuestionSearch] = useState("");
+  const [questionKcFilter, setQuestionKcFilter] = useState("all");
+  const [questionDifficultyFilter, setQuestionDifficultyFilter] = useState("all");
   const [availableSections, setAvailableSections] = useState<CourseSectionItem[]>([]);
   const [sectionIds, setSectionIds] = useState<string[]>(
     initialActivity?.sections?.map((s) => s.section_id) || [],
   );
   const [isLoadingBank, setIsLoadingBank] = useState(false);
   const [isLoadingSections, setIsLoadingSections] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitMode, setSubmitMode] = useState<"draft" | "publish" | null>(null);
+  const isSubmitting = submitMode !== null;
   const [formError, setFormError] = useState<string | null>(null);
+
+  const bankKcs = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const q of availableQuestions) {
+      if (q.knowledge_component_id && q.knowledge_component_name) {
+        map.set(q.knowledge_component_id, q.knowledge_component_name);
+      }
+    }
+    return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
+  }, [availableQuestions]);
+
+  const filteredBankQuestions = useMemo(() => {
+    const q = questionSearch.trim().toLowerCase();
+    return availableQuestions.filter((item) => {
+      const matchesSearch =
+        !q ||
+        item.question_text.toLowerCase().includes(q) ||
+        item.knowledge_component_name.toLowerCase().includes(q);
+      const matchesKc =
+        questionKcFilter === "all" || item.knowledge_component_id === questionKcFilter;
+      const diffLevel = getDifficultyMeta(item.difficulty).level;
+      const matchesDiff =
+        questionDifficultyFilter === "all" || diffLevel === questionDifficultyFilter;
+      return matchesSearch && matchesKc && matchesDiff;
+    });
+  }, [availableQuestions, questionSearch, questionKcFilter, questionDifficultyFilter]);
+
+  const selectedTopicsCount = useMemo(() => {
+    const set = new Set<string>();
+    for (const id of selectedQuestionIds) {
+      const q = availableQuestions.find((item) => item.id === id);
+      if (q?.knowledge_component_id) set.add(q.knowledge_component_id);
+    }
+    return set.size;
+  }, [selectedQuestionIds, availableQuestions]);
+
+  const handleSelectAllFiltered = () => {
+    setSelectedQuestionIds((prev) => {
+      const next = new Set(prev);
+      for (const q of filteredBankQuestions) next.add(q.id);
+      return Array.from(next);
+    });
+  };
 
   // Load canonical questions and course sections
   useEffect(() => {
@@ -551,8 +755,7 @@ function CreateActivityModal({
     );
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const submitActivity = async (publishNow: boolean) => {
     setFormError(null);
 
     if (!title.trim()) {
@@ -560,7 +763,7 @@ function CreateActivityModal({
       return;
     }
     if (selectedQuestionIds.length === 0) {
-      setFormError("Debes seleccionar al menos una pregunta del banco institucional.");
+      setFormError("Debes seleccionar al menos una pregunta del banco del curso.");
       return;
     }
     if (sectionIds.length === 0) {
@@ -603,7 +806,7 @@ function CreateActivityModal({
       return;
     }
 
-    setIsSubmitting(true);
+    setSubmitMode(publishNow ? "publish" : "draft");
     try {
       const payload: ActivityCreatePayload = {
         title: validation.data.title,
@@ -623,17 +826,41 @@ function CreateActivityModal({
             : null,
       };
 
-      if (initialActivity) {
-        await learningApi.updateActivity(initialActivity.id, payload);
+      const saved = initialActivity
+        ? await learningApi.updateActivity(initialActivity.id, payload)
+        : await learningApi.createActivity(payload);
+
+      if (publishNow && saved.status === "draft") {
+        try {
+          await learningApi.publishActivity(saved.id);
+          onSuccess(true);
+        } catch (pubErr: unknown) {
+          const msg =
+            pubErr instanceof Error
+              ? pubErr.message
+              : "No se pudo publicar automáticamente.";
+          onSuccess(
+            false,
+            `El cuestionario se guardó en borrador, pero no se pudo publicar: ${msg}`
+          );
+        }
       } else {
-        await learningApi.createActivity(payload);
+        onSuccess(false);
       }
-      onSuccess();
-    } catch (err: any) {
-      setFormError(err.message || "Error al crear la actividad educativa.");
+    } catch (err: unknown) {
+      setFormError(
+        err instanceof Error
+          ? err.message
+          : "Error al crear la actividad educativa."
+      );
     } finally {
-      setIsSubmitting(false);
+      setSubmitMode(null);
     }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void submitActivity(false);
   };
 
   return (
@@ -751,101 +978,119 @@ function CreateActivityModal({
             />
           </div>
 
-          {/* Config: Feedback, Attempts, Timer & Relearning Criterion */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-feedback">Política de retroalimentación</label>
-              <select id="activity-feedback"
-                value={feedbackPolicy}
-                onChange={(e) => setFeedbackPolicy(e.target.value as FeedbackPolicy)}
-                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900 font-medium"
-              >
-                <option value="immediate_with_explanation">Inmediata (pregunta a pregunta)</option>
-                <option value="upon_completion">Al completar el intento</option>
-                <option value="after_deadline">Después de la fecha límite (O₀ / O₁ / O₂)</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-attempts">Límite de intentos</label>
-              <select id="activity-attempts"
-                value={maxAttempts}
-                onChange={(e) => setMaxAttempts(Number(e.target.value))}
-                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900 font-medium"
-              >
-                {[1, 2, 3, 5, 10, 15, 20].map((val) => (
-                  <option key={val} value={val}>
-                    {val} {val === 1 ? "intento" : "intentos"}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-time-limit">Tiempo límite (minutos)</label>
-              <input
-                id="activity-time-limit"
-                type="number"
-                min={1}
-                max={180}
-                value={timeLimitMinutes}
-                onChange={(e) => setTimeLimitMinutes(e.target.value)}
-                placeholder="Sin límite"
-                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900"
+          {/* Collapsible Advanced Options (dates, timer, attempts, feedback policy) */}
+          <details
+            open={
+              isEditMode ||
+              activityType === "relearning" ||
+              feedbackPolicy === "after_deadline"
+            }
+            className="group rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
+          >
+            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded-lg">
+              <span>Opciones avanzadas (fechas, tiempo límite y retroalimentación)</span>
+              <ChevronDown
+                className="w-4 h-4 text-slate-600 nexo-chevron group-open:rotate-180"
+                aria-hidden="true"
               />
-            </div>
-          </div>
+            </summary>
 
-          {/* Availability Window (Quarantine / O0 / O1 / O2) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-available-from">
-                Disponible desde (opcional)
-              </label>
-              <input
-                id="activity-available-from"
-                type="datetime-local"
-                value={availableFrom}
-                onChange={(e) => setAvailableFrom(e.target.value)}
-                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900"
-              />
-            </div>
+            <div className="mt-4 pt-4 border-t border-slate-200/80 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700" htmlFor="activity-feedback">Política de retroalimentación</label>
+                  <select id="activity-feedback"
+                    value={feedbackPolicy}
+                    onChange={(e) => setFeedbackPolicy(e.target.value as FeedbackPolicy)}
+                    className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900 font-medium"
+                  >
+                    <option value="immediate_with_explanation">Inmediata (pregunta a pregunta)</option>
+                    <option value="upon_completion">Al completar el intento</option>
+                    <option value="after_deadline">Después de la fecha límite (evaluaciones programadas)</option>
+                  </select>
+                </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-available-until">
-                Disponible hasta {feedbackPolicy === "after_deadline" ? "*" : "(opcional)"}
-              </label>
-              <input
-                id="activity-available-until"
-                type="datetime-local"
-                value={availableUntil}
-                onChange={(e) => setAvailableUntil(e.target.value)}
-                required={feedbackPolicy === "after_deadline"}
-                className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900"
-              />
-            </div>
-          </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700" htmlFor="activity-attempts">Límite de intentos</label>
+                  <select id="activity-attempts"
+                    value={maxAttempts}
+                    onChange={(e) => setMaxAttempts(Number(e.target.value))}
+                    className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900 font-medium"
+                  >
+                    {[1, 2, 3, 5, 10, 15, 20].map((val) => (
+                      <option key={val} value={val}>
+                        {val} {val === 1 ? "intento" : "intentos"}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-          {activityType === "relearning" && (
-            <div className="space-y-1.5 max-w-xs">
-              <label className="text-xs font-semibold text-slate-700" htmlFor="activity-mastery-criterion">
-                Criterio de dominio para reaprendizaje (%)
-              </label>
-              <input
-                id="activity-mastery-criterion"
-                type="number"
-                min={50}
-                max={100}
-                step={1}
-                value={masteryCriterionPercent}
-                onChange={(e) => setMasteryCriterionPercent(e.target.value)}
-                className="w-full text-xs h-10 px-3.5 rounded-xl border border-emerald-300 bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 text-slate-900 font-semibold"
-              />
-              <p className="text-[11px] text-slate-500">
-                Por defecto 80 % (criterio HE3 de reaprendizaje de Nelson).
-              </p>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700" htmlFor="activity-time-limit">Tiempo límite (minutos)</label>
+                  <input
+                    id="activity-time-limit"
+                    type="number"
+                    min={1}
+                    max={180}
+                    value={timeLimitMinutes}
+                    onChange={(e) => setTimeLimitMinutes(e.target.value)}
+                    placeholder="Sin límite"
+                    className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700" htmlFor="activity-available-from">
+                    Disponible desde (opcional)
+                  </label>
+                  <input
+                    id="activity-available-from"
+                    type="datetime-local"
+                    value={availableFrom}
+                    onChange={(e) => setAvailableFrom(e.target.value)}
+                    className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-xs font-semibold text-slate-700" htmlFor="activity-available-until">
+                    Disponible hasta {feedbackPolicy === "after_deadline" ? "*" : "(opcional)"}
+                  </label>
+                  <input
+                    id="activity-available-until"
+                    type="datetime-local"
+                    value={availableUntil}
+                    onChange={(e) => setAvailableUntil(e.target.value)}
+                    required={feedbackPolicy === "after_deadline"}
+                    className="w-full text-xs h-10 px-3.5 rounded-xl border border-slate-200 bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-900"
+                  />
+                </div>
+              </div>
+
+              {activityType === "relearning" && (
+                <div className="space-y-1.5 max-w-xs">
+                  <label className="text-xs font-semibold text-slate-700" htmlFor="activity-mastery-criterion">
+                    Criterio de dominio para reaprendizaje (%)
+                  </label>
+                  <input
+                    id="activity-mastery-criterion"
+                    type="number"
+                    min={50}
+                    max={100}
+                    step={1}
+                    value={masteryCriterionPercent}
+                    onChange={(e) => setMasteryCriterionPercent(e.target.value)}
+                    className="w-full text-xs h-10 px-3.5 rounded-xl border border-emerald-300 bg-emerald-50/40 focus:outline-none focus:ring-2 focus:ring-emerald-600/30 text-slate-900 font-semibold"
+                  />
+                  <p className="text-[11px] text-slate-500">
+                    Por defecto 80 % de aciertos para consolidar el reaprendizaje.
+                  </p>
+                </div>
+              )}
             </div>
-          )}
+          </details>
 
           {/* Target Sections */}
           <div className="space-y-2">
@@ -892,60 +1137,144 @@ function CreateActivityModal({
             )}
           </div>
 
-          {/* Questions selection from Institutional Bank */}
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
+          {/* Questions selection from Approved Bank with KC & Difficulty filters */}
+          <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs font-bold text-slate-900">
-                  Seleccionar reactivos del banco institucional ({selectedQuestionIds.length} seleccionados)
+                  Banco de preguntas aprobadas
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Solo se muestran preguntas canónicas aprobadas en M3 asociadas a sus Componentes de Conocimiento (KC).
+                  Solo se muestran preguntas aprobadas del banco del curso.
                 </p>
               </div>
+              <span className="inline-flex items-center rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-[11px] font-bold text-[#0A635F] tabular-nums">
+                {selectedQuestionIds.length} preguntas seleccionadas · {selectedTopicsCount} tema(s)
+              </span>
             </div>
+
+            {availableQuestions.length > 0 && (
+              <div className="space-y-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="relative">
+                    <Search
+                      className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      aria-label="Buscar pregunta en el banco"
+                      value={questionSearch}
+                      onChange={(e) => setQuestionSearch(e.target.value)}
+                      placeholder="Buscar pregunta…"
+                      className="w-full h-9 pl-8 pr-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                    />
+                  </div>
+
+                  <select
+                    aria-label="Filtrar preguntas por tema"
+                    value={questionKcFilter}
+                    onChange={(e) => setQuestionKcFilter(e.target.value)}
+                    className="h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                  >
+                    <option value="all">Todos los temas (KC)</option>
+                    {bankKcs.map((kc) => (
+                      <option key={kc.id} value={kc.id}>
+                        {kc.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filtrar preguntas por dificultad"
+                    value={questionDifficultyFilter}
+                    onChange={(e) => setQuestionDifficultyFilter(e.target.value)}
+                    className="h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
+                  >
+                    <option value="all">Todas las dificultades</option>
+                    <option value="basic">Básica</option>
+                    <option value="intermediate">Intermedia</option>
+                    <option value="advanced">Avanzada</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-slate-600 tabular-nums">
+                    Mostrando {filteredBankQuestions.length} de {availableQuestions.length}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    {filteredBankQuestions.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleSelectAllFiltered}
+                        className="font-semibold text-[#0A635F] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+                      >
+                        Seleccionar todas del tema
+                      </button>
+                    )}
+                    {selectedQuestionIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedQuestionIds([])}
+                        className="font-semibold text-slate-600 hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+                      >
+                        Limpiar selección
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {isLoadingBank ? (
               <div className="p-6 text-center text-xs text-slate-600">
-                <RotateCw className="w-4 h-4 animate-spin mx-auto text-teal-600 mb-1" />
-                Cargando banco institucional...
+                <RotateCw className="w-4 h-4 animate-spin mx-auto text-teal-600 mb-1" aria-hidden="true" />
+                Cargando banco aprobado…
               </div>
             ) : availableQuestions.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-600 border border-dashed rounded-2xl">
-                No hay preguntas aprobadas en este curso. Visita el Banco de Preguntas para aprobar borradores.
+              <div className="p-6 text-center text-xs text-slate-600 border border-dashed rounded-2xl bg-white">
+                No hay preguntas aprobadas en este curso. Visita Preguntas para aprobar borradores.
+              </div>
+            ) : filteredBankQuestions.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-600 border border-dashed rounded-2xl bg-white">
+                Ninguna pregunta coincide con los filtros actuales.
               </div>
             ) : (
-              <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
-                {availableQuestions.map((q) => {
+              <div className="space-y-2 max-h-60 overflow-y-auto pr-1 overscroll-contain">
+                {filteredBankQuestions.map((q) => {
                   const isChecked = selectedQuestionIds.includes(q.id);
+                  const diffMeta = getDifficultyMeta(q.difficulty);
                   return (
-                    <div
+                    <label
                       key={q.id}
-                      onClick={() => toggleQuestionSelection(q.id)}
-                      className={`p-3.5 rounded-2xl border text-xs cursor-pointer transition-all flex items-start gap-3 ${
+                      className={`p-3 rounded-2xl border text-xs cursor-pointer transition-[border-color,background-color] duration-150 flex items-start gap-3 ${
                         isChecked
-                          ? "border-teal-600 bg-teal-50/40 ring-1 ring-teal-600"
+                          ? "border-[#0A635F] bg-teal-50/50 ring-1 ring-[#0A635F]/30"
                           : "border-slate-200 hover:border-slate-300 bg-white"
                       }`}
                     >
                       <input
                         type="checkbox"
                         checked={isChecked}
-                        onChange={() => {}}
-                        className="mt-1 h-4 w-4 rounded text-teal-600 focus:ring-teal-500 border-slate-300"
+                        onChange={() => toggleQuestionSelection(q.id)}
+                        className="mt-1 h-4 w-4 rounded accent-[#0A635F] focus:ring-teal-500 border-slate-300 shrink-0"
                       />
-                      <div className="flex-1 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <Badge variant="outline" className="text-[10px] bg-teal-50 text-teal-800 border-teal-200">
+                      <div className="flex-1 space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Badge variant="lavender" className="text-[10px] normal-case tracking-normal font-semibold">
                             {q.knowledge_component_name}
                           </Badge>
-                          <span className="text-[10px] text-slate-600 font-medium">
-                            Dificultad: {q.difficulty.toFixed(2)}
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${diffMeta.badgeClassName}`}
+                          >
+                            {diffMeta.label} · {q.difficulty.toFixed(2)}
                           </span>
                         </div>
-                        <p className="font-semibold text-slate-900 leading-snug">{q.question_text}</p>
+                        <p className="font-semibold text-slate-900 leading-snug">
+                          {q.question_text}
+                        </p>
                       </div>
-                    </div>
+                    </label>
                   );
                 })}
               </div>
@@ -954,17 +1283,36 @@ function CreateActivityModal({
         </form>
 
         {/* Modal Footer */}
-        <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-3">
-          <Button variant="outline" onClick={onClose} className="rounded-xl text-xs">
+        <div className="px-6 py-4 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2.5">
+          <Button
+            type="button"
+            variant="outline"
+            disabled={isSubmitting}
+            onClick={onClose}
+            className="rounded-xl text-xs min-h-[40px]"
+          >
             Cancelar
           </Button>
           <Button
             type="button"
-            onClick={handleSubmit}
+            variant="outline"
+            onClick={() => void submitActivity(false)}
             disabled={isSubmitting}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold px-5"
+            className="rounded-xl text-xs font-semibold border-slate-300 text-slate-800 hover:bg-slate-100 min-h-[40px]"
           >
-            {isSubmitting ? "Guardando..." : "Guardar en borrador"}
+            {submitMode === "draft" ? "Guardando…" : "Guardar borrador"}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => void submitActivity(true)}
+            disabled={isSubmitting}
+            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold px-5 min-h-[40px] shadow-xs"
+          >
+            {submitMode === "publish"
+              ? "Publicando…"
+              : isEditMode
+                ? "Guardar y publicar"
+                : "Crear y publicar"}
           </Button>
         </div>
     </AccessibleModal>
@@ -1252,5 +1600,21 @@ function ActivityResultsModal({
           </Button>
         </div>
     </AccessibleModal>
+  );
+}
+
+export default function TeacherActivitiesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-6 pb-12 animate-pulse">
+          <div className="h-14 bg-slate-100 rounded-2xl" />
+          <div className="h-10 w-56 bg-slate-100 rounded-xl" />
+          <div className="h-64 bg-slate-100 rounded-3xl" />
+        </div>
+      }
+    >
+      <TeacherActivitiesWorkspace />
+    </Suspense>
   );
 }

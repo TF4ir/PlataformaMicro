@@ -1,65 +1,253 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
-  Sparkles,
-  Search,
-  Filter,
-  CheckCircle2,
-  Clock,
-  Layers,
-  FileQuestion,
-  BookOpen,
-  Check,
   AlertCircle,
-  RotateCw,
-  Plus,
-  Trash2,
+  Ban,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
   ExternalLink,
-  Info,
-  Folder,
-  FolderKanban,
-  HelpCircle,
+  FileQuestion,
+  FileText,
+  Layers,
+  Plus,
+  RotateCw,
+  Search,
+  Sparkles,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   contentGenerationApi,
-  ContentGenerationJob,
-  QuestionDraftItem,
-  CanonicalQuestionItem,
-  CourseItem,
-  KnowledgeComponentItem,
-  ManualQuestionCreateRequest,
-  ManualQuestionUpdateRequest,
-  UpdateDraftPayload,
+  type CanonicalQuestionItem,
+  type ContentGenerationJob,
+  type CourseItem,
+  type KnowledgeComponentItem,
+  type ManualQuestionCreateRequest,
+  type ManualQuestionUpdateRequest,
+  type QuestionDraftItem,
+  type UpdateDraftPayload,
 } from "@/lib/api/content-generation";
-import { MetricsCards } from "./components/MetricsCards";
-import { QuestionEditorModal } from "./components/QuestionEditorModal";
-import { GenerateQuestionsModal } from "./components/GenerateQuestionsModal";
-import { ManualQuestionModal } from "./components/ManualQuestionModal";
-import { RejectReasonDialog } from "./components/RejectReasonDialog";
+import { getTeacherCourses } from "@/lib/api/teacher";
 import {
   getTabElementIds,
   resolveTabKeyboardNavigation,
 } from "@/lib/a11y";
 import { TEACHER_QUESTIONS_TABS } from "@/lib/teacher-analytics";
+import {
+  buildTeacherFlowHref,
+  formatCitationMeta,
+  getDifficultyMeta,
+  partitionDraftsForReview,
+  readStoredTeacherCourseId,
+  writeStoredTeacherCourseId,
+} from "@/lib/teacher-flow";
+import { TeacherFlowStepper } from "@/components/teacher/teacher-flow-stepper";
+import { MetricsCards, type QuestionMetricFilter } from "./components/MetricsCards";
+import { QuestionEditorModal } from "./components/QuestionEditorModal";
+import { GenerateQuestionsModal } from "./components/GenerateQuestionsModal";
+import { ManualQuestionModal } from "./components/ManualQuestionModal";
+import { RejectReasonDialog } from "./components/RejectReasonDialog";
 
-export default function TeacherQuestionsPage() {
+type DraftFilterId = "pending" | "draft" | "edited" | "rejected";
+
+function EditorialCitationCard({
+  draft,
+  jobFilename,
+  onOpenContext,
+}: {
+  draft: QuestionDraftItem;
+  jobFilename?: string | null;
+  onOpenContext: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const citation = formatCitationMeta(draft.source_references, jobFilename);
+  if (!citation) return null;
+
+  return (
+    <div className="rounded-xl border border-slate-200/80 border-l-[3px] border-l-[#0D9488] bg-slate-50/90 px-3.5 py-2.5 space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="flex items-center gap-2 min-w-0">
+          <FileText
+            className="w-3.5 h-3.5 text-[#0D9488] flex-shrink-0"
+            aria-hidden="true"
+          />
+          <span
+            className="font-semibold text-slate-700 truncate max-w-[180px] sm:max-w-[260px]"
+            title={citation.filename}
+          >
+            {citation.filename}
+          </span>
+          <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-700 whitespace-nowrap">
+            {citation.locationLabel}
+          </span>
+          {citation.totalRefs > 1 && (
+            <span className="text-[10px] font-medium text-slate-500 whitespace-nowrap">
+              +{citation.totalRefs - 1} cita(s)
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenContext}
+          className="text-[11px] font-semibold text-[#0A635F] hover:text-[#0B2D34] hover:underline whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+        >
+          Ver contexto →
+        </button>
+      </div>
+
+      <blockquote
+        className={`font-serif italic text-xs text-slate-700 leading-relaxed ${
+          expanded ? "" : "line-clamp-2"
+        }`}
+      >
+        &ldquo;{citation.snippet}&rdquo;
+      </blockquote>
+
+      {citation.isLong && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="text-[11px] font-semibold text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+        >
+          {expanded ? "Ver menos" : "Leer más"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CompactDiscardedRow({
+  draft,
+  jobFilename,
+  onOpenEditor,
+}: {
+  draft: QuestionDraftItem;
+  jobFilename?: string | null;
+  onOpenEditor: (tab?: "preview" | "source") => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const shortReason = draft.rejection_reason?.trim() || "Sin motivo registrado";
+
+  return (
+    <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 overflow-hidden transition-colors duration-150">
+      <div className="px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2.5 min-h-[52px]">
+        <Badge
+          variant="outline"
+          className="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-bold uppercase shrink-0"
+        >
+          Descartada
+        </Badge>
+
+        <p
+          className="text-xs font-medium text-slate-600 line-clamp-1 flex-1 min-w-[140px]"
+          title={draft.question_text}
+        >
+          {draft.question_text}
+        </p>
+
+        <span
+          className="text-[11px] text-rose-700 bg-white border border-rose-200/80 px-2.5 py-0.5 rounded-full max-w-[220px] truncate shrink-0"
+          title={shortReason}
+        >
+          {shortReason}
+        </span>
+
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[36px] text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+        >
+          <span>{expanded ? "Ocultar" : "Ver detalle"}</span>
+          <ChevronDown
+            className={`w-3.5 h-3.5 nexo-chevron ${expanded ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+
+      {expanded && (
+        <div className="border-t border-slate-200/80 bg-white px-4 py-3.5 space-y-3 nexo-backdrop-enter">
+          <p className="text-xs font-semibold text-slate-800 leading-snug">
+            {draft.question_text}
+          </p>
+
+          {draft.options && draft.options.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {draft.options.map((opt, idx) => (
+                <div
+                  key={idx}
+                  className={`text-[11px] px-2.5 py-1.5 rounded-lg border flex items-center gap-2 ${
+                    opt.is_correct
+                      ? "bg-teal-50/60 border-teal-200 text-teal-900 font-medium"
+                      : "bg-slate-50 border-slate-100 text-slate-600"
+                  }`}
+                >
+                  <span className="font-mono text-[10px] font-bold text-slate-600">
+                    {String.fromCharCode(65 + idx)}.
+                  </span>
+                  <span className="truncate flex-1">{opt.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <EditorialCitationCard
+            draft={draft}
+            jobFilename={jobFilename}
+            onOpenContext={() => onOpenEditor("source")}
+          />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+            <p className="text-rose-700">
+              <strong>Motivo completo:</strong> {shortReason}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenEditor("preview")}
+              className="rounded-xl text-xs h-8 font-semibold"
+            >
+              Ver en editor
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function TeacherQuestionsWorkspace() {
+  const searchParams = useSearchParams();
+  const paramCourseId = searchParams.get("courseId");
+  const paramKcId = searchParams.get("kcId");
+
   // Navigation tabs: 'drafts' (cuarentena), 'bank' (canónico), 'jobs' (historial)
   const [activeTab, setActiveTab] = useState<"drafts" | "bank" | "jobs">("drafts");
 
   // Courses and KCs
   const [courses, setCourses] = useState<CourseItem[]>([]);
+  const [isLoadingCourses, setIsLoadingCourses] = useState<boolean>(true);
   const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [knowledgeComponents, setKnowledgeComponents] = useState<KnowledgeComponentItem[]>([]);
-  const [selectedKcFilter, setSelectedKcFilter] = useState<string>("all");
+  const [kcsByCourse, setKcsByCourse] = useState<Record<string, KnowledgeComponentItem[]>>({});
+  const kcsByCourseRef = useRef<Record<string, KnowledgeComponentItem[]>>({});
+  const [selectedKcFilter, setSelectedKcFilter] = useState<string>(paramKcId || "all");
 
-  // Search & Status filters
+  // Search & Status filters (default strictly to "pending"!)
   const [searchTerm, setSearchTerm] = useState<string>("");
-  const [draftStatusFilter, setDraftStatusFilter] = useState<string>("all");
+  const [draftStatusFilter, setDraftStatusFilter] = useState<DraftFilterId>("pending");
+  const [showDiscardedSection, setShowDiscardedSection] = useState<boolean>(false);
 
   // Data states
   const [jobs, setJobs] = useState<ContentGenerationJob[]>([]);
@@ -67,7 +255,10 @@ export default function TeacherQuestionsPage() {
   const [canonicalQuestions, setCanonicalQuestions] = useState<CanonicalQuestionItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [notification, setNotification] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [notification, setNotification] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   // Modals state
   const [isGenerateModalOpen, setIsGenerateModalOpen] = useState<boolean>(false);
@@ -75,45 +266,154 @@ export default function TeacherQuestionsPage() {
   const [editingCanonicalQuestion, setEditingCanonicalQuestion] =
     useState<CanonicalQuestionItem | null>(null);
   const [editingDraft, setEditingDraft] = useState<QuestionDraftItem | null>(null);
+  const [editorInitialRightTab, setEditorInitialRightTab] = useState<
+    "preview" | "source"
+  >("preview");
   const [rejectingDraftId, setRejectingDraftId] = useState<string | null>(null);
 
   // Batch selection in drafts
   const [selectedDraftIds, setSelectedDraftIds] = useState<Set<string>>(new Set());
 
-  // Show transient notification
   const showToast = (type: "success" | "error", message: string) => {
     setNotification({ type, message });
     setTimeout(() => setNotification(null), 4000);
   };
 
-  // 1. Initial Load: Courses
-  useEffect(() => {
-    async function loadCourses() {
-      try {
-        const courseList = await contentGenerationApi.getCourses();
-        setCourses(courseList);
-        if (courseList.length > 0) {
-          setSelectedCourseId(courseList[0].id);
-        }
-      } catch (err) {
-        console.error("Error loading courses:", err);
-      }
-    }
-    loadCourses();
-  }, []);
+  // 1. Initial Load: Courses (honoring ?courseId= then sessionStorage, with resilient fallback)
+  const loadCourses = useCallback(async () => {
+    setIsLoadingCourses(true);
+    try {
+      let courseList = await contentGenerationApi.getCourses();
+      const fallbackKcsMap: Record<string, KnowledgeComponentItem[]> = {};
 
-  // 2. Load Knowledge Components when course changes
+      if (courseList.length === 0) {
+        try {
+          const teacherCourses = await getTeacherCourses();
+          courseList = teacherCourses.map((c) => ({
+            id: c.course_id,
+            code: c.code,
+            name: c.name,
+            description: c.description ?? null,
+            is_active: c.is_active,
+          }));
+          for (const c of teacherCourses) {
+            fallbackKcsMap[c.course_id] = (c.units || []).flatMap((u) =>
+              (u.kcs || []).map((kc) => ({
+                id: kc.id,
+                name: kc.name,
+                description: null,
+                unit_id: u.id,
+                unit_title: u.title,
+                difficulty_prior: kc.difficulty_prior,
+              }))
+            );
+          }
+          if (Object.keys(fallbackKcsMap).length > 0) {
+            kcsByCourseRef.current = {
+              ...kcsByCourseRef.current,
+              ...fallbackKcsMap,
+            };
+            setKcsByCourse(kcsByCourseRef.current);
+          }
+        } catch (fallbackErr) {
+          console.error("Fallback loading teacher courses failed:", fallbackErr);
+        }
+      }
+
+      setCourses(courseList);
+      if (courseList.length > 0) {
+        const storedId = readStoredTeacherCourseId();
+        const preferred =
+          (paramCourseId && courseList.some((c) => c.id === paramCourseId)
+            ? paramCourseId
+            : null) ||
+          (storedId && courseList.some((c) => c.id === storedId)
+            ? storedId
+            : null) ||
+          courseList[0].id;
+        setSelectedCourseId(preferred);
+        writeStoredTeacherCourseId(preferred);
+      }
+    } catch (err) {
+      console.error("Error loading courses:", err);
+    } finally {
+      setIsLoadingCourses(false);
+    }
+  }, [paramCourseId]);
+
+  useEffect(() => {
+    void loadCourses();
+  }, [loadCourses]);
+
+  // Keep KC filter synced with ?kcId=
+  useEffect(() => {
+    if (paramKcId) {
+      setSelectedKcFilter(paramKcId);
+    }
+  }, [paramKcId]);
+
+  // 2. Load Knowledge Components when course changes (with fallback to cached/Supabase KCs)
   useEffect(() => {
     if (!selectedCourseId) return;
+    writeStoredTeacherCourseId(selectedCourseId);
+    let active = true;
+
     async function loadKcs() {
       try {
-        const kcs = await contentGenerationApi.getCourseKnowledgeComponents(selectedCourseId);
+        let kcs = await contentGenerationApi.getCourseKnowledgeComponents(selectedCourseId);
+        if (!active) return;
+
+        if (kcs.length > 0) {
+          kcsByCourseRef.current = {
+            ...kcsByCourseRef.current,
+            [selectedCourseId]: kcs,
+          };
+          setKcsByCourse(kcsByCourseRef.current);
+        } else {
+          const cached = kcsByCourseRef.current[selectedCourseId];
+          if (cached && cached.length > 0) {
+            kcs = cached;
+          } else {
+            try {
+              const teacherCourses = await getTeacherCourses();
+              if (!active) return;
+              const nextMap: Record<string, KnowledgeComponentItem[]> = {
+                ...kcsByCourseRef.current,
+              };
+              for (const c of teacherCourses) {
+                nextMap[c.course_id] = (c.units || []).flatMap((u) =>
+                  (u.kcs || []).map((kc) => ({
+                    id: kc.id,
+                    name: kc.name,
+                    description: null,
+                    unit_id: u.id,
+                    unit_title: u.title,
+                    difficulty_prior: kc.difficulty_prior,
+                  }))
+                );
+              }
+              kcsByCourseRef.current = nextMap;
+              setKcsByCourse(nextMap);
+              kcs = nextMap[selectedCourseId] || [];
+            } catch (fallbackErr) {
+              console.error("Fallback loading course KCs failed:", fallbackErr);
+            }
+          }
+        }
+
+        if (!active) return;
         setKnowledgeComponents(kcs);
+        setSelectedKcFilter((prev) =>
+          prev !== "all" && kcs.some((k) => k.id === prev) ? prev : "all"
+        );
       } catch (err) {
         console.error("Error loading course KCs:", err);
       }
     }
-    loadKcs();
+    void loadKcs();
+    return () => {
+      active = false;
+    };
   }, [selectedCourseId]);
 
   // 3. Load Main Data: Jobs, Drafts, and Canonical Questions
@@ -122,13 +422,9 @@ export default function TeacherQuestionsPage() {
     else setIsRefreshing(true);
 
     try {
-      // A. Load Jobs
-      const jobList = await contentGenerationApi.getJobs(
-        selectedCourseId || undefined
-      );
+      const jobList = await contentGenerationApi.getJobs(selectedCourseId || undefined);
       setJobs(jobList);
 
-      // B. Load Drafts for all loaded jobs
       let allDrafts: QuestionDraftItem[] = [];
       for (const j of jobList) {
         try {
@@ -140,7 +436,6 @@ export default function TeacherQuestionsPage() {
       }
       setDrafts(allDrafts);
 
-      // C. Load Canonical Published Questions
       const canon = await contentGenerationApi.getCanonicalQuestions(
         selectedCourseId || undefined
       );
@@ -154,7 +449,7 @@ export default function TeacherQuestionsPage() {
   }, [selectedCourseId]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   // 4. Polling for in-flight jobs
@@ -165,11 +460,21 @@ export default function TeacherQuestionsPage() {
     if (!hasActiveJobs) return;
 
     const interval = setInterval(() => {
-      loadData(true);
+      void loadData(true);
     }, 4000);
 
     return () => clearInterval(interval);
   }, [jobs, loadData]);
+
+  const jobFilenameById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const j of jobs) {
+      if (j.job_id && j.original_filename) {
+        map.set(j.job_id, j.original_filename);
+      }
+    }
+    return map;
+  }, [jobs]);
 
   // Handlers for Draft Operations
   const handleSaveDraft = async (draftId: string, payload: UpdateDraftPayload) => {
@@ -188,7 +493,7 @@ export default function TeacherQuestionsPage() {
 
   const handleUpdateCanonicalQuestion = async (
     questionId: string,
-    payload: ManualQuestionUpdateRequest,
+    payload: ManualQuestionUpdateRequest
   ) => {
     await contentGenerationApi.updateCanonicalQuestion(questionId, payload);
     showToast("success", "Pregunta del banco actualizada con éxito.");
@@ -197,11 +502,10 @@ export default function TeacherQuestionsPage() {
 
   const handleApproveDraft = async (draftId: string, kcId?: string) => {
     try {
-      const resp = await contentGenerationApi.approveDraft(draftId, {
+      await contentGenerationApi.approveDraft(draftId, {
         knowledge_component_id: kcId,
       });
       showToast("success", "Pregunta aprobada e incorporada al banco institucional.");
-      // Refresh to update stats and canonical questions
       await loadData(true);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Error al aprobar la pregunta.";
@@ -214,7 +518,6 @@ export default function TeacherQuestionsPage() {
     if (selectedDraftIds.size === 0) return;
     const ids = Array.from(selectedDraftIds);
 
-    // Group drafts by job_id
     const draftsByJob: Record<string, string[]> = {};
     for (const did of ids) {
       const d = drafts.find((item) => item.id === did);
@@ -244,6 +547,11 @@ export default function TeacherQuestionsPage() {
     try {
       const updated = await contentGenerationApi.rejectDraft(rejectingDraftId, reason);
       setDrafts((prev) => prev.map((d) => (d.id === rejectingDraftId ? updated : d)));
+      setSelectedDraftIds((prev) => {
+        const next = new Set(prev);
+        next.delete(rejectingDraftId);
+        return next;
+      });
       showToast("success", "Borrador de pregunta descartado.");
       await loadData(true);
     } catch (err: unknown) {
@@ -254,62 +562,125 @@ export default function TeacherQuestionsPage() {
     }
   };
 
-  // Drafts filtering
-  const filteredDrafts = drafts.filter((d) => {
-    const matchesSearch =
-      d.question_text.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      d.suggested_kc_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (d.explanation && d.explanation.toLowerCase().includes(searchTerm.toLowerCase()));
+  // Filtered and partitioned drafts
+  const selectedKcName =
+    selectedKcFilter !== "all"
+      ? knowledgeComponents.find((k) => k.id === selectedKcFilter)?.name || ""
+      : "";
 
-    const matchesStatus =
-      draftStatusFilter === "all" ||
-      d.status === draftStatusFilter ||
-      (draftStatusFilter === "pending" && (d.status === "draft" || d.status === "edited"));
+  const partitioned = useMemo(
+    () =>
+      partitionDraftsForReview(drafts, {
+        searchTerm,
+        kcId: selectedKcFilter,
+        kcName: selectedKcName,
+      }),
+    [drafts, searchTerm, selectedKcFilter, selectedKcName]
+  );
 
-    const matchesKc =
-      selectedKcFilter === "all" ||
-      d.knowledge_component_id === selectedKcFilter ||
-      d.suggested_kc_name.toLowerCase() ===
-        knowledgeComponents.find((k) => k.id === selectedKcFilter)?.name.toLowerCase();
-
-    return matchesSearch && matchesStatus && matchesKc;
-  });
+  const visibleDrafts =
+    draftStatusFilter === "draft"
+      ? partitioned.draftOnly
+      : draftStatusFilter === "edited"
+        ? partitioned.editedOnly
+        : draftStatusFilter === "rejected"
+          ? partitioned.rejected
+          : partitioned.pending;
 
   // Canonical bank filtering
-  const filteredCanonical = canonicalQuestions.filter((q) => {
-    const matchesSearch =
-      q.question_text.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      q.knowledge_component_name.toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredCanonical = useMemo(
+    () =>
+      canonicalQuestions.filter((q) => {
+        const query = searchTerm.trim().toLowerCase();
+        const matchesSearch =
+          !query ||
+          q.question_text.toLowerCase().includes(query) ||
+          q.knowledge_component_name.toLowerCase().includes(query);
+        const matchesKc =
+          selectedKcFilter === "all" || q.knowledge_component_id === selectedKcFilter;
+        return matchesSearch && matchesKc;
+      }),
+    [canonicalQuestions, searchTerm, selectedKcFilter]
+  );
 
-    const matchesKc = selectedKcFilter === "all" || q.knowledge_component_id === selectedKcFilter;
-    return matchesSearch && matchesKc;
-  });
-
-  // Calculate stats for MetricsCards
+  // Totals for MetricsCards (course-scoped)
   const canonicalCount = canonicalQuestions.length;
-  const pendingDraftsCount = drafts.filter((d) => d.status === "draft" || d.status === "edited").length;
-  const activeJobsCount = jobs.filter((j) => j.status === "queued" || j.status === "processing").length;
+  const pendingDraftsCount = drafts.filter(
+    (d) => d.status === "draft" || d.status === "edited"
+  ).length;
+  const activeJobsCount = jobs.filter(
+    (j) => j.status === "queued" || j.status === "processing"
+  ).length;
   const rejectedCount = drafts.filter((d) => d.status === "rejected").length;
+
+  const activeMetric: QuestionMetricFilter =
+    activeTab === "bank"
+      ? "bank"
+      : activeTab === "jobs"
+        ? "jobs"
+        : draftStatusFilter === "rejected"
+          ? "rejected"
+          : "pending";
+
+  const handleSelectMetric = (metric: QuestionMetricFilter) => {
+    if (metric === "bank") {
+      setActiveTab("bank");
+    } else if (metric === "jobs") {
+      setActiveTab("jobs");
+    } else if (metric === "rejected") {
+      setActiveTab("drafts");
+      setDraftStatusFilter("rejected");
+    } else {
+      setActiveTab("drafts");
+      setDraftStatusFilter("pending");
+    }
+  };
+
+  const openEditorForDraft = (
+    draft: QuestionDraftItem,
+    initialTab: "preview" | "source" = "preview"
+  ) => {
+    setEditorInitialRightTab(initialTab);
+    setEditingDraft(draft);
+  };
+
+  const activitiesHref = buildTeacherFlowHref("/teacher/activities", {
+    courseId: selectedCourseId,
+  });
 
   return (
     <div className="space-y-6 pb-16">
       {/* Toast Notification */}
       {notification && (
         <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold animate-in slide-in-from-bottom-2 ${
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-xl text-xs font-semibold nexo-toast-enter ${
             notification.type === "success"
               ? "bg-emerald-800 text-white"
               : "bg-rose-800 text-white"
           }`}
         >
           {notification.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-300" />
+            <CheckCircle2 className="w-4 h-4 text-emerald-300" aria-hidden="true" />
           ) : (
-            <AlertCircle className="w-4 h-4 text-rose-300" />
+            <AlertCircle className="w-4 h-4 text-rose-300" aria-hidden="true" />
           )}
           <span>{notification.message}</span>
         </div>
       )}
+
+      {/* 4-Step Authoring Flow Stepper */}
+      <TeacherFlowStepper
+        activeStep="questions"
+        courseId={selectedCourseId}
+        stepBadges={{
+          questions:
+            pendingDraftsCount > 0
+              ? `${canonicalCount} aprob. · ${pendingDraftsCount} por revisar`
+              : `${canonicalCount} aprobadas`,
+        }}
+      />
 
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -318,9 +689,9 @@ export default function TeacherQuestionsPage() {
             Preguntas
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5 flex flex-wrap items-center gap-1.5">
-            <span>Genera o crea → Aprueba → Úsalas en</span>
+            <span>Revisa borradores, apruébalos y ármalos en</span>
             <Link
-              href="/teacher/activities"
+              href={activitiesHref}
               className="font-semibold text-[#0A635F] hover:underline"
             >
               Cuestionarios →
@@ -333,12 +704,15 @@ export default function TeacherQuestionsPage() {
             type="button"
             variant="ghost"
             size="sm"
-            onClick={() => loadData(true)}
+            onClick={() => void loadData(true)}
             disabled={isRefreshing}
             className="rounded-xl h-10 px-3 text-xs text-slate-600 hover:bg-slate-100"
             title="Recargar datos"
           >
-            <RotateCw className={`w-3.5 h-3.5 mr-1.5 ${isRefreshing ? "animate-spin" : ""}`} />
+            <RotateCw
+              className={`w-3.5 h-3.5 mr-1.5 ${isRefreshing ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
             Actualizar
           </Button>
 
@@ -347,131 +721,86 @@ export default function TeacherQuestionsPage() {
             variant="outline"
             size="sm"
             onClick={() => {
-            setEditingCanonicalQuestion(null);
-            setIsManualModalOpen(true);
+              setEditingCanonicalQuestion(null);
+              setIsManualModalOpen(true);
             }}
             className="rounded-xl h-10 px-3.5 text-xs border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold gap-1.5"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
             Crear pregunta manual
           </Button>
 
-          <Button
+          <button
             type="button"
-            size="sm"
             onClick={() => setIsGenerateModalOpen(true)}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl h-10 px-4 text-xs gap-2 shadow-xs transition-all"
+            className="group nexo-ai-btn inline-flex items-center justify-center gap-2 rounded-xl h-10 px-4 text-xs font-bold text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] focus-visible:ring-offset-2"
           >
-            <Sparkles className="w-4 h-4" />
-            Generar con IA (PDF/PPTX)
-          </Button>
+            <Sparkles
+              className="w-4 h-4 text-[#69D7C9] transition-transform duration-200 ease-nexo-out group-hover:rotate-12 group-hover:scale-110"
+              aria-hidden="true"
+            />
+            <span>Generar con IA</span>
+            <span className="hidden sm:inline-flex items-center rounded-md bg-white/15 border border-white/20 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-teal-50">
+              PDF · PPTX
+            </span>
+          </button>
         </div>
       </div>
 
-      {/* Metrics Cards */}
+      {/* Interactive Metrics Cards (single source of quick status filtering) */}
       <MetricsCards
         canonicalCount={canonicalCount}
         pendingDraftsCount={pendingDraftsCount}
         activeJobsCount={activeJobsCount}
         rejectedCount={rejectedCount}
+        activeMetric={activeMetric}
+        onSelectMetric={handleSelectMetric}
       />
 
-      {/* Subject Folders Grid (Captura 16: Banco de preguntas - Carpetas por asignatura) */}
-      {courses.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between text-xs text-slate-500">
-            <span className="font-bold uppercase tracking-wider text-[11px] text-slate-700">
-              Carpetas por Asignatura (Banco de Preguntas)
-            </span>
-            <span>{courses.length} cursos asignados</span>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {courses.map((course) => {
-              const isSelected = course.id === selectedCourseId;
-              const courseJobs = jobs.filter((j) => j.course_id === course.id);
-              const courseDrafts = drafts.filter((d) => {
-                const j = jobs.find((job) => job.job_id === d.generation_job_id);
-                return j?.course_id === course.id;
-              });
-
-              return (
-                <button
-                  key={course.id}
-                  type="button"
-                  onClick={() => setSelectedCourseId(course.id)}
-                  className={`p-3.5 rounded-2xl border text-left transition-all ${
-                    isSelected
-                      ? "bg-teal-50/60 border-teal-500 ring-2 ring-teal-500/20 shadow-xs"
-                      : "bg-white border-slate-200/90 hover:border-slate-300 shadow-2xs hover:shadow-xs"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold ${
-                        isSelected
-                          ? "bg-teal-600 text-white"
-                          : "bg-slate-100 text-slate-600"
-                      }`}
-                    >
-                      <Folder className="w-4 h-4" />
-                    </div>
-                    {isSelected && (
-                      <span className="text-[10px] font-bold text-teal-700 bg-teal-100 px-2 py-0.5 rounded-full">
-                        Activo
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-2.5 space-y-0.5">
-                    <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                      {course.name}
-                    </h4>
-                    <p className="text-[11px] text-slate-500 font-mono">
-                      {course.code}
-                    </p>
-                    <p className="text-[10px] text-slate-600 pt-1">
-                      {courseJobs.length} materiales • {courseDrafts.length} borradores
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Course & KC Filter Row */}
-      <div className="flex flex-col sm:flex-row items-center gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
+      {/* Single Clean Filter Row (no duplicate subject folder grid) */}
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
         <div className="relative flex-1 w-full">
-          <Search className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search
+            className="w-4 h-4 text-slate-600 absolute left-3.5 top-1/2 -translate-y-1/2"
+            aria-hidden="true"
+          />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar por enunciado, concepto o justificación pedagógica..."
-            className="w-full h-10 pl-10 pr-4 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 transition-all text-slate-800"
+            aria-label="Buscar preguntas por enunciado, tema o justificación"
+            placeholder="Buscar por enunciado, tema o justificación…"
+            className="w-full h-10 pl-10 pr-4 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 transition-[background-color,border-color,box-shadow] duration-150 text-slate-800"
           />
         </div>
 
-        {/* Course selector */}
         <select
+          aria-label="Seleccionar curso"
           value={selectedCourseId}
+          disabled={isLoadingCourses}
           onChange={(e) => setSelectedCourseId(e.target.value)}
-          className="h-10 px-3 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/30 w-full sm:w-auto min-w-[160px]"
+          className="h-10 px-3 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/30 w-full sm:w-auto min-w-[170px] disabled:opacity-60"
         >
-          {courses.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name} ({c.code})
+          {courses.length === 0 ? (
+            <option value="">
+              {isLoadingCourses ? "Cargando cursos..." : "Sin cursos asignados"}
             </option>
-          ))}
+          ) : (
+            courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name} ({c.code})
+              </option>
+            ))
+          )}
         </select>
 
-        {/* KC selector */}
         <select
+          aria-label="Filtrar por tema"
           value={selectedKcFilter}
           onChange={(e) => setSelectedKcFilter(e.target.value)}
           className="h-10 px-3 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/30 w-full sm:w-auto min-w-[180px]"
         >
-          <option value="all">Todos los conceptos (KC)</option>
+          <option value="all">Todos los temas (KC)</option>
           {knowledgeComponents.map((kc) => (
             <option key={kc.id} value={kc.id}>
               {kc.name}
@@ -485,7 +814,7 @@ export default function TeacherQuestionsPage() {
         <div
           role="tablist"
           aria-label="Flujo de gestión de preguntas"
-          className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 overflow-x-auto"
+          className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/80 p-1 overflow-x-auto max-w-full"
         >
           <button
             id={getTabElementIds("teacher-questions", "drafts").tabDomId}
@@ -504,10 +833,12 @@ export default function TeacherQuestionsPage() {
               if (shouldPreventDefault) e.preventDefault();
               if (nextTabId) {
                 setActiveTab(nextTabId);
-                document.getElementById(getTabElementIds("teacher-questions", nextTabId).tabDomId)?.focus();
+                document
+                  .getElementById(getTabElementIds("teacher-questions", nextTabId).tabDomId)
+                  ?.focus();
               }
             }}
-            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-2 min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] duration-150 flex items-center gap-2 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
               activeTab === "drafts"
                 ? "bg-white text-[#0A635F] shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
@@ -516,7 +847,7 @@ export default function TeacherQuestionsPage() {
             <Clock className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Borradores por revisar</span>
             {pendingDraftsCount > 0 && (
-              <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full font-bold">
+              <span className="text-[10px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded-full font-bold tabular-nums">
                 {pendingDraftsCount}
               </span>
             )}
@@ -539,10 +870,12 @@ export default function TeacherQuestionsPage() {
               if (shouldPreventDefault) e.preventDefault();
               if (nextTabId) {
                 setActiveTab(nextTabId);
-                document.getElementById(getTabElementIds("teacher-questions", nextTabId).tabDomId)?.focus();
+                document
+                  .getElementById(getTabElementIds("teacher-questions", nextTabId).tabDomId)
+                  ?.focus();
               }
             }}
-            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-2 min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] duration-150 flex items-center gap-2 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
               activeTab === "bank"
                 ? "bg-white text-[#0A635F] shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
@@ -550,7 +883,7 @@ export default function TeacherQuestionsPage() {
           >
             <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Banco aprobado</span>
-            <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold">
+            <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded-full font-bold tabular-nums">
               {canonicalCount}
             </span>
           </button>
@@ -572,10 +905,12 @@ export default function TeacherQuestionsPage() {
               if (shouldPreventDefault) e.preventDefault();
               if (nextTabId) {
                 setActiveTab(nextTabId);
-                document.getElementById(getTabElementIds("teacher-questions", nextTabId).tabDomId)?.focus();
+                document
+                  .getElementById(getTabElementIds("teacher-questions", nextTabId).tabDomId)
+                  ?.focus();
               }
             }}
-            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-2 min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] duration-150 flex items-center gap-2 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
               activeTab === "jobs"
                 ? "bg-white text-[#0A635F] shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
@@ -584,28 +919,29 @@ export default function TeacherQuestionsPage() {
             <Layers className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Historial de trabajos</span>
             {activeJobsCount > 0 && (
-              <span className="text-[10px] bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded-full font-bold animate-pulse">
+              <span className="text-[10px] bg-teal-100 text-teal-800 px-1.5 py-0.5 rounded-full font-bold animate-pulse tabular-nums">
                 {activeJobsCount} activos
               </span>
             )}
           </button>
         </div>
 
-        {/* Tab-specific actions (e.g. batch approve) */}
+        {/* Batch approve action */}
         {activeTab === "drafts" && selectedDraftIds.size > 0 && (
           <Button
+            type="button"
             size="sm"
             onClick={handleBatchApprove}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white text-xs font-semibold rounded-xl gap-1.5 shadow-xs mb-1"
+            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white text-xs font-semibold rounded-xl gap-1.5 shadow-xs mb-1 min-h-[38px]"
           >
-            <Check className="w-3.5 h-3.5" />
+            <Check className="w-3.5 h-3.5" aria-hidden="true" />
             Aprobar seleccionadas ({selectedDraftIds.size})
           </Button>
         )}
       </div>
 
       {/* =========================================================================
-          TAB 1: BORRADORES POR REVISAR (Quarantine)
+          TAB 1: BORRADORES POR REVISAR (Default: only pending; discarded compact)
          ========================================================================= */}
       {activeTab === "drafts" && (
         <div
@@ -615,128 +951,158 @@ export default function TeacherQuestionsPage() {
           tabIndex={0}
           className="space-y-4 focus:outline-none"
         >
-          {/* Status filter pills */}
-          <div className="flex items-center gap-2 text-xs">
+          {/* Wrapping status filter pills with live counts */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-slate-600 font-semibold text-[11px] uppercase mr-1">
               Estado:
             </span>
-            {[
-              { id: "all", label: "Todos los borradores" },
-              { id: "pending", label: "Pendientes (Borrador + Editado)" },
-              { id: "draft", label: "Solo Borrador IA" },
-              { id: "edited", label: "Solo Editados" },
-              { id: "rejected", label: "Descartados" },
-            ].map((st) => (
-              <button
-                type="button"
-                key={st.id}
-                onClick={() => setDraftStatusFilter(st.id)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
-                  draftStatusFilter === st.id
-                    ? "bg-slate-900 text-white border-slate-900"
-                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-                }`}
-              >
-                {st.label}
-              </button>
-            ))}
+            {(
+              [
+                { id: "pending", label: "Por revisar", count: partitioned.pending.length },
+                { id: "draft", label: "Borrador IA", count: partitioned.draftOnly.length },
+                { id: "edited", label: "Editadas", count: partitioned.editedOnly.length },
+                { id: "rejected", label: "Descartadas", count: partitioned.rejected.length },
+              ] as const
+            ).map((st) => {
+              const isSelected = draftStatusFilter === st.id;
+              return (
+                <button
+                  type="button"
+                  key={st.id}
+                  aria-pressed={isSelected}
+                  onClick={() => setDraftStatusFilter(st.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation border min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                    isSelected
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                  }`}
+                >
+                  <span>{st.label}</span>
+                  <span
+                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full tabular-nums ${
+                      isSelected ? "bg-white/20 text-white" : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {st.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Drafts Cards List */}
+          {/* Drafts List */}
           {isLoading ? (
             <div className="p-12 text-center text-slate-600 text-xs font-medium space-y-2">
-              <RotateCw className="w-6 h-6 animate-spin mx-auto text-teal-600" />
-              <p>Cargando borradores generados...</p>
+              <RotateCw className="w-6 h-6 animate-spin mx-auto text-teal-600" aria-hidden="true" />
+              <p>Cargando borradores generados…</p>
             </div>
-          ) : filteredDrafts.length === 0 ? (
+          ) : draftStatusFilter === "rejected" ? (
+            partitioned.rejected.length === 0 ? (
+              <div className="p-10 text-center bg-white border border-slate-200 rounded-2xl space-y-2">
+                <Ban className="w-7 h-7 text-slate-500 mx-auto" aria-hidden="true" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  No hay preguntas descartadas para este filtro
+                </h3>
+                <p className="text-xs text-slate-600 max-w-sm mx-auto">
+                  Las preguntas que descartes aparecerán aquí en formato compacto para consulta o auditoría.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <p className="text-xs text-slate-500 font-medium">
+                  Vista compacta de {partitioned.rejected.length} pregunta(s) descartada(s). Haz clic en &ldquo;Ver detalle&rdquo; para inspeccionar alternativas o citas.
+                </p>
+                {partitioned.rejected.map((d) => (
+                  <CompactDiscardedRow
+                    key={d.id}
+                    draft={d}
+                    jobFilename={jobFilenameById.get(d.generation_job_id)}
+                    onOpenEditor={(tab) => openEditorForDraft(d, tab ?? "preview")}
+                  />
+                ))}
+              </div>
+            )
+          ) : visibleDrafts.length === 0 ? (
             <div className="p-12 text-center bg-white border border-slate-200 rounded-2xl space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto">
-                <FileQuestion className="w-6 h-6" />
+                <FileQuestion className="w-6 h-6" aria-hidden="true" />
               </div>
               <h3 className="text-sm font-bold text-slate-900">
                 No hay borradores pendientes para el filtro actual
               </h3>
               <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                Sube una guía de clase o presentación PPTX con el botón &quot;+ Generar preguntas con IA&quot; para iniciar un nuevo lote.
+                Sube una guía de clase o presentación PPTX con el botón &ldquo;Generar con IA (PDF/PPTX)&rdquo; o crea una pregunta manual.
               </p>
-              <Button
-                size="sm"
+              <button
+                type="button"
                 onClick={() => setIsGenerateModalOpen(true)}
-                className="bg-[#0A635F] hover:bg-[#0B2D34] text-white text-xs font-semibold rounded-xl gap-1.5"
+                className="group nexo-ai-btn inline-flex items-center justify-center gap-2 rounded-xl h-10 px-4 text-xs font-bold text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] focus-visible:ring-offset-2"
               >
-                <Sparkles className="w-3.5 h-3.5" />
-                Generar nuevo lote
-              </Button>
+                <Sparkles
+                  className="w-3.5 h-3.5 text-[#69D7C9] transition-transform duration-200 ease-nexo-out group-hover:rotate-12 group-hover:scale-110"
+                  aria-hidden="true"
+                />
+                <span>Generar nuevo lote con IA</span>
+              </button>
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredDrafts.map((d) => {
+              {visibleDrafts.map((d) => {
                 const isSelected = selectedDraftIds.has(d.id);
-                const isTerminal = d.status === "approved" || d.status === "rejected";
+                const diffValue = d.difficulty || d.suggested_difficulty || 0.5;
+                const diffMeta = getDifficultyMeta(diffValue);
+                const jobFilename = jobFilenameById.get(d.generation_job_id);
 
                 return (
                   <Card
                     key={d.id}
-                    className={`rounded-2xl border p-5 bg-white shadow-2xs hover:shadow-xs transition-all ${
+                    className={`rounded-2xl border p-4 sm:p-5 bg-white shadow-2xs hover:shadow-xs transition-[border-color,box-shadow,background-color] duration-150 ${
                       isSelected
-                        ? "border-teal-500 ring-1 ring-teal-500/30 bg-teal-50/10"
+                        ? "border-teal-500 ring-1 ring-teal-500/30 bg-teal-50/15"
                         : "border-slate-200/80 hover:border-teal-300"
                     }`}
                   >
-                    <div className="flex items-start gap-4">
-                      {/* Checkbox for batch approval (only if non-terminal) */}
-                      {!isTerminal && (
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={(e) => {
-                            const newSet = new Set(selectedDraftIds);
-                            if (e.target.checked) newSet.add(d.id);
-                            else newSet.delete(d.id);
-                            setSelectedDraftIds(newSet);
-                          }}
-                          className="mt-1 w-4 h-4 rounded text-teal-600 focus:ring-teal-500 cursor-pointer"
-                        />
-                      )}
+                    <div className="flex flex-col md:flex-row md:items-start gap-3 md:gap-4">
+                      {/* Header row on mobile combines checkbox + tags */}
+                      <div className="flex-1 space-y-2.5 min-w-0">
+                        <div className="flex items-start gap-2.5">
+                          <label className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] -ml-2.5 -mt-2.5 -mb-2.5 cursor-pointer shrink-0">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              aria-label={`Seleccionar pregunta: ${d.question_text}`}
+                              onChange={(e) => {
+                                const newSet = new Set(selectedDraftIds);
+                                if (e.target.checked) newSet.add(d.id);
+                                else newSet.delete(d.id);
+                                setSelectedDraftIds(newSet);
+                              }}
+                              className="w-4 h-4 rounded accent-[#0A635F] focus:ring-teal-500 cursor-pointer"
+                            />
+                          </label>
 
-                      <div className="flex-1 space-y-2">
-                        {/* Tags row */}
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] font-bold uppercase ${
-                              d.status === "approved"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : d.status === "edited"
-                                ? "bg-blue-50 text-blue-700 border-blue-200"
-                                : d.status === "rejected"
-                                ? "bg-rose-50 text-rose-700 border-rose-200"
-                                : "bg-amber-50 text-amber-700 border-amber-200"
-                            }`}
-                          >
-                            {d.status === "draft"
-                              ? "Borrador IA"
-                              : d.status === "edited"
-                              ? "Editado por Docente"
-                              : d.status === "approved"
-                              ? "Aprobado"
-                              : "Descartado"}
-                          </Badge>
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5 min-w-0">
+                            <Badge
+                              variant="outline"
+                              className={`text-[10px] font-bold uppercase ${
+                                d.status === "edited"
+                                  ? "bg-sky-50 text-sky-800 border-sky-200"
+                                  : "bg-amber-50 text-amber-800 border-amber-200"
+                              }`}
+                            >
+                              {d.status === "edited" ? "Editada" : "Borrador IA"}
+                            </Badge>
 
-                          <Badge
-                            variant="outline"
-                            className="text-[10px] font-semibold text-teal-800 bg-teal-50 border-teal-200"
-                          >
-                            KC: {d.suggested_kc_name}
-                          </Badge>
+                            <Badge variant="lavender" className="text-[10px] normal-case tracking-normal font-semibold">
+                              Tema: {d.suggested_kc_name}
+                            </Badge>
 
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                            Dificultad: {(d.difficulty || d.suggested_difficulty || 0.5).toFixed(2)}
-                          </span>
-
-                          <span className="text-[11px] text-slate-600">
-                            Bloom: {d.bloom_taxonomy || d.suggested_bloom_level}
-                          </span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${diffMeta.badgeClassName}`}
+                            >
+                              {diffMeta.label} · {diffValue.toFixed(2)}
+                            </span>
+                          </div>
                         </div>
 
                         {/* Question Stem */}
@@ -744,92 +1110,120 @@ export default function TeacherQuestionsPage() {
                           {d.question_text}
                         </h3>
 
-                        {/* Options preview */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                        {/* Options preview: 1 col mobile, 2 cols tablet+ */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
                           {d.options &&
                             d.options.map((opt, oIdx) => (
                               <div
                                 key={oIdx}
-                                className={`text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-2 border ${
+                                className={`text-xs px-2.5 py-2 rounded-lg flex items-center gap-2 border ${
                                   opt.is_correct
                                     ? "bg-teal-50 text-teal-900 border-teal-200 font-medium"
                                     : "bg-slate-50 text-slate-600 border-slate-100"
                                 }`}
                               >
-                                <span className="font-mono text-[10px] font-bold text-slate-600">
+                                <span className="font-mono text-[10px] font-bold text-slate-600 shrink-0">
                                   {String.fromCharCode(65 + oIdx)}.
                                 </span>
                                 <span className="truncate flex-1">{opt.text}</span>
                                 {opt.is_correct && (
-                                  <Check className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                                  <Check
+                                    className="w-3.5 h-3.5 text-teal-700 shrink-0"
+                                    aria-hidden="true"
+                                  />
                                 )}
                               </div>
                             ))}
                         </div>
 
-                        {/* Document Source Verification Quote */}
-                        {d.source_references && d.source_references.length > 0 && (
-                          <div className="text-[11px] text-amber-900 bg-amber-50/70 border border-amber-200/60 rounded-lg p-2.5 flex items-start gap-2">
-                            <BookOpen className="w-3.5 h-3.5 text-amber-700 shrink-0 mt-0.5" />
-                            <div className="space-y-0.5">
-                              <span className="font-bold">
-                                {d.source_references[0].type === "page"
-                                  ? `Página ${d.source_references[0].index}: `
-                                  : `Diapositiva ${d.source_references[0].index}: `}
-                              </span>
-                              <span className="italic">
-                                &ldquo;{d.source_references[0].snippet}&rdquo;
-                              </span>
-                            </div>
-                          </div>
-                        )}
-
-                        {/* Rejection Reason (if rejected) */}
-                        {d.rejection_reason && (
-                          <p className="text-[11px] text-rose-700 bg-rose-50 p-2 rounded-lg border border-rose-200">
-                            <strong>Motivo de descarte:</strong> {d.rejection_reason}
-                          </p>
-                        )}
+                        {/* Refined Editorial Citation Card */}
+                        <EditorialCitationCard
+                          draft={d}
+                          jobFilename={jobFilename}
+                          onOpenContext={() => openEditorForDraft(d, "source")}
+                        />
                       </div>
 
-                      {/* Action buttons */}
-                      <div className="flex flex-col sm:flex-row items-center gap-2 shrink-0">
+                      {/* Mobile-friendly bottom action bar / desktop right rail */}
+                      <div className="grid grid-cols-[1fr_1fr_auto] gap-2 pt-3 border-t border-slate-100 md:border-t-0 md:pt-0 md:flex md:flex-col lg:flex-row md:items-center md:shrink-0">
                         <Button
+                          type="button"
                           variant="outline"
                           size="sm"
-                          onClick={() => setEditingDraft(d)}
-                          className="rounded-xl text-xs h-9 border-slate-200 hover:bg-slate-50 font-semibold"
+                          onClick={() => openEditorForDraft(d, "preview")}
+                          className="rounded-xl text-xs min-h-[44px] md:min-h-[38px] border-slate-200 hover:bg-slate-50 font-semibold"
                         >
                           Revisar / Editar
                         </Button>
 
-                        {!isTerminal && (
-                          <>
-                            <Button
-                              size="sm"
-                              onClick={() => handleApproveDraft(d.id, d.knowledge_component_id || undefined)}
-                              className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs h-9 font-semibold gap-1"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Aprobar
-                            </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() =>
+                            void handleApproveDraft(
+                              d.id,
+                              d.knowledge_component_id || undefined
+                            )
+                          }
+                          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px] md:min-h-[38px] font-semibold gap-1.5"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          Aprobar
+                        </Button>
 
-                            <button
-                              type="button"
-                              aria-label="Descartar borrador"
-                              onClick={() => setRejectingDraftId(d.id)}
-                              className="p-2 text-slate-600 hover:text-rose-600 transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
-                              title="Descartar borrador"
-                            >
-                              <Trash2 className="w-4 h-4" aria-hidden="true" />
-                            </button>
-                          </>
-                        )}
+                        <button
+                          type="button"
+                          aria-label="Descartar borrador"
+                          onClick={() => setRejectingDraftId(d.id)}
+                          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-[38px] text-slate-600 hover:text-rose-700 hover:bg-rose-50 transition-colors rounded-xl border border-slate-200 md:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] active:scale-[0.96] touch-manipulation"
+                          title="Descartar borrador"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
                       </div>
                     </div>
                   </Card>
                 );
               })}
+            </div>
+          )}
+
+          {/* Collapsible compact Discarded section at bottom when viewing pending */}
+          {draftStatusFilter !== "rejected" && partitioned.rejected.length > 0 && (
+            <div className="pt-3 border-t border-slate-200/80 space-y-2.5">
+              <button
+                type="button"
+                aria-expanded={showDiscardedSection}
+                onClick={() => setShowDiscardedSection((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-slate-100/80 px-4 min-h-[44px] text-xs font-semibold text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+              >
+                <span className="flex items-center gap-2">
+                  <Ban className="w-4 h-4 text-rose-600" aria-hidden="true" />
+                  <span>Descartadas ({partitioned.rejected.length})</span>
+                  <span className="hidden sm:inline text-[11px] font-normal text-slate-500">
+                    — Vista compacta para mantener limpia la revisión
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-slate-600 nexo-chevron ${
+                    showDiscardedSection ? "rotate-180" : ""
+                  }`}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showDiscardedSection && (
+                <div className="space-y-2 nexo-backdrop-enter">
+                  {partitioned.rejected.map((d) => (
+                    <CompactDiscardedRow
+                      key={d.id}
+                      draft={d}
+                      jobFilename={jobFilenameById.get(d.generation_job_id)}
+                      onOpenEditor={(tab) => openEditorForDraft(d, tab ?? "preview")}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -848,12 +1242,12 @@ export default function TeacherQuestionsPage() {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-slate-500">
-              Reactivos institucionales listos para usarse al armar cuestionarios en{" "}
+              Preguntas aprobadas listas para armar cuestionarios en{" "}
               <Link
-                href="/teacher/activities"
+                href={activitiesHref}
                 className="font-semibold text-teal-700 underline hover:text-teal-900"
               >
-                Actividades y Cuestionarios
+                Cuestionarios
               </Link>
               .
             </p>
@@ -863,14 +1257,14 @@ export default function TeacherQuestionsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                setEditingCanonicalQuestion(null);
-                setIsManualModalOpen(true);
+                  setEditingCanonicalQuestion(null);
+                  setIsManualModalOpen(true);
                 }}
-                className="rounded-xl text-xs h-8 font-semibold border-teal-200 text-teal-800 hover:bg-teal-50"
+                className="rounded-xl text-xs h-9 font-semibold border-teal-200 text-teal-800 hover:bg-teal-50"
               >
                 Crear pregunta manual
               </Button>
-              <span className="text-xs font-bold text-slate-700">
+              <span className="text-xs font-bold text-slate-700 tabular-nums">
                 {filteredCanonical.length} preguntas en el banco
               </span>
             </div>
@@ -878,102 +1272,108 @@ export default function TeacherQuestionsPage() {
 
           {isLoading ? (
             <div className="p-12 text-center text-slate-600 text-xs">
-              <RotateCw className="w-6 h-6 animate-spin mx-auto text-teal-600 mb-2" />
-              Cargando banco canónico...
+              <RotateCw className="w-6 h-6 animate-spin mx-auto text-teal-600 mb-2" aria-hidden="true" />
+              Cargando banco aprobado…
             </div>
           ) : filteredCanonical.length === 0 ? (
             <div className="p-12 text-center bg-white border border-slate-200 rounded-2xl space-y-2">
-              <CheckCircle2 className="w-8 h-8 text-slate-300 mx-auto" />
+              <CheckCircle2 className="w-8 h-8 text-slate-500 mx-auto" aria-hidden="true" />
               <h4 className="text-sm font-bold text-slate-800">
                 Aún no hay preguntas aprobadas en este curso
               </h4>
               <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                Revisa los borradores generados en la pestaña &quot;Borradores por revisar&quot; y apruébalos para incorporarlos aquí.
+                Revisa los borradores en la pestaña &ldquo;Borradores por revisar&rdquo; y apruébalos para incorporarlos aquí.
               </p>
             </div>
           ) : (
             <div className="space-y-3">
-              {filteredCanonical.map((q) => (
-                <Card
-                  key={q.id}
-                  className="rounded-2xl border border-slate-200/80 p-5 bg-white shadow-2xs hover:shadow-xs transition-all space-y-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className="text-[10px] font-semibold text-teal-800 bg-teal-50 border-teal-200"
-                      >
-                        KC: {q.knowledge_component_name}
-                      </Badge>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                        Dificultad: {q.difficulty.toFixed(2)}
-                      </span>
-                      <span className="text-[11px] text-slate-600">
-                        {new Date(q.created_at).toLocaleDateString()}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {q.source_draft_id ? (
-                        <span className="text-[10px] font-mono text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                          Origen: borrador IA aprobado
-                        </span>
-                      ) : (
-                        <span className="text-[10px] font-mono text-teal-700 bg-teal-50 px-2 py-0.5 rounded border border-teal-200">
-                          Autoría docente
-                        </span>
-                      )}
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                        setEditingCanonicalQuestion(q);
-                        setIsManualModalOpen(true);
-                        }}
-                        className="h-7 px-2.5 rounded-lg text-[11px] font-semibold border-slate-200 hover:bg-slate-50"
-                      >
-                        Editar
-                      </Button>
-                    </div>
-                  </div>
-
-                  <h3 className="text-sm font-bold text-slate-900 leading-snug">
-                    {q.question_text}
-                  </h3>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {q.options &&
-                      q.options.map((opt, i) => (
-                        <div
-                          key={opt.id}
-                          className={`text-xs px-3 py-2 rounded-lg flex items-center justify-between border ${
-                            opt.is_correct
-                              ? "bg-teal-50 text-teal-900 border-teal-200 font-semibold"
-                              : "bg-slate-50 text-slate-600 border-slate-100"
-                          }`}
+              {filteredCanonical.map((q) => {
+                const diffMeta = getDifficultyMeta(q.difficulty);
+                return (
+                  <Card
+                    key={q.id}
+                    className="rounded-2xl border border-slate-200/80 p-4 sm:p-5 bg-white shadow-2xs hover:shadow-xs transition-[border-color,box-shadow] duration-150 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="lavender" className="text-[10px] normal-case tracking-normal font-semibold">
+                          Tema: {q.knowledge_component_name}
+                        </Badge>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${diffMeta.badgeClassName}`}
                         >
-                          <div className="flex items-center gap-2 truncate">
-                            <span className="font-mono text-[10px] text-slate-600">
-                              {String.fromCharCode(65 + i)}.
-                            </span>
-                            <span className="truncate">{opt.option_text}</span>
-                          </div>
-                          {opt.is_correct && (
-                            <Check className="w-3.5 h-3.5 text-teal-600 shrink-0 ml-1" />
-                          )}
-                        </div>
-                      ))}
-                  </div>
+                          {diffMeta.label} · {q.difficulty.toFixed(2)}
+                        </span>
+                        <span className="text-[11px] text-slate-500">
+                          {new Intl.DateTimeFormat("es-PE", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          }).format(new Date(q.created_at))}
+                        </span>
+                      </div>
 
-                  {q.explanation && (
-                    <p className="text-[11px] text-slate-500 bg-slate-50/80 p-2.5 rounded-lg border border-slate-100">
-                      <strong>Fundamento formativo:</strong> {q.explanation}
-                    </p>
-                  )}
-                </Card>
-              ))}
+                      <div className="flex items-center gap-2">
+                        {q.source_draft_id ? (
+                          <span className="text-[10px] font-medium text-slate-600 bg-slate-50 px-2 py-0.5 rounded-full border border-slate-200">
+                            Origen: borrador IA
+                          </span>
+                        ) : (
+                          <span className="text-[10px] font-medium text-teal-800 bg-teal-50 px-2 py-0.5 rounded-full border border-teal-200">
+                            Autoría docente
+                          </span>
+                        )}
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setEditingCanonicalQuestion(q);
+                            setIsManualModalOpen(true);
+                          }}
+                          className="h-8 px-3 rounded-lg text-xs font-semibold border-slate-200 hover:bg-slate-50"
+                        >
+                          Editar
+                        </Button>
+                      </div>
+                    </div>
+
+                    <h3 className="text-sm font-bold text-slate-900 leading-snug">
+                      {q.question_text}
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {q.options &&
+                        q.options.map((opt, i) => (
+                          <div
+                            key={opt.id}
+                            className={`text-xs px-3 py-2 rounded-lg flex items-center justify-between border ${
+                              opt.is_correct
+                                ? "bg-teal-50 text-teal-900 border-teal-200 font-semibold"
+                                : "bg-slate-50 text-slate-600 border-slate-100"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 truncate">
+                              <span className="font-mono text-[10px] text-slate-600">
+                                {String.fromCharCode(65 + i)}.
+                              </span>
+                              <span className="truncate">{opt.option_text}</span>
+                            </div>
+                            {opt.is_correct && (
+                              <Check className="w-3.5 h-3.5 text-teal-600 shrink-0 ml-1" aria-hidden="true" />
+                            )}
+                          </div>
+                        ))}
+                    </div>
+
+                    {q.explanation && (
+                      <p className="text-[11px] text-slate-600 bg-slate-50/80 p-2.5 rounded-lg border border-slate-100">
+                        <strong>Fundamento formativo:</strong> {q.explanation}
+                      </p>
+                    )}
+                  </Card>
+                );
+              })}
             </div>
           )}
         </div>
@@ -992,21 +1392,21 @@ export default function TeacherQuestionsPage() {
         >
           <div className="flex items-center justify-between">
             <p className="text-xs text-slate-500">
-              Registro histórico y trazabilidad de los procesos de extracción y generación estructurada.
+              Registro histórico de materiales procesados para generar borradores.
             </p>
-            <span className="text-xs font-bold text-slate-700">
+            <span className="text-xs font-bold text-slate-700 tabular-nums">
               {jobs.length} trabajos registrados
             </span>
           </div>
 
           {jobs.length === 0 ? (
             <div className="p-12 text-center bg-white border border-slate-200 rounded-2xl space-y-2">
-              <Layers className="w-8 h-8 text-slate-300 mx-auto" />
+              <Layers className="w-8 h-8 text-slate-500 mx-auto" aria-hidden="true" />
               <h4 className="text-sm font-bold text-slate-800">
                 Aún no has generado trabajos de preguntas
               </h4>
               <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                Haz clic en &quot;+ Generar preguntas con IA&quot; para subir tu primer material de clase.
+                Haz clic en &ldquo;Generar con IA (PDF/PPTX)&rdquo; para procesar tu primer material de clase.
               </p>
             </div>
           ) : (
@@ -1014,79 +1414,88 @@ export default function TeacherQuestionsPage() {
               {jobs.map((j) => (
                 <Card
                   key={j.job_id}
-                  className="rounded-2xl border border-slate-200/80 p-5 bg-white shadow-2xs hover:shadow-xs transition-all"
+                  className="rounded-2xl border border-slate-200/80 p-4 sm:p-5 bg-white shadow-2xs hover:shadow-xs transition-[border-color,box-shadow] duration-150"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge
                           variant="outline"
                           className={`text-[10px] font-bold uppercase ${
                             j.status === "review_required"
-                              ? "bg-amber-50 text-amber-700 border-amber-200"
+                              ? "bg-amber-50 text-amber-800 border-amber-200"
                               : j.status === "processing"
-                              ? "bg-blue-50 text-blue-700 border-blue-200 animate-pulse"
-                              : j.status === "queued"
-                              ? "bg-slate-100 text-slate-700 border-slate-200"
-                              : j.status === "failed"
-                              ? "bg-rose-50 text-rose-700 border-rose-200"
-                              : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                ? "bg-sky-50 text-sky-800 border-sky-200 animate-pulse"
+                                : j.status === "queued"
+                                  ? "bg-slate-100 text-slate-700 border-slate-200"
+                                  : j.status === "failed"
+                                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                                    : "bg-emerald-50 text-emerald-700 border-emerald-200"
                           }`}
                         >
                           {j.status === "review_required"
-                            ? "Revisión Requerida"
+                            ? "Revisión requerida"
                             : j.status === "processing"
-                            ? "Procesando Pipeline..."
-                            : j.status === "queued"
-                            ? "En Cola"
-                            : j.status === "failed"
-                            ? "Fallido"
-                            : j.status}
+                              ? "Procesando…"
+                              : j.status === "queued"
+                                ? "En cola"
+                                : j.status === "failed"
+                                  ? "Fallido"
+                                  : j.status}
                         </Badge>
 
-                        <span className="font-mono text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+                        <span className="font-mono text-[11px] font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded truncate max-w-[260px]">
                           {j.original_filename}
                         </span>
 
-                        <span className="text-[11px] text-slate-600">
-                          {(j.file_size_bytes / 1024 / 1024).toFixed(2)} MB
+                        <span className="text-[11px] text-slate-500 tabular-nums">
+                          {(j.file_size_bytes / 1024 / 1024).toFixed(2)}&nbsp;MB
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-4 text-xs text-slate-500">
-                        <span>Proveedor: <strong className="text-slate-700">{j.provider} ({j.model_id})</strong></span>
-                        <span>•</span>
-                        <span>{new Date(j.created_at).toLocaleString()}</span>
+                      <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                        <span>
+                          Modelo:{" "}
+                          <strong className="text-slate-700">
+                            {j.provider} ({j.model_id})
+                          </strong>
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {new Intl.DateTimeFormat("es-PE", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          }).format(new Date(j.created_at))}
+                        </span>
                       </div>
 
                       {j.error_message && (
-                        <p className="text-xs text-rose-700 bg-rose-50 p-2 rounded-lg border border-rose-200">
+                        <p className="text-xs text-rose-700 bg-rose-50 p-2.5 rounded-lg border border-rose-200">
                           {j.error_message}
                         </p>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p className="text-xs font-bold text-slate-900">
+                    <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                      <div className="text-left sm:text-right">
+                        <p className="text-xs font-bold text-slate-900 tabular-nums">
                           {j.drafts_count} borradores
                         </p>
-                        <p className="text-[11px] text-slate-600">
-                          producidos
-                        </p>
+                        <p className="text-[11px] text-slate-500">producidos</p>
                       </div>
 
                       {j.status === "review_required" && (
                         <Button
+                          type="button"
                           size="sm"
                           onClick={() => {
-                          setActiveTab("drafts");
-                          setDraftStatusFilter("all");
+                            setActiveTab("drafts");
+                            setDraftStatusFilter("pending");
                           }}
-                          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs h-9 font-semibold gap-1.5"
+                          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[38px] font-semibold gap-1.5"
                         >
                           Ver borradores
-                          <ExternalLink className="w-3.5 h-3.5" />
+                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                         </Button>
                       )}
                     </div>
@@ -1100,24 +1509,28 @@ export default function TeacherQuestionsPage() {
 
       {/* Question Editor Modal (AI Drafts) */}
       <QuestionEditorModal
-        isOpen={!!editingDraft}
+        isOpen={Boolean(editingDraft)}
         onClose={() => setEditingDraft(null)}
         draft={editingDraft}
+        initialRightTab={editorInitialRightTab}
+        sourceFilename={
+          editingDraft ? jobFilenameById.get(editingDraft.generation_job_id) || null : null
+        }
         currentIndex={
           editingDraft
-            ? filteredDrafts.findIndex((d) => d.id === editingDraft.id)
+            ? visibleDrafts.findIndex((d) => d.id === editingDraft.id)
             : undefined
         }
-        totalDrafts={filteredDrafts.length}
+        totalDrafts={visibleDrafts.length}
         onNavigate={(direction) => {
           if (!editingDraft) return;
-          const idx = filteredDrafts.findIndex((d) => d.id === editingDraft.id);
+          const idx = visibleDrafts.findIndex((d) => d.id === editingDraft.id);
           if (idx === -1) return;
           const nextIdx =
             direction === "next"
-              ? Math.min(filteredDrafts.length - 1, idx + 1)
+              ? Math.min(visibleDrafts.length - 1, idx + 1)
               : Math.max(0, idx - 1);
-          setEditingDraft(filteredDrafts[nextIdx]);
+          setEditingDraft(visibleDrafts[nextIdx]);
         }}
         knowledgeComponents={knowledgeComponents}
         onSave={handleSaveDraft}
@@ -1148,11 +1561,17 @@ export default function TeacherQuestionsPage() {
         courses={courses}
         selectedCourseId={selectedCourseId}
         initialKnowledgeComponents={knowledgeComponents}
+        kcsByCourse={kcsByCourse}
+        initialKcId={selectedKcFilter !== "all" ? selectedKcFilter : undefined}
+        isLoadingCourses={isLoadingCourses}
+        onRetryCourses={() => void loadCourses()}
         onJobCreated={async (_newJobId, result) => {
           setActiveTab("drafts");
+          setDraftStatusFilter("pending");
           showToast(
             "success",
-            result?.message || "Borradores generados y listos en la pestaña 'Borradores por revisar'.",
+            result?.message ||
+              "Borradores generados y listos en la pestaña 'Borradores por revisar'."
           );
           await loadData(true);
         }}
@@ -1160,7 +1579,7 @@ export default function TeacherQuestionsPage() {
 
       {/* Reject Reason Dialog */}
       <RejectReasonDialog
-        isOpen={!!rejectingDraftId}
+        isOpen={Boolean(rejectingDraftId)}
         onClose={() => setRejectingDraftId(null)}
         onConfirm={handleRejectConfirm}
         questionStem={
@@ -1168,5 +1587,27 @@ export default function TeacherQuestionsPage() {
         }
       />
     </div>
+  );
+}
+
+export default function TeacherQuestionsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-6 pb-16 animate-pulse">
+          <div className="h-14 bg-slate-100 rounded-2xl" />
+          <div className="h-10 w-64 bg-slate-100 rounded-xl" />
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="h-20 bg-slate-100 rounded-2xl" />
+            <div className="h-20 bg-slate-100 rounded-2xl" />
+            <div className="h-20 bg-slate-100 rounded-2xl" />
+            <div className="h-20 bg-slate-100 rounded-2xl" />
+          </div>
+          <div className="h-44 bg-slate-100 rounded-2xl" />
+        </div>
+      }
+    >
+      <TeacherQuestionsWorkspace />
+    </Suspense>
   );
 }

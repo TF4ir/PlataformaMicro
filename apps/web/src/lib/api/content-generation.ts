@@ -3,6 +3,7 @@
  * Connects Next.js web application to FastAPI /api/v1/content-generation endpoints.
  */
 
+import { API_BASE_URL } from "./client";
 import type {
   InlineExtractionSummary,
   InlineGenerationJobResponse,
@@ -173,8 +174,6 @@ export interface CreateGenerationJobPayload {
   model_id?: string;
   target_question_count?: number;
 }
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 // Dynamic Auth & Headers helper for teacher operations
 async function getAuthHeaders(includeContentType: boolean = true): Promise<Record<string, string>> {

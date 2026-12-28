@@ -1,22 +1,20 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardCheck,
+  FileQuestion,
+  FileText,
+  GitBranch,
   Plus,
   Search,
-  ChevronDown,
-  Sparkles,
-  BookOpen,
-  Layers,
-  FileText,
-  Clock,
-  CheckCircle2,
-  AlertCircle,
-  Eye,
-  Send,
   Settings2,
-  GitBranch,
   Trash2,
   X,
 } from "lucide-react";
@@ -26,7 +24,7 @@ import { Badge } from "@/components/ui/badge";
 import { AccessibleModal } from "@/components/ui/modal";
 import {
   getTeacherCourses,
-  TeacherCourseDetail,
+  type TeacherCourseDetail,
 } from "@/lib/api/teacher";
 import {
   learningApi,
@@ -42,35 +40,35 @@ import {
   mapStudyConditionShortLabel,
 } from "@/lib/study-condition";
 import {
-  listMicrocontents,
-  createMicrocontent,
-  publishMicrocontent,
-  MicrocontentListItem,
-} from "@/lib/api/microcontents";
+  buildTeacherFlowHref,
+  getDifficultyMeta,
+  readStoredTeacherCourseId,
+  writeStoredTeacherCourseId,
+} from "@/lib/teacher-flow";
+import { TeacherFlowStepper } from "@/components/teacher/teacher-flow-stepper";
 
-export default function TeacherCoursesPage() {
-  const [activeTab, setActiveTab] = useState<"courses" | "microcontents">("courses");
+function TeacherCoursesWorkspace() {
+  const searchParams = useSearchParams();
+  const paramCourseId = searchParams.get("courseId");
+
   const [courses, setCourses] = useState<TeacherCourseDetail[]>([]);
-  const [microcontents, setMicrocontents] = useState<MicrocontentListItem[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCourseId, setSelectedCourseId] = useState<string>("all");
 
-  // Create Microcontent Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [newTitle, setNewTitle] = useState("");
-  const [selectedKCId, setSelectedKCId] = useState("");
-  const [newSummary, setNewSummary] = useState("");
-  const [newDurationMin, setNewDurationMin] = useState(3);
-  const [modalFeedback, setModalFeedback] = useState<string | null>(null);
-
-  // Pilot section config & KC relationships state
-  const [sectionsByCourse, setSectionsByCourse] = useState<Record<string, CourseSectionItem[]>>({});
-  const [kcRelsByCourse, setKcRelsByCourse] = useState<Record<string, KCRelationshipItem[]>>({});
-  const [editingSection, setEditingSection] = useState<CourseSectionItem | null>(null);
-  const [editStudyCondition, setEditStudyCondition] = useState<StudyConditionEnum>("experimental");
+  // Pilot section config & KC relationships state (collapsed inside advanced settings)
+  const [sectionsByCourse, setSectionsByCourse] = useState<
+    Record<string, CourseSectionItem[]>
+  >({});
+  const [kcRelsByCourse, setKcRelsByCourse] = useState<
+    Record<string, KCRelationshipItem[]>
+  >({});
+  const [editingSection, setEditingSection] = useState<CourseSectionItem | null>(
+    null
+  );
+  const [editStudyCondition, setEditStudyCondition] =
+    useState<StudyConditionEnum>("experimental");
   const [editPilotStart, setEditPilotStart] = useState("");
   const [editQuarantineStart, setEditQuarantineStart] = useState("");
   const [editQuarantineEnd, setEditQuarantineEnd] = useState("");
@@ -84,26 +82,33 @@ export default function TeacherCoursesPage() {
   const [relFeedback, setRelFeedback] = useState<string | null>(null);
   const [savingRel, setSavingRel] = useState(false);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const [crs, mcs] = await Promise.all([
-        getTeacherCourses(),
-        listMicrocontents().catch(() => []),
-      ]);
+      const crs = await getTeacherCourses();
       setCourses(crs);
-      setMicrocontents(mcs);
-      const firstUnits = crs[0]?.units ?? [];
-      const firstKcs = firstUnits[0]?.kcs ?? [];
-      if (firstKcs.length > 0) {
-        setSelectedKCId(firstKcs[0].id);
+
+      if (crs.length > 0) {
+        const stored = readStoredTeacherCourseId();
+        const preferred =
+          (paramCourseId && crs.some((c) => c.course_id === paramCourseId)
+            ? paramCourseId
+            : null) ||
+          (stored && crs.some((c) => c.course_id === stored) ? stored : null) ||
+          crs[0].course_id;
+        setSelectedCourseId((prev) =>
+          prev && crs.some((c) => c.course_id === prev) ? prev : preferred
+        );
+        writeStoredTeacherCourseId(preferred);
       }
 
       const secEntries = await Promise.all(
         crs.map(async (c) => {
-          const secs = await learningApi.getCourseSections(c.course_id).catch(() => []);
-          const rels = await learningApi.listKCRelationships(c.course_id).catch(() => []);
+          const [secs, rels] = await Promise.all([
+            learningApi.getCourseSections(c.course_id).catch(() => []),
+            learningApi.listKCRelationships(c.course_id).catch(() => []),
+          ]);
           return { courseId: c.course_id, secs, rels };
         })
       );
@@ -121,66 +126,17 @@ export default function TeacherCoursesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [paramCourseId]);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    void loadData();
+  }, [loadData]);
 
-  const handleCreateMicrocontent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim() || !selectedKCId) {
-      setModalFeedback("Por favor ingresa un título y selecciona un componente de conocimiento.");
-      return;
+  useEffect(() => {
+    if (selectedCourseId) {
+      writeStoredTeacherCourseId(selectedCourseId);
     }
-
-    try {
-      setCreating(true);
-      setModalFeedback(null);
-      const created = await createMicrocontent({
-        knowledge_component_id: selectedKCId,
-        title: newTitle.trim(),
-        content_type: "text_summary",
-        estimated_duration_seconds: newDurationMin * 60,
-        content_body: {
-          summary: newSummary.trim() || `Contenido de repaso para afianzar ${newTitle}`,
-          sections: [
-            {
-              id: 1,
-              navTitle: "Conceptos clave",
-              heading: newTitle.trim(),
-              tag: "Microlección",
-              lead: newSummary.trim() || "Revisa las nociones fundamentales de este tema.",
-              durationMinutes: newDurationMin,
-              keyTakeaways: [
-                { label: "Idea principal", text: "Concepto central a recordar para la evaluación." },
-              ],
-            },
-          ],
-        },
-        is_published: true,
-      });
-
-      setIsModalOpen(false);
-      setNewTitle("");
-      setNewSummary("");
-      await loadData();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Error al guardar microcontenido";
-      setModalFeedback(msg);
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const handlePublish = async (id: string) => {
-    try {
-      await publishMicrocontent(id);
-      await loadData();
-    } catch (err) {
-      console.error("Error publishing microcontent:", err);
-    }
-  };
+  }, [selectedCourseId]);
 
   const openSectionModal = (sec: CourseSectionItem) => {
     setEditingSection(sec);
@@ -213,7 +169,9 @@ export default function TeacherCoursesPage() {
       await loadData();
     } catch (err: unknown) {
       setSectionFeedback(
-        err instanceof Error ? err.message : "No se pudo guardar la configuración del piloto."
+        err instanceof Error
+          ? err.message
+          : "No se pudo guardar la configuración del piloto."
       );
     } finally {
       setSavingSection(false);
@@ -232,7 +190,7 @@ export default function TeacherCoursesPage() {
   const handleCreateKcRel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!relSourceId || !relTargetId || relSourceId === relTargetId) {
-      setRelFeedback("Selecciona dos conceptos distintos.");
+      setRelFeedback("Selecciona dos temas distintos.");
       return;
     }
     try {
@@ -263,32 +221,71 @@ export default function TeacherCoursesPage() {
     }
   };
 
-  // Flatten all available KCs for dropdowns
-  const allKCs = courses.flatMap((c) =>
-    (c.units ?? []).flatMap((u) =>
-      (u.kcs ?? []).map((kc) => ({
-        id: kc.id,
-        name: `${kc.name} (${c.name} - ${u.title})`,
-      }))
-    )
+  const activeCourse = useMemo(
+    () =>
+      courses.find((c) => c.course_id === selectedCourseId) || courses[0] || null,
+    [courses, selectedCourseId]
   );
 
-  const filteredCourses = courses.filter((c) => {
-    const matchesSearch =
-      c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.code.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
-  });
+  const readinessStats = useMemo(() => {
+    const allKcs = (activeCourse?.units ?? []).flatMap((u) => u.kcs ?? []);
+    const totalKcs = allKcs.length;
+    const withMicro = allKcs.filter(
+      (k) => (k.published_microcontents_count ?? k.microcontents_count ?? 0) > 0
+    ).length;
+    const totalQuestions = allKcs.reduce(
+      (acc, k) => acc + (k.questions_count ?? 0),
+      0
+    );
+    return {
+      totalKcs,
+      withMicro,
+      totalQuestions,
+      publishedActivities: activeCourse?.published_activities_count ?? 0,
+    };
+  }, [activeCourse]);
 
-  const filteredMicrocontents = microcontents.filter((m) => {
-    const matchesSearch =
-      m.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      m.knowledge_component_name.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesSearch;
+  const query = searchTerm.trim().toLowerCase();
+  const visibleUnits = useMemo(() => {
+    if (!activeCourse) return [];
+    const units = activeCourse.units ?? [];
+    if (!query) return units;
+    return units
+      .map((u) => ({
+        ...u,
+        kcs: (u.kcs ?? []).filter(
+          (k) =>
+            k.name.toLowerCase().includes(query) ||
+            u.title.toLowerCase().includes(query)
+        ),
+      }))
+      .filter((u) => u.kcs.length > 0 || u.title.toLowerCase().includes(query));
+  }, [activeCourse, query]);
+
+  const nextStepHref = buildTeacherFlowHref("/teacher/microcontents", {
+    courseId: activeCourse?.course_id,
   });
 
   return (
-    <div className="space-y-8 pb-12">
+    <div className="space-y-6 pb-12">
+      {/* 4-Step Authoring Flow Stepper */}
+      <TeacherFlowStepper
+        activeStep="courses"
+        courseId={activeCourse?.course_id}
+        stepBadges={{
+          courses: activeCourse ? `${readinessStats.totalKcs} temas` : undefined,
+          microcontents: activeCourse
+            ? `${readinessStats.withMicro}/${readinessStats.totalKcs} listos`
+            : undefined,
+          questions: activeCourse
+            ? `${readinessStats.totalQuestions} en banco`
+            : undefined,
+          activities: activeCourse
+            ? `${readinessStats.publishedActivities} publicados`
+            : undefined,
+        }}
+      />
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -296,129 +293,334 @@ export default function TeacherCoursesPage() {
             Cursos
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-            Unidades, temas (KC) y microlecciones vinculadas a tus secciones.
+            Mapa curricular accionable: desde cada tema puedes crear microcontenidos, preguntas y cuestionarios.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            onClick={() => setIsModalOpen(true)}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[40px] px-4 text-xs transition-all"
-          >
-            <Plus className="w-4 h-4" />
-            Nuevo microcontenido
-          </Button>
-        </div>
+        <Button
+          asChild
+          size="sm"
+          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[42px] px-4 text-xs"
+        >
+          <Link href={nextStepHref}>
+            <span>Siguiente paso: Microcontenidos</span>
+            <ArrowRight className="w-4 h-4" aria-hidden="true" />
+          </Link>
+        </Button>
       </div>
 
       {error && (
-        <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-800 flex items-center gap-3">
-          <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" />
+        <div
+          role="alert"
+          className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex items-center gap-3"
+        >
+          <AlertCircle className="w-5 h-5 text-amber-600 flex-shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-        <div className="flex items-center gap-6 text-sm font-semibold">
-          <button
-            type="button"
-            onClick={() => setActiveTab("courses")}
-            aria-pressed={activeTab === "courses"}
-            className={`pb-2 transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded ${
-              activeTab === "courses" ? "text-teal-800 font-bold" : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Cursos y estructura curricular ({courses.length})
-            {activeTab === "courses" && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-teal-700" />}
-          </button>
+      {/* Course Switcher + Search Bar */}
+      {courses.length > 0 && (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200 shadow-2xs">
+          <div className="flex flex-wrap items-center gap-2">
+            {courses.map((c) => {
+              const isSelected = c.course_id === activeCourse?.course_id;
+              return (
+                <button
+                  key={c.course_id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => setSelectedCourseId(c.course_id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                    isSelected
+                      ? "bg-[#0A635F] text-white border-[#0A635F] shadow-2xs"
+                      : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <span>{c.name}</span>
+                  <span
+                    className={`ml-2 font-mono text-[10px] ${
+                      isSelected ? "text-teal-100" : "text-slate-500"
+                    }`}
+                  >
+                    {c.code}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveTab("microcontents")}
-            aria-pressed={activeTab === "microcontents"}
-            className={`pb-2 transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded ${
-              activeTab === "microcontents" ? "text-teal-800 font-bold" : "text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            Microcontenidos de repaso ({microcontents.length})
-            {activeTab === "microcontents" && <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-teal-700" />}
-          </button>
+          <div className="relative w-full md:w-64">
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              aria-label="Buscar unidad o tema"
+              placeholder="Buscar unidad o tema…"
+              className="w-full h-10 pl-9 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-800"
+            />
+          </div>
         </div>
+      )}
 
-        {/* Search */}
-        <div className="relative w-64">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-600" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Buscar..."
-            className="w-full h-8 pl-8 pr-3 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-600/30"
-          />
+      {/* Active Course Hub */}
+      {loading ? (
+        <div className="space-y-4 animate-pulse">
+          <div className="h-28 bg-slate-100 rounded-3xl" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="h-56 bg-slate-100 rounded-2xl" />
+            <div className="h-56 bg-slate-100 rounded-2xl" />
+          </div>
         </div>
-      </div>
-
-      {/* Tab 1: Courses & Curricular Tree */}
-      {activeTab === "courses" && (
-        <div className="space-y-6">
-          {loading ? (
-            <div className="space-y-4 animate-pulse">
-              <div className="h-40 bg-slate-100 rounded-3xl" />
-              <div className="h-40 bg-slate-100 rounded-3xl" />
+      ) : !activeCourse ? (
+        <Card className="p-8 text-center rounded-2xl border-dashed">
+          <p className="text-xs text-slate-600">
+            No se encontraron cursos asignados.
+          </p>
+        </Card>
+      ) : (
+        <Card className="rounded-3xl border-slate-200/80 p-5 sm:p-7 bg-white shadow-xs space-y-6">
+          {/* Course Summary Header */}
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b border-slate-100">
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="success" className="text-[10px] font-mono">
+                  {activeCourse.code}
+                </Badge>
+                {(activeCourse.sections ?? []).map((sec) => (
+                  <Badge
+                    key={sec.id}
+                    variant="outline"
+                    className="text-[10px] bg-slate-50"
+                  >
+                    {sec.name}
+                  </Badge>
+                ))}
+              </div>
+              <h2 className="text-xl sm:text-2xl font-bold text-slate-900">
+                {activeCourse.name}
+              </h2>
+              <p className="text-xs text-slate-500">
+                {activeCourse.description ||
+                  "Asignatura oficial de 5.° de secundaria."}
+              </p>
             </div>
-          ) : filteredCourses.length === 0 ? (
-            <Card className="p-8 text-center rounded-2xl border-dashed">
-              <p className="text-xs text-slate-600">No se encontraron cursos asignados.</p>
-            </Card>
-          ) : (
-            filteredCourses.map((c) => (
-              <Card key={c.course_id} className="rounded-3xl border-slate-200/80 p-6 md:p-8 bg-white shadow-xs space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="success" className="text-[10px]">
-                        {c.code}
-                      </Badge>
-                      <Badge variant="outline" className="text-[10px]">
-                        {(c.sections ?? []).length} secciones asignadas
-                      </Badge>
+
+            {/* Course Readiness Snapshot */}
+            <div className="grid grid-cols-3 gap-2 text-center shrink-0">
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2">
+                <p className="text-lg font-extrabold text-slate-900 tabular-nums leading-none">
+                  {readinessStats.withMicro}/{readinessStats.totalKcs}
+                </p>
+                <p className="text-[10px] font-semibold text-slate-500 mt-1">
+                  Microcont.
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2">
+                <p className="text-lg font-extrabold text-slate-900 tabular-nums leading-none">
+                  {readinessStats.totalQuestions}
+                </p>
+                <p className="text-[10px] font-semibold text-slate-500 mt-1">
+                  Preguntas
+                </p>
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2">
+                <p className="text-lg font-extrabold text-slate-900 tabular-nums leading-none">
+                  {readinessStats.publishedActivities}
+                </p>
+                <p className="text-[10px] font-semibold text-slate-500 mt-1">
+                  Cuestionarios
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Units & Actionable KC Cards */}
+          <div className="space-y-5">
+            <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
+              Unidades temáticas y preparación por tema (KC)
+            </h3>
+
+            {visibleUnits.length === 0 ? (
+              <div className="p-8 text-center rounded-2xl border border-dashed border-slate-200 text-xs text-slate-500">
+                No hay temas que coincidan con &ldquo;{searchTerm}&rdquo;.
+              </div>
+            ) : (
+              <div className="space-y-5">
+                {visibleUnits.map((unit) => (
+                  <section
+                    key={unit.id}
+                    className="rounded-2xl bg-slate-50/70 border border-slate-200/70 p-4 sm:p-5 space-y-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold text-slate-900">
+                        Unidad {unit.order_index}: {unit.title}
+                      </h4>
+                      <span className="text-[11px] text-slate-600 font-semibold tabular-nums">
+                        {(unit.kcs ?? []).length} tema(s)
+                      </span>
                     </div>
-                    <h2 className="text-2xl font-bold text-slate-900">{c.name}</h2>
-                    <p className="text-xs text-slate-500">{c.description || "Asignatura oficial de 5to de secundaria."}</p>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => openKcRelModal(c)}
-                      className="rounded-xl text-xs gap-1.5"
-                    >
-                      <GitBranch className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
-                      Relaciones KC ({(kcRelsByCourse[c.course_id] ?? []).length})
-                    </Button>
-                    <Button asChild variant="outline" size="sm" className="rounded-xl text-xs">
-                      <Link href="/teacher/activities">
-                        {c.published_activities_count} Actividades
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                      {(unit.kcs ?? []).map((kc) => {
+                        const publishedMicros =
+                          kc.published_microcontents_count ?? kc.microcontents_count ?? 0;
+                        const hasMicro = publishedMicros > 0;
+                        const questionsCount = kc.questions_count ?? 0;
+                        const quizzesCount = kc.published_activities_count ?? 0;
+                        const diffMeta = getDifficultyMeta(kc.difficulty_prior);
 
-                {/* Sections Pilot Study Arm Config */}
-                {(sectionsByCourse[c.course_id] ?? []).length > 0 && (
+                        return (
+                          <div
+                            key={kc.id}
+                            className="rounded-2xl bg-white border border-slate-200/90 p-4 space-y-3 shadow-2xs hover:border-teal-300 transition-colors duration-150"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-sm font-bold text-slate-900 leading-snug">
+                                  {kc.name}
+                                </p>
+                                <p className="text-[11px] text-slate-500 mt-0.5">
+                                  Dificultad base: {diffMeta.label}
+                                </p>
+                              </div>
+                            </div>
+
+                            {/* Readiness Pills */}
+                            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${
+                                  hasMicro
+                                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                                    : "bg-amber-50 border-amber-200 text-amber-900"
+                                }`}
+                              >
+                                {hasMicro ? (
+                                  <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                                ) : (
+                                  <AlertCircle className="w-3 h-3" aria-hidden="true" />
+                                )}
+                                {hasMicro
+                                  ? `Microcont.: ${publishedMicros}`
+                                  : "Microcont. pendiente"}
+                              </span>
+
+                              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-semibold text-slate-700 tabular-nums">
+                                <FileQuestion className="w-3 h-3 text-teal-700" aria-hidden="true" />
+                                {questionsCount} preg.
+                              </span>
+
+                              <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-semibold text-slate-700 tabular-nums">
+                                <ClipboardCheck className="w-3 h-3 text-indigo-700" aria-hidden="true" />
+                                {quizzesCount} cuest.
+                              </span>
+                            </div>
+
+                            {/* 1-Click Flow Action Buttons */}
+                            <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                              <Button
+                                asChild
+                                variant={hasMicro ? "outline" : "subtleTeal"}
+                                size="sm"
+                                className="rounded-xl text-xs min-h-[40px] sm:min-h-[34px] gap-1 flex-1 sm:flex-initial"
+                              >
+                                <Link
+                                  href={buildTeacherFlowHref(
+                                    "/teacher/microcontents",
+                                    {
+                                      courseId: activeCourse.course_id,
+                                      kcId: kc.id,
+                                      action: "new",
+                                    }
+                                  )}
+                                >
+                                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>Microcontenido</span>
+                                </Link>
+                              </Button>
+
+                              <Button
+                                asChild
+                                variant="outline"
+                                size="sm"
+                                className="rounded-xl text-xs min-h-[40px] sm:min-h-[34px] gap-1 flex-1 sm:flex-initial"
+                              >
+                                <Link
+                                  href={buildTeacherFlowHref("/teacher/questions", {
+                                    courseId: activeCourse.course_id,
+                                    kcId: kc.id,
+                                  })}
+                                >
+                                  <FileText className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+                                  <span>Preguntas</span>
+                                </Link>
+                              </Button>
+
+                              <Button
+                                asChild
+                                variant="ghost"
+                                size="sm"
+                                className="rounded-xl text-xs min-h-[40px] sm:min-h-[34px] gap-1 text-slate-700"
+                              >
+                                <Link
+                                  href={buildTeacherFlowHref(
+                                    "/teacher/activities",
+                                    {
+                                      courseId: activeCourse.course_id,
+                                      action: "new",
+                                    }
+                                  )}
+                                >
+                                  <ClipboardCheck className="w-3.5 h-3.5 text-indigo-700" aria-hidden="true" />
+                                  <span>Cuestionario</span>
+                                </Link>
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Collapsible Advanced Config (Pilot & KC Relationships separated from daily workflow) */}
+          <details className="group rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded-lg">
+              <span className="inline-flex items-center gap-2">
+                <Settings2 className="w-4 h-4 text-teal-700" aria-hidden="true" />
+                Configuración avanzada del curso y piloto
+              </span>
+              <ChevronDown
+                className="w-4 h-4 text-slate-600 nexo-chevron group-open:rotate-180"
+                aria-hidden="true"
+              />
+            </summary>
+
+            <div className="mt-4 pt-4 border-t border-slate-200/80 space-y-4">
+              {/* Sections Study Condition Config */}
+              {(sectionsByCourse[activeCourse.course_id] ?? []).length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                    Condición del piloto por sección
+                  </p>
                   <div className="flex flex-wrap gap-2">
-                    {(sectionsByCourse[c.course_id] ?? []).map((sec) => {
+                    {(sectionsByCourse[activeCourse.course_id] ?? []).map((sec) => {
                       const isCtrl = isControlStudyCondition(sec.study_condition);
                       return (
                         <div
                           key={sec.id}
-                          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs"
+                          className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
                         >
-                          <span className="font-semibold text-slate-800">{sec.name}</span>
+                          <span className="font-semibold text-slate-800">
+                            {sec.name}
+                          </span>
                           <Badge
                             variant="outline"
                             className={
@@ -432,7 +634,7 @@ export default function TeacherCoursesPage() {
                           <button
                             type="button"
                             onClick={() => openSectionModal(sec)}
-                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:text-teal-950 ml-1"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:text-teal-950 ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
                           >
                             <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
                             Configurar piloto
@@ -441,249 +643,30 @@ export default function TeacherCoursesPage() {
                       );
                     })}
                   </div>
-                )}
-
-                {/* Units and KCs Tree */}
-                <div className="space-y-4">
-                  <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
-                    Unidades Temáticas y Componentes de Conocimiento (KC)
-                  </h3>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {(c.units ?? []).map((unit) => (
-                      <div key={unit.id} className="p-5 rounded-2xl bg-slate-50 border border-slate-200/70 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h4 className="text-sm font-bold text-slate-900">
-                            Unidad {unit.order_index}: {unit.title}
-                          </h4>
-                          <span className="text-[11px] text-slate-600 font-medium">
-                            {(unit.kcs ?? []).length} KCs
-                          </span>
-                        </div>
-
-                        <div className="space-y-2 pt-1">
-                          {(unit.kcs ?? []).map((kc) => (
-                            <div
-                              key={kc.id}
-                              className="p-2.5 rounded-xl bg-white border border-slate-200/60 flex items-center justify-between text-xs"
-                            >
-                              <div>
-                                <p className="font-semibold text-slate-800">{kc.name}</p>
-                                <p className="text-[10px] text-slate-600">
-                                  Dificultad prior: {kc.difficulty_prior} · {kc.questions_count} preguntas
-                                </p>
-                              </div>
-                              <Badge variant="lavender" className="text-[10px]">
-                                {kc.microcontents_count} microcontenidos
-                              </Badge>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
                 </div>
-              </Card>
-            ))
-          )}
-        </div>
-      )}
+              )}
 
-      {/* Tab 2: Microcontents Catalog (Captura 22) */}
-      {activeTab === "microcontents" && (
-        <Card className="rounded-3xl border-slate-200/80 shadow-xs bg-white overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 text-slate-600 uppercase font-bold tracking-wider text-[10px] bg-slate-50/50">
-                  <th className="py-4 pl-6 pr-4 font-semibold">TÍTULO DEL MICROCONTENIDO</th>
-                  <th className="py-4 px-4 font-semibold">COMPONENTE DE CONOCIMIENTO (KC)</th>
-                  <th className="py-4 px-4 font-semibold">FORMATO</th>
-                  <th className="py-4 px-4 font-semibold">DURACIÓN ESTIMADA</th>
-                  <th className="py-4 px-4 font-semibold">ESTADO</th>
-                  <th className="py-4 pr-6 pl-4 text-right font-semibold">ACCIONES</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredMicrocontents.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-600">
-                      No hay microcontenidos registrados aún. Crea uno con el botón superior.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredMicrocontents.map((mc) => (
-                    <tr key={mc.id} className="hover:bg-slate-50/60 transition-colors">
-                      <td className="py-4 pl-6 pr-4">
-                        <div className="flex items-center gap-3">
-                          <div className="h-8 w-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center flex-shrink-0">
-                            <FileText className="w-4 h-4" />
-                          </div>
-                          <div>
-                            <p className="font-bold text-slate-900">{mc.title}</p>
-                            <p className="text-[10px] text-slate-600">
-                              {mc.course_name ? `${mc.course_name} · ` : ""}{mc.unit_title || ""}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-
-                      <td className="py-4 px-4 font-semibold text-teal-800">
-                        {mc.knowledge_component_name}
-                      </td>
-
-                      <td className="py-4 px-4 text-slate-600">
-                        <Badge variant="outline" className="text-[10px]">
-                          {mc.content_type}
-                        </Badge>
-                      </td>
-
-                      <td className="py-4 px-4 text-slate-600 flex items-center gap-1.5 pt-5">
-                        <Clock className="w-3.5 h-3.5 text-slate-600" />
-                        {Math.ceil(mc.estimated_duration_seconds / 60)} min
-                      </td>
-
-                      <td className="py-4 px-4">
-                        <Badge
-                          variant={mc.is_published ? "success" : "secondary"}
-                          className="text-[10px]"
-                        >
-                          {mc.is_published ? "Publicado" : "Borrador"}
-                        </Badge>
-                      </td>
-
-                      <td className="py-4 pr-6 pl-4 text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button asChild variant="ghost" size="sm" className="h-8 text-xs text-teal-700 hover:text-teal-900 gap-1">
-                            <Link href={`/learn/${mc.id}`} target="_blank">
-                              <Eye className="w-3.5 h-3.5" />
-                              Previsualizar
-                            </Link>
-                          </Button>
-
-                          {!mc.is_published && (
-                            <Button
-                              size="sm"
-                              onClick={() => handlePublish(mc.id)}
-                              className="h-8 bg-[#0A635F] text-white text-xs rounded-lg gap-1"
-                            >
-                              <Send className="w-3 h-3" />
-                              Publicar
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      )}
-
-      {/* Modal: Nuevo Microcontenido */}
-      <AccessibleModal
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        labelledBy="course-new-mc-title"
-        closeDisabled={creating}
-        backdropClassName="bg-slate-950/60"
-        panelClassName="rounded-3xl max-w-lg w-full p-6 sm:p-8 space-y-6 relative"
-      >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div>
-                <h3 id="course-new-mc-title" className="text-xl font-bold text-slate-900">
-                  Crear microcontenido
-                </h3>
-                <p className="text-xs text-slate-600">Diseñado para sesiones de 3 a 5 minutos</p>
-              </div>
-              <button
-                type="button"
-                aria-label="Cerrar modal de microcontenido"
-                onClick={() => setIsModalOpen(false)}
-                className="text-slate-600 hover:text-slate-800 p-1 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
-              >
-                <X className="w-5 h-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            {modalFeedback && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700">
-                {modalFeedback}
-              </div>
-            )}
-
-            <form onSubmit={handleCreateMicrocontent} className="space-y-4 text-xs">
-              <div>
-                <label className="font-bold text-slate-700 block mb-1" htmlFor="lesson-title">Título de la lección</label>
-                <input id="lesson-title"
-                  type="text"
-                  required
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Ej. Concepto central de la unidad"
-                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
-                />
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1" htmlFor="lesson-kc">Componente de Conocimiento (KC)</label>
-                <select id="lesson-kc"
-                  value={selectedKCId}
-                  onChange={(e) => setSelectedKCId(e.target.value)}
-                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
-                >
-                  {allKCs.map((kc) => (
-                    <option key={kc.id} value={kc.id}>
-                      {kc.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1" htmlFor="lesson-duration">Duración estimada (minutos)</label>
-                <input id="lesson-duration"
-                  type="number"
-                  min={1}
-                  max={15}
-                  value={newDurationMin}
-                  onChange={(e) => setNewDurationMin(parseInt(e.target.value) || 3)}
-                  className="w-full h-10 px-3 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
-                />
-              </div>
-
-              <div>
-                <label className="font-bold text-slate-700 block mb-1" htmlFor="lesson-summary">Resumen o concepto central</label>
-                <textarea id="lesson-summary"
-                  rows={3}
-                  value={newSummary}
-                  onChange={(e) => setNewSummary(e.target.value)}
-                  placeholder="Explica sintéticamente los puntos que el estudiante debe recordar..."
-                  className="w-full p-3 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/30"
-                />
-              </div>
-
-              <div className="pt-4 flex items-center justify-end gap-3 border-t border-slate-100">
+              {/* KC Relationships trigger */}
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60">
+                <p className="text-xs text-slate-600">
+                  Define prerrequisitos o relaciones entre los temas de este curso.
+                </p>
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => setIsModalOpen(false)}
-                  className="rounded-xl text-xs"
+                  size="sm"
+                  onClick={() => openKcRelModal(activeCourse)}
+                  className="rounded-xl text-xs gap-1.5 bg-white"
                 >
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={creating}
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold"
-                >
-                  {creating ? "Guardando..." : "Crear y publicar"}
+                  <GitBranch className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+                  Relaciones entre temas (
+                  {(kcRelsByCourse[activeCourse.course_id] ?? []).length})
                 </Button>
               </div>
-            </form>
-      </AccessibleModal>
+            </div>
+          </details>
+        </Card>
+      )}
 
       {/* Modal: Configurar Piloto por Sección */}
       <AccessibleModal
@@ -696,7 +679,10 @@ export default function TeacherCoursesPage() {
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
-            <h2 id="section-pilot-dialog-title" className="text-lg font-bold text-slate-900">
+            <h2
+              id="section-pilot-dialog-title"
+              className="text-lg font-bold text-slate-900"
+            >
               Configurar piloto — {editingSection?.name}
             </h2>
             <p className="text-xs text-slate-500">
@@ -707,7 +693,7 @@ export default function TeacherCoursesPage() {
             type="button"
             aria-label="Cerrar configuración de piloto"
             onClick={() => setEditingSection(null)}
-            className="h-8 w-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600"
+            className="h-9 w-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -721,23 +707,35 @@ export default function TeacherCoursesPage() {
           )}
 
           <div>
-            <label htmlFor="section-study-condition" className="font-bold text-slate-700 block mb-1">
+            <label
+              htmlFor="section-study-condition"
+              className="font-bold text-slate-700 block mb-1"
+            >
               Condición de estudio
             </label>
             <select
               id="section-study-condition"
               value={editStudyCondition}
-              onChange={(e) => setEditStudyCondition(e.target.value as StudyConditionEnum)}
+              onChange={(e) =>
+                setEditStudyCondition(e.target.value as StudyConditionEnum)
+              }
               className="w-full h-10 px-3 border border-slate-200 rounded-xl bg-white text-slate-800"
             >
               <option value="experimental">Grupo Experimental (adaptativo)</option>
-              <option value="control_no_platform">Grupo Control (sin plataforma adaptativa)</option>
-              <option value="control_static">Grupo Control (material estático)</option>
+              <option value="control_no_platform">
+                Grupo Control (sin plataforma adaptativa)
+              </option>
+              <option value="control_static">
+                Grupo Control (material estático)
+              </option>
             </select>
           </div>
 
           <div>
-            <label htmlFor="section-pilot-start" className="font-bold text-slate-700 block mb-1">
+            <label
+              htmlFor="section-pilot-start"
+              className="font-bold text-slate-700 block mb-1"
+            >
               Inicio de intervención adaptativa (opcional)
             </label>
             <input
@@ -751,7 +749,10 @@ export default function TeacherCoursesPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label htmlFor="section-quarantine-start" className="font-bold text-slate-700 block mb-1">
+              <label
+                htmlFor="section-quarantine-start"
+                className="font-bold text-slate-700 block mb-1"
+              >
                 Inicio cuarentena
               </label>
               <input
@@ -763,7 +764,10 @@ export default function TeacherCoursesPage() {
               />
             </div>
             <div>
-              <label htmlFor="section-quarantine-end" className="font-bold text-slate-700 block mb-1">
+              <label
+                htmlFor="section-quarantine-end"
+                className="font-bold text-slate-700 block mb-1"
+              >
                 Fin cuarentena
               </label>
               <input
@@ -777,17 +781,26 @@ export default function TeacherCoursesPage() {
           </div>
 
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button type="button" variant="outline" onClick={() => setEditingSection(null)} className="rounded-xl text-xs">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setEditingSection(null)}
+              className="rounded-xl text-xs"
+            >
               Cancelar
             </Button>
-            <Button type="submit" disabled={savingSection} className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs">
-              {savingSection ? "Guardando..." : "Guardar configuración"}
+            <Button
+              type="submit"
+              disabled={savingSection}
+              className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs"
+            >
+              {savingSection ? "Guardando…" : "Guardar configuración"}
             </Button>
           </div>
         </form>
       </AccessibleModal>
 
-      {/* Modal: Relaciones entre Conceptos (KC — Tabla 1 VI) */}
+      {/* Modal: Relaciones entre Temas (KC) */}
       <AccessibleModal
         isOpen={Boolean(kcRelCourseId)}
         onClose={() => setKcRelCourseId(null)}
@@ -803,18 +816,21 @@ export default function TeacherCoursesPage() {
             <>
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h2 id="kc-rel-dialog-title" className="text-lg font-bold text-slate-900">
-                    Relaciones entre conceptos (KC)
+                  <h2
+                    id="kc-rel-dialog-title"
+                    className="text-lg font-bold text-slate-900"
+                  >
+                    Relaciones entre temas (KC)
                   </h2>
                   <p className="text-xs text-slate-500">
-                    {course?.name} — Estructura del dominio (Tabla 1 VI).
+                    {course?.name} — Prerrequisitos y conexiones entre conceptos del curso.
                   </p>
                 </div>
                 <button
                   type="button"
-                  aria-label="Cerrar relaciones KC"
+                  aria-label="Cerrar relaciones entre temas"
                   onClick={() => setKcRelCourseId(null)}
-                  className="h-8 w-8 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600"
+                  className="h-9 w-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
                 >
                   <X className="w-4 h-4" aria-hidden="true" />
                 </button>
@@ -828,7 +844,12 @@ export default function TeacherCoursesPage() {
                 )}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <div>
-                    <label htmlFor="kc-rel-source" className="font-semibold text-slate-700 block mb-1">Origen</label>
+                    <label
+                      htmlFor="kc-rel-source"
+                      className="font-semibold text-slate-700 block mb-1"
+                    >
+                      Origen
+                    </label>
                     <select
                       id="kc-rel-source"
                       value={relSourceId}
@@ -836,16 +857,25 @@ export default function TeacherCoursesPage() {
                       className="w-full h-9 px-2 border border-slate-200 rounded-xl bg-white"
                     >
                       {courseKcs.map((k) => (
-                        <option key={k.id} value={k.id}>{k.name}</option>
+                        <option key={k.id} value={k.id}>
+                          {k.name}
+                        </option>
                       ))}
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="kc-rel-type" className="font-semibold text-slate-700 block mb-1">Tipo</label>
+                    <label
+                      htmlFor="kc-rel-type"
+                      className="font-semibold text-slate-700 block mb-1"
+                    >
+                      Tipo
+                    </label>
                     <select
                       id="kc-rel-type"
                       value={relType}
-                      onChange={(e) => setRelType(e.target.value as KCRelationshipTypeEnum)}
+                      onChange={(e) =>
+                        setRelType(e.target.value as KCRelationshipTypeEnum)
+                      }
                       className="w-full h-9 px-2 border border-slate-200 rounded-xl bg-white"
                     >
                       <option value="prerequisite">Prerrequisito</option>
@@ -855,7 +885,12 @@ export default function TeacherCoursesPage() {
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="kc-rel-target" className="font-semibold text-slate-700 block mb-1">Destino</label>
+                    <label
+                      htmlFor="kc-rel-target"
+                      className="font-semibold text-slate-700 block mb-1"
+                    >
+                      Destino
+                    </label>
                     <select
                       id="kc-rel-target"
                       value={relTargetId}
@@ -863,13 +898,19 @@ export default function TeacherCoursesPage() {
                       className="w-full h-9 px-2 border border-slate-200 rounded-xl bg-white"
                     >
                       {courseKcs.map((k) => (
-                        <option key={k.id} value={k.id}>{k.name}</option>
+                        <option key={k.id} value={k.id}>
+                          {k.name}
+                        </option>
                       ))}
                     </select>
                   </div>
                 </div>
-                <Button type="submit" disabled={savingRel || courseKcs.length < 2} className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs">
-                  {savingRel ? "Agregando..." : "Agregar relación"}
+                <Button
+                  type="submit"
+                  disabled={savingRel || courseKcs.length < 2}
+                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs"
+                >
+                  {savingRel ? "Agregando…" : "Agregar relación"}
                 </Button>
               </form>
 
@@ -880,17 +921,22 @@ export default function TeacherCoursesPage() {
                   </p>
                 ) : (
                   rels.map((r) => (
-                    <div key={r.id} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs"
+                    >
                       <span className="text-slate-800 truncate">
                         <strong>{r.source_kc_name}</strong>{" "}
-                        <span className="text-teal-800 font-semibold">[{r.relationship_type}]</span>{" "}
+                        <span className="text-teal-800 font-semibold">
+                          [{r.relationship_type}]
+                        </span>{" "}
                         <strong>{r.target_kc_name}</strong>
                       </span>
                       <button
                         type="button"
-                        aria-label="Eliminar relación KC"
+                        aria-label="Eliminar relación entre temas"
                         onClick={() => void handleDeleteKcRel(r.id)}
-                        className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-50"
+                        className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       </button>
@@ -903,5 +949,21 @@ export default function TeacherCoursesPage() {
         })()}
       </AccessibleModal>
     </div>
+  );
+}
+
+export default function TeacherCoursesPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="space-y-6 pb-12 animate-pulse">
+          <div className="h-14 bg-slate-100 rounded-2xl" />
+          <div className="h-10 w-56 bg-slate-100 rounded-xl" />
+          <div className="h-64 bg-slate-100 rounded-3xl" />
+        </div>
+      }
+    >
+      <TeacherCoursesWorkspace />
+    </Suspense>
   );
 }

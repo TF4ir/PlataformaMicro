@@ -3,18 +3,18 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center whitespace-nowrap rounded-lg text-sm font-medium transition-[transform,background-color,border-color,color,box-shadow] duration-150 ease-nexo-out active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
         default:
-          "bg-[#0f766e] text-white hover:bg-[#115e59] shadow-sm active:scale-[0.99]",
+          "bg-[#0f766e] text-white hover:bg-[#115e59] shadow-sm",
         primary:
-          "bg-[#0d9488] text-white hover:bg-[#0f766e] shadow-sm active:scale-[0.99]",
+          "bg-[#0d9488] text-white hover:bg-[#0f766e] shadow-sm",
         secondary:
-          "bg-slate-100 text-slate-900 hover:bg-slate-200 active:scale-[0.99]",
+          "bg-slate-100 text-slate-900 hover:bg-slate-200",
         outline:
-          "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.99]",
+          "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900",
         ghost:
           "hover:bg-slate-100 hover:text-slate-900 text-slate-600",
         link: "text-[#0f766e] underline-offset-4 hover:underline",

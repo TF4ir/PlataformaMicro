@@ -139,6 +139,14 @@ export function formatInlineGenerationError(err: unknown): string {
       "La generación automática con IA no está configurada en este entorno. Usa 'Crear pregunta manual'."
     );
   }
+  if (
+    /failed to fetch|networkerror|load failed|econnrefused/i.test(message)
+  ) {
+    return (
+      "No se pudo conectar con el servicio de generación IA. " +
+      "Verifica tu conexión o intenta nuevamente en unos segundos; también puedes usar 'Crear pregunta manual'."
+    );
+  }
   if (message.trim().length > 0) {
     return message;
   }
