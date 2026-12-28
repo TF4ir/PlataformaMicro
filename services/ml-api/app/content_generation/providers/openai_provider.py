@@ -197,9 +197,10 @@ class OpenAIQuestionGenerationProvider(QuestionGenerationProvider):
             except (openai.InternalServerError, openai.APIConnectionError, openai.APIStatusError) as e:
                 # Differentiate between 5xx (transient upstream) and 4xx (permanent request errors)
                 if isinstance(e, openai.APIStatusError) and e.status_code < 500:
+                    logger.warning("OpenAI rejected request with status %s", e.status_code)
                     raise GenerationProviderError(
                         message_safe="Petición rechazada por OpenAI API.",
-                        details={"error_type": type(e).__name__, "status_code": e.status_code, "error": str(e)},
+                        details={"error_type": type(e).__name__, "status_code": e.status_code},
                     ) from e
 
                 if attempts > self.max_retries:
@@ -213,16 +214,18 @@ class OpenAIQuestionGenerationProvider(QuestionGenerationProvider):
 
             except openai.APIError as e:
                 # Permanent bad request or unrecoverable API error
+                logger.warning("OpenAI APIError: %s", type(e).__name__)
                 raise GenerationProviderError(
                     message_safe="Petición rechazada por OpenAI API.",
-                    details={"error_type": type(e).__name__, "error": str(e)},
+                    details={"error_type": type(e).__name__},
                 ) from e
 
             except Exception as e:
                 if attempts > self.max_retries:
+                    logger.warning("OpenAI unexpected error: %s", type(e).__name__)
                     raise GenerationProviderError(
                         message_safe=f"Error inesperado al comunicarse con OpenAI: {type(e).__name__}",
-                        details={"error_type": type(e).__name__, "error": str(e)},
+                        details={"error_type": type(e).__name__},
                     ) from e
                 jitter = random.uniform(0.1, 0.5)
                 await asyncio.sleep(backoff + jitter)
@@ -325,9 +328,10 @@ class OpenAIQuestionGenerationProvider(QuestionGenerationProvider):
             try:
                 parsed_json = json.loads(raw_content)
             except json.JSONDecodeError as e:
+                logger.warning("OpenAI returned invalid JSON (len=%d): %s", len(raw_content), type(e).__name__)
                 raise ProviderResponseFormatError(
                     message_safe="OpenAI no devolvió un JSON válido.",
-                    details={"error": str(e), "sample": raw_content[:200]},
+                    details={"model_id": self.model_id, "error_type": type(e).__name__},
                 ) from e
 
             # Validate against Pydantic schema
@@ -335,14 +339,15 @@ class OpenAIQuestionGenerationProvider(QuestionGenerationProvider):
                 payload = OpenAIQuestionsPayload.model_validate(parsed_json)
             except Exception as e:
                 err_str = str(e)
+                logger.warning("OpenAI payload failed schema validation (model=%s): %s", self.model_id, type(e).__name__)
                 if "extra_forbidden" in err_str:
                     raise UnauthorizedFieldsError(
                         message_safe="La respuesta de OpenAI contiene campos no permitidos.",
-                        details={"model_id": self.model_id, "error": err_str},
+                        details={"model_id": self.model_id, "error_type": "extra_forbidden"},
                     ) from e
                 raise ProviderResponseFormatError(
                     message_safe="La estructura JSON de OpenAI no cumple con el esquema requerido.",
-                    details={"model_id": self.model_id, "error": err_str},
+                    details={"model_id": self.model_id, "error_type": type(e).__name__},
                 ) from e
 
         # 3. Extract token usage metadata (including reasoning and cached tokens)

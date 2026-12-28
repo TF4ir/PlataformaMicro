@@ -22,9 +22,10 @@ import asyncpg
 import jwt
 from fastapi import Depends, Header, HTTPException, status
 from jwt import PyJWKClient
+from jwt.types import Options
 
 from app.content_generation.infrastructure.database import get_db_pool
-from app.core.config import settings
+from app.core.config import DEV_DEFAULT_JWT_SECRET, settings
 
 logger = logging.getLogger(__name__)
 
@@ -50,12 +51,23 @@ def _get_jwks_signing_key(token: str) -> Any:
     return _get_jwks_client(_jwks_url()).get_signing_key_from_jwt(token)
 
 
+def _is_non_local_supabase_url(url: str) -> bool:
+    """Return True when SUPABASE_URL points to a real remote Supabase project."""
+    cleaned = url.strip().lower()
+    if not cleaned:
+        return False
+    return not any(
+        host in cleaned for host in ("localhost", "127.0.0.1", "0.0.0.0", "example.supabase.co")
+    )
+
+
 def decode_supabase_jwt(token: str) -> dict[str, Any]:
     """Verify and decode a Supabase access token.
 
     Supports the two signing schemes used by Supabase:
     - ES256/RS256 (new projects): public key resolved from the project JWKS.
-    - HS256 (legacy projects): shared JWT secret.
+    - HS256 (legacy projects): shared JWT secret (disabled in production unless
+      explicitly enabled with a non-default secret >= 32 chars).
 
     Raises ``jwt.PyJWTError`` for invalid tokens so the caller can map them to
     RFC 7807 responses. Expired tokens raise ``jwt.ExpiredSignatureError``.
@@ -63,31 +75,58 @@ def decode_supabase_jwt(token: str) -> dict[str, Any]:
     is_prod = settings.ENVIRONMENT.lower() == "production"
 
     header = jwt.get_unverified_header(token)
-    algorithm = str(header.get("alg", ""))
+    algorithm = str(header.get("alg", "")).strip()
+
+    if not algorithm or algorithm.lower() == "none":
+        raise jwt.InvalidAlgorithmError(
+            f"Unsupported JWT signing algorithm: {algorithm or 'missing'}"
+        )
+
+    decode_options: Options = {
+        "require": ["exp", "sub"],
+        "verify_exp": True,
+        "verify_aud": is_prod,
+    }
+    decode_kwargs: dict[str, Any] = {}
+    if is_prod:
+        decode_kwargs["audience"] = "authenticated"
+        if _is_non_local_supabase_url(settings.SUPABASE_URL):
+            decode_options["verify_iss"] = True
+            decode_kwargs["issuer"] = f"{settings.SUPABASE_URL.rstrip('/')}/auth/v1"
 
     if algorithm == "HS256":
+        if is_prod:
+            if not settings.ALLOW_HS256_JWT_IN_PRODUCTION:
+                raise jwt.InvalidAlgorithmError(
+                    "HS256 tokens are disabled in production; use ES256/RS256 via JWKS."
+                )
+            if (
+                not settings.SUPABASE_JWT_SECRET
+                or settings.SUPABASE_JWT_SECRET == DEV_DEFAULT_JWT_SECRET
+                or len(settings.SUPABASE_JWT_SECRET) < 32
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                    detail={
+                        "type": "https://api.plataformamicro.edu.pe/errors/server-misconfigured",
+                        "title": "Error de Configuración",
+                        "status": 500,
+                        "detail": "El secreto de verificación JWT no está configurado de forma segura en el servidor.",
+                        "code": "JWT_SECRET_MISCONFIGURED",
+                    },
+                )
         if settings.SUPABASE_JWT_SECRET:
             return jwt.decode(
                 token,
                 settings.SUPABASE_JWT_SECRET,
                 algorithms=["HS256"],
-                options={"verify_aud": False, "verify_exp": True},
-            )
-        if is_prod:
-            raise HTTPException(
-                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                detail={
-                    "type": "https://api.plataformamicro.edu.pe/errors/server-misconfigured",
-                    "title": "Error de Configuración",
-                    "status": 500,
-                    "detail": "El secreto de verificación JWT no está configurado en el servidor.",
-                    "code": "JWT_SECRET_MISSING",
-                },
+                options=decode_options,
+                **decode_kwargs,
             )
         # Development/testing without configured secret: inspect claims only.
         return jwt.decode(
             token,
-            options={"verify_signature": False, "verify_exp": True},
+            options={"verify_signature": False, "verify_exp": True, "require": ["exp", "sub"]},
         )
 
     if algorithm in _ASYMMETRIC_ALGORITHMS:
@@ -96,7 +135,8 @@ def decode_supabase_jwt(token: str) -> dict[str, Any]:
             token,
             signing_key.key,
             algorithms=[algorithm],
-            options={"verify_aud": False, "verify_exp": True},
+            options=decode_options,
+            **decode_kwargs,
         )
 
     raise jwt.InvalidAlgorithmError(

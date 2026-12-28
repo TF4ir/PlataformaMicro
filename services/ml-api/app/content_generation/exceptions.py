@@ -751,3 +751,50 @@ class KnowledgeComponentNotFoundError(ContentGenerationError):
             status_code=404,
             details=details,
         )
+
+
+# ==============================================================================
+# AI Prompt Security & Anti-Abuse Quota Violations
+# ==============================================================================
+
+
+class PromptInjectionDetectedError(ContentGenerationError):
+    """Raised when untrusted instructions or material attempt to hijack the LLM task."""
+
+    def __init__(
+        self,
+        message_safe: str = (
+            "Las instrucciones o el texto proporcionado contienen directivas no permitidas "
+            "ajenas a la generación de preguntas curriculares. Redacta únicamente criterios "
+            "pedagógicos (tema, nivel cognitivo, formato o enfoque)."
+        ),
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        super().__init__(
+            message_safe=message_safe,
+            code="PROMPT_INJECTION_DETECTED",
+            status_code=422,
+            details=details,
+        )
+
+
+class GenerationRateLimitExceededError(ContentGenerationError):
+    """Raised when a teacher or tenant exceeds AI question generation rate/quota limits."""
+
+    def __init__(
+        self,
+        message_safe: str = (
+            "Has alcanzado temporalmente el límite de solicitudes de generación con IA. "
+            "Espera unos minutos e intenta nuevamente o crea una pregunta manual."
+        ),
+        retry_after_seconds: int = 60,
+        details: dict[str, Any] | None = None,
+    ) -> None:
+        merged_details = {"retry_after_seconds": retry_after_seconds, **(details or {})}
+        super().__init__(
+            message_safe=message_safe,
+            code="GENERATION_RATE_LIMITED",
+            status_code=429,
+            details=merged_details,
+        )
+        self.retry_after_seconds = retry_after_seconds

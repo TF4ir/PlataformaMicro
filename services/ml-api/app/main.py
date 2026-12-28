@@ -2,11 +2,11 @@
 
 import logging
 import os
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
 import asyncpg
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -56,12 +56,39 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
 
 
+_is_production = settings.ENVIRONMENT.lower() == "production"
+
 app = FastAPI(
     title="Adaptive Microlearning ML-API",
     version="0.1.0",
     description="Predictive, adaptive and curriculum content generation microservice",
     lifespan=lifespan,
+    docs_url=None if _is_production else "/docs",
+    redoc_url=None if _is_production else "/redoc",
+    openapi_url="/openapi.json",
 )
+
+_SENSITIVE_ERROR_DETAIL_KEYS = frozenset({"error", "sample", "raw_response", "traceback"})
+
+
+@app.middleware("http")
+async def add_security_headers(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    """Attach baseline defensive HTTP security headers on every API response."""
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    if settings.ENVIRONMENT.lower() == "production":
+        response.headers.setdefault(
+            "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+        )
+    if request.url.path.startswith("/api/v1/") and request.url.path != "/api/v1/health":
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
 
 # Avoid duplicate Access-Control-Allow-Origin headers in AWS Lambda:
 # When deployed to Lambda, Function URL manages CORS headers at the AWS edge.
@@ -84,8 +111,17 @@ if not is_lambda_runtime and settings.ENABLE_CORS_MIDDLEWARE:
         CORSMiddleware,
         allow_origins=allowed_origins,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "X-Idempotency-Key",
+            "X-Request-Id",
+            "X-User-Id",
+            "X-Tenant-Id",
+            "X-User-Role",
+            "X-Course-Ids",
+        ],
     )
     logger.info("FastAPI CORSMiddleware enabled for origins: %s", allowed_origins)
 else:
@@ -101,6 +137,13 @@ async def content_generation_error_handler(
 ) -> JSONResponse:
     """Format domain exceptions into RFC 7807 Problem Details responses."""
     code_slug = exc.code.lower().replace("_", "-")
+    safe_details = exc.details
+    if settings.ENVIRONMENT.lower() == "production" and isinstance(exc.details, dict):
+        safe_details = {
+            k: v for k, v in exc.details.items() if k not in _SENSITIVE_ERROR_DETAIL_KEYS
+        }
+    retry_after = getattr(exc, "retry_after_seconds", None)
+    headers = {"Retry-After": str(retry_after)} if retry_after is not None else None
     return JSONResponse(
         status_code=exc.status_code,
         content={
@@ -109,8 +152,9 @@ async def content_generation_error_handler(
             "status": exc.status_code,
             "detail": exc.message_safe,
             "code": exc.code,
-            "details": exc.details,
+            "details": safe_details,
         },
+        headers=headers,
     )
 
 
@@ -136,6 +180,30 @@ async def http_exception_handler(
             "code": "HTTP_ERROR",
         },
         headers=exc.headers,
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(
+    request: Request,
+    exc: Exception,
+) -> JSONResponse:
+    """Prevent leaking stack traces or internal SQL/provider details on unexpected errors."""
+    logger.exception(
+        "Unhandled exception on %s %s: %s",
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
+    return JSONResponse(
+        status_code=500,
+        content={
+            "type": "https://api.plataformamicro.edu.pe/errors/internal-server-error",
+            "title": "Error Interno del Servidor",
+            "status": 500,
+            "detail": "Ocurrió un error interno al procesar la solicitud.",
+            "code": "INTERNAL_SERVER_ERROR",
+        },
     )
 
 

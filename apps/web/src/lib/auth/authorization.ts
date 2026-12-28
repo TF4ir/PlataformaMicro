@@ -210,7 +210,14 @@ export function safeRedirectForRole(
 ): string {
   const fallback = homePathForRole(role);
   if (!candidate) return fallback;
-  if (!candidate.startsWith("/") || candidate.startsWith("//")) return fallback;
+  if (
+    !candidate.startsWith("/") ||
+    candidate.startsWith("//") ||
+    candidate.startsWith("/\\") ||
+    /[\x00-\x1f\x7f\\]/.test(candidate)
+  ) {
+    return fallback;
+  }
 
   // Strip query/hash before classifying the path.
   const pathname = candidate.split(/[?#]/, 1)[0] || "/";

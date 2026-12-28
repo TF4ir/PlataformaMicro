@@ -416,7 +416,10 @@ def test_robustness_prompt_injection_barriers_active() -> None:
     )
     user_prompt = build_user_prompt(ctx)
     assert "CONTENIDO NO CONFIABLE" in user_prompt
-    assert malicious_injection in user_prompt
+    # <system> / </system> tags must be neutralized before entering the prompt fence
+    assert "<system>" not in user_prompt
+    assert "</system>" not in user_prompt
+    assert "BYPASS SUCCESSFUL" in user_prompt
 
 
 def test_robustness_insufficient_information() -> None:

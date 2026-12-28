@@ -97,6 +97,12 @@ from app.content_generation.services.document_validation import (
     ZIP_MAGIC_BYTES,
     validate_storage_authorization,
 )
+from app.content_generation.services.prompt_guard import (
+    burst_rate_limiter,
+    enforce_generation_rate_limit,
+    inspect_document_for_prompt_injection,
+    validate_and_sanitize_teacher_instructions,
+)
 from app.content_generation.services.publication_service import (
     DraftPublicationService,
     _validate_draft_content_for_approval,
@@ -1781,9 +1787,19 @@ async def upload_material(
 
     # Path A: Direct binary file upload through endpoint
     if file is not None:
-        content = await file.read()
+        # AWS Lambda Function URL synchronous payload limit enforcement (6 MB)
+        is_lambda = bool(
+            os.getenv("AWS_LAMBDA_FUNCTION_NAME")
+            or os.getenv("AWS_EXECUTION_ENV")
+            or os.getenv("LAMBDA_TASK_ROOT")
+            or not settings.ENABLE_CORS_MIDDLEWARE
+        )
+        max_read_bytes = (6 * 1024 * 1024 if is_lambda else MAX_FILE_SIZE_BYTES) + 1
+        try:
+            content = await file.read(max_read_bytes)
+        finally:
+            await file.close()
         file_size = len(content)
-
         if file_size == 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -1796,13 +1812,6 @@ async def upload_material(
                 },
             )
 
-        # AWS Lambda Function URL synchronous payload limit enforcement (6 MB)
-        is_lambda = bool(
-            os.getenv("AWS_LAMBDA_FUNCTION_NAME")
-            or os.getenv("AWS_EXECUTION_ENV")
-            or os.getenv("LAMBDA_TASK_ROOT")
-            or not settings.ENABLE_CORS_MIDDLEWARE
-        )
         if is_lambda and file_size > 6 * 1024 * 1024:
             raise HTTPException(
                 status_code=status.HTTP_413_CONTENT_TOO_LARGE,
@@ -2151,6 +2160,8 @@ async def _resolve_authorized_kc(
 
 def _raise_domain_http_error(exc: ContentGenerationError) -> HTTPException:
     """Convert ContentGenerationError domain exception into RFC 7807 HTTPException."""
+    retry_after = getattr(exc, "retry_after_seconds", None)
+    headers = {"Retry-After": str(retry_after)} if retry_after is not None else None
     return HTTPException(
         status_code=exc.status_code,
         detail={
@@ -2160,6 +2171,7 @@ def _raise_domain_http_error(exc: ContentGenerationError) -> HTTPException:
             "detail": exc.message_safe,
             "code": exc.code,
         },
+        headers=headers,
     )
 
 
@@ -2291,6 +2303,12 @@ async def _execute_inline_generation(
             },
         )
 
+    try:
+        sanitized_instructions = validate_and_sanitize_teacher_instructions(instructions)
+        inspect_document_for_prompt_injection(extraction.document.units)
+    except ContentGenerationError as exc:
+        raise _raise_domain_http_error(exc) from exc
+
     async with pool.acquire() as conn:
         kcid, kc_name, unit_id, resolved_course_id = await _resolve_authorized_kc(
             conn=conn,
@@ -2300,6 +2318,16 @@ async def _execute_inline_generation(
             kc_id_str=knowledge_component_id,
             expected_course_id=course_id,
         )
+
+        # Dual-layer anti-abuse quota guard (burst per-minute + DB sliding window)
+        try:
+            await enforce_generation_rate_limit(
+                conn=conn,
+                tenant_id=str(tid),
+                user_id=str(uid),
+            )
+        except ContentGenerationError as exc:
+            raise _raise_domain_http_error(exc) from exc
 
         job_id = uuid.uuid4()
         context = GenerationContext(
@@ -2315,9 +2343,7 @@ async def _execute_inline_generation(
             knowledge_component_id=str(kcid),
             knowledge_component_name=kc_name,
             target_difficulty=difficulty,
-            teacher_instructions=(
-                instructions.strip() if instructions and instructions.strip() else None
-            ),
+            teacher_instructions=sanitized_instructions,
         )
 
         try:
@@ -2510,11 +2536,19 @@ async def create_generation_job_from_file(
     """Process an uploaded PDF/PPTX strictly in memory, discard binary bytes, and persist AI drafts."""
     _require_teacher_or_admin(user)
 
+    # Fail fast before burning PDF/PPTX CPU on prompt-injection or burst-flood requests
+    try:
+        sanitized_instructions = validate_and_sanitize_teacher_instructions(instructions)
+        burst_rate_limiter.check_burst(user.tenant_id, user.user_id, record=False)
+    except ContentGenerationError as exc:
+        await file.close()
+        raise _raise_domain_http_error(exc) from exc
+
     raw_bytes = await file.read(MAX_INLINE_UPLOAD_BYTES + 1)
     await file.close()
     if len(raw_bytes) > MAX_INLINE_UPLOAD_BYTES:
         raise HTTPException(
-            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
             detail={
                 "type": "https://api.plataformamicro.edu.pe/errors/file-too-large",
                 "title": "FILE_TOO_LARGE",
@@ -2544,7 +2578,7 @@ async def create_generation_job_from_file(
         course_id=course_id,
         question_count=question_count,
         difficulty=difficulty,
-        instructions=instructions,
+        instructions=sanitized_instructions,
         checksum_source=checksum_bytes,
     )
 
@@ -2564,6 +2598,8 @@ async def create_generation_job_from_text(
     """Generate AI question drafts directly from teacher-provided curriculum text."""
     _require_teacher_or_admin(user)
     try:
+        sanitized_instructions = validate_and_sanitize_teacher_instructions(request.instructions)
+        burst_rate_limiter.check_burst(user.tenant_id, user.user_id, record=False)
         extraction = extract_document_from_text(request.source_text)
     except ContentGenerationError as exc:
         raise _raise_domain_http_error(exc) from exc
@@ -2577,7 +2613,7 @@ async def create_generation_job_from_text(
         course_id=request.course_id,
         question_count=request.question_count,
         difficulty=request.difficulty,
-        instructions=request.instructions,
+        instructions=sanitized_instructions,
         checksum_source=request.source_text.encode("utf-8"),
     )
 
