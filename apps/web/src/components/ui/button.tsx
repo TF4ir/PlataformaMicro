@@ -8,16 +8,16 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-[#0f766e] text-white hover:bg-[#115e59] shadow-sm",
+          "bg-nexo-primary text-white hover:bg-nexo-primary-hover shadow-sm",
         primary:
-          "bg-[#0d9488] text-white hover:bg-[#0f766e] shadow-sm",
+          "bg-nexo-primary text-white hover:bg-nexo-primary-hover shadow-sm",
         secondary:
           "bg-slate-100 text-slate-900 hover:bg-slate-200",
         outline:
           "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900",
         ghost:
           "hover:bg-slate-100 hover:text-slate-900 text-slate-600",
-        link: "text-[#0f766e] underline-offset-4 hover:underline",
+        link: "text-nexo-primary underline-offset-4 hover:underline",
         subtleTeal:
           "bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200",
       },

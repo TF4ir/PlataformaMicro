@@ -270,9 +270,9 @@ export default function CoursesPage() {
               aria-pressed={selectedCourseKey === "all"}
               onClick={() => handleSelectCourse("all")}
               className={cn(
-                "whitespace-nowrap rounded-full px-3.5 min-h-[38px] text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                "whitespace-nowrap rounded-full px-3.5 min-h-[38px] text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                 selectedCourseKey === "all"
-                  ? "bg-[#0B2D34] text-white border-[#0B2D34]"
+                  ? "bg-nexo-sidebar text-white border-nexo-sidebar"
                   : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
               )}
             >
@@ -288,9 +288,9 @@ export default function CoursesPage() {
                   aria-pressed={isSelected}
                   onClick={() => handleSelectCourse(c.key)}
                   className={cn(
-                    "whitespace-nowrap rounded-full px-3.5 min-h-[38px] text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                    "whitespace-nowrap rounded-full px-3.5 min-h-[38px] text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                     isSelected
-                      ? "bg-[#0A635F] text-white border-[#0A635F]"
+                      ? "bg-nexo-primary text-white border-nexo-primary"
                       : "bg-white text-slate-700 border-slate-200 hover:border-teal-300 hover:bg-teal-50/40"
                   )}
                 >
@@ -334,7 +334,7 @@ export default function CoursesPage() {
               aria-pressed={activeCatalogTab === "quizzes"}
               onClick={() => setActiveCatalogTab("quizzes")}
               className={cn(
-                "px-3.5 py-2 text-xs font-semibold rounded-lg min-h-[38px] inline-flex items-center justify-center gap-2 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                "px-3.5 py-2 text-xs font-semibold rounded-lg min-h-[38px] inline-flex items-center justify-center gap-2 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                 activeCatalogTab === "quizzes"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -346,7 +346,7 @@ export default function CoursesPage() {
                 className={cn(
                   "text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums",
                   activeCatalogTab === "quizzes"
-                    ? "bg-teal-50 text-[#0A635F]"
+                    ? "bg-teal-50 text-nexo-primary"
                     : "bg-slate-200/80 text-slate-600"
                 )}
               >
@@ -359,7 +359,7 @@ export default function CoursesPage() {
               aria-pressed={activeCatalogTab === "microcontents"}
               onClick={() => setActiveCatalogTab("microcontents")}
               className={cn(
-                "px-3.5 py-2 text-xs font-semibold rounded-lg min-h-[38px] inline-flex items-center justify-center gap-2 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                "px-3.5 py-2 text-xs font-semibold rounded-lg min-h-[38px] inline-flex items-center justify-center gap-2 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                 activeCatalogTab === "microcontents"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -371,7 +371,7 @@ export default function CoursesPage() {
                 className={cn(
                   "text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums",
                   activeCatalogTab === "microcontents"
-                    ? "bg-teal-50 text-[#0A635F]"
+                    ? "bg-teal-50 text-nexo-primary"
                     : "bg-slate-200/80 text-slate-600"
                 )}
               >
@@ -397,7 +397,7 @@ export default function CoursesPage() {
                     aria-pressed={isSelected}
                     onClick={() => setActivityStatusFilter(item.id)}
                     className={cn(
-                      "rounded-full px-3 min-h-[34px] text-[11px] font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                      "rounded-full px-3 min-h-[34px] text-[11px] font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                       isSelected
                         ? "bg-slate-900 text-white border-slate-900"
                         : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
@@ -669,7 +669,7 @@ export default function CoursesPage() {
 
       {/* Collapsible Enrolled Courses Detail */}
       <details className="group rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
-        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-xs font-semibold text-slate-700 py-1 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded">
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-xs font-semibold text-slate-700 py-1 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded">
           <span className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-teal-700" aria-hidden="true" />
             <span>

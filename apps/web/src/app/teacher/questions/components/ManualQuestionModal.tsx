@@ -227,8 +227,8 @@ export function ManualQuestionModal({
         {/* Modern Editorial Header */}
         <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-white via-teal-50/40 to-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0B2D34] to-[#0D9488] flex items-center justify-center shadow-xs shrink-0">
-              <PenLine className="w-4 h-4 text-[#69D7C9]" aria-hidden="true" />
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-nexo-sidebar to-nexo-primary flex items-center justify-center shadow-xs shrink-0">
+              <PenLine className="w-4 h-4 text-nexo-sidebar-accent" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h2 id={`${uid}-dialog-title`} className="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">
@@ -247,7 +247,7 @@ export function ManualQuestionModal({
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] shrink-0"
+            className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary shrink-0"
             aria-label="Cerrar modal"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -309,9 +309,9 @@ export function ManualQuestionModal({
                           aria-pressed={isActive}
                           disabled={isSaving}
                           onClick={() => setDifficulty(dp.value)}
-                          className={`min-h-[38px] px-2 rounded-xl border text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                          className={`min-h-[38px] px-2 rounded-xl border text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                             isActive
-                              ? "bg-[#0B2D34] border-[#0B2D34] text-white shadow-2xs"
+                              ? "bg-nexo-sidebar border-nexo-sidebar text-white shadow-2xs"
                               : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
                           }`}
                         >
@@ -380,7 +380,7 @@ export function ManualQuestionModal({
                         checked={opt.is_correct}
                         disabled={isSaving}
                         onChange={() => handleMarkCorrect(idx)}
-                        className="w-4 h-4 accent-teal-600 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                        className="w-4 h-4 accent-teal-600 cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                         aria-label={`Marcar alternativa ${String.fromCharCode(65 + idx)} como correcta`}
                         title="Marcar como respuesta correcta"
                       />
@@ -394,7 +394,7 @@ export function ManualQuestionModal({
                         onChange={(e) => handleOptionTextChange(idx, e.target.value)}
                         aria-label={`Texto de la alternativa ${String.fromCharCode(65 + idx)}`}
                         placeholder={`Texto de la alternativa ${String.fromCharCode(65 + idx)}...`}
-                        className="flex-1 text-xs sm:text-sm bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] text-slate-900"
+                        className="flex-1 text-xs sm:text-sm bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary text-slate-900"
                       />
                       {opt.is_correct && (
                         <Badge className="bg-teal-600 hover:bg-teal-600 text-[10px] text-white shrink-0">
@@ -499,7 +499,7 @@ export function ManualQuestionModal({
               type="submit"
               size="sm"
               disabled={isSaving}
-              className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs gap-1.5 shadow-xs"
+              className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl text-xs gap-1.5 shadow-xs"
             >
               <Save className="w-3.5 h-3.5" />
               {isSaving

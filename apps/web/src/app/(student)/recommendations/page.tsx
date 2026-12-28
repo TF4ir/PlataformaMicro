@@ -95,7 +95,7 @@ function CompactRecommendationHistoryRow({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
-          className="inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[36px] text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[36px] text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
         >
           <span>{expanded ? "Ocultar" : "Ver detalle"}</span>
           <ChevronDown
@@ -261,7 +261,7 @@ export default function StudentRecommendationsPage() {
               id: "pending",
               label: "Pendientes",
               count: activeItems.length,
-              activeClass: "bg-[#0A635F] text-white border-[#0A635F]",
+              activeClass: "bg-nexo-primary text-white border-nexo-primary",
             },
             {
               id: "completed",
@@ -285,7 +285,7 @@ export default function StudentRecommendationsPage() {
               aria-pressed={isSelected}
               onClick={() => setActiveFilter(tab.id)}
               className={cn(
-                "inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                "inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                 isSelected
                   ? tab.activeClass
                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
@@ -356,7 +356,7 @@ export default function StudentRecommendationsPage() {
           <div className="pt-2 flex flex-wrap justify-center gap-3">
             <Button
               asChild
-              className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px]"
+              className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs min-h-[44px]"
             >
               <Link href="/login?redirect=/recommendations">
                 Iniciar sesión
@@ -413,7 +413,7 @@ export default function StudentRecommendationsPage() {
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                 <Button
                   asChild
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px]"
+                  className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs min-h-[44px]"
                 >
                   <Link href="/dashboard">Ir a Mi plan</Link>
                 </Button>
@@ -477,7 +477,7 @@ export default function StudentRecommendationsPage() {
                 type="button"
                 aria-expanded={showHistorySection}
                 onClick={() => setShowHistorySection((prev) => !prev)}
-                className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-slate-100/80 px-4 min-h-[44px] text-xs font-semibold text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-slate-100/80 px-4 min-h-[44px] text-xs font-semibold text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
               >
                 <span className="flex items-center gap-2">
                   <CheckCircle2

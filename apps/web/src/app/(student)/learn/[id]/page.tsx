@@ -554,7 +554,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
             <RefreshCw className="w-4 h-4" />
             Reintentar
           </Button>
-          <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl min-h-[44px]">
+          <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl min-h-[44px]">
             <Link href={exitHref}>
               {origin === "catalog" ? "Ir al catálogo" : "Regresar al panel"}
             </Link>
@@ -616,7 +616,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
           className="h-1.5 w-full bg-slate-100 overflow-hidden"
         >
           <div
-            className="h-full w-full origin-left bg-[#0A635F] transition-transform duration-300 ease-nexo-out"
+            className="h-full w-full origin-left bg-nexo-primary transition-transform duration-300 ease-nexo-out"
             style={{ transform: `scaleX(${progressRatio})` }}
           />
         </div>
@@ -679,9 +679,9 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                     aria-current={isCurrent ? "step" : undefined}
                     onClick={() => goToStep(step.id)}
                     className={cn(
-                      "w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-left transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                      "w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-left transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                       isCurrent
-                        ? "bg-white text-[#0A635F] border border-teal-300 shadow-2xs"
+                        ? "bg-white text-nexo-primary border border-teal-300 shadow-2xs"
                         : isPast
                           ? "text-emerald-800 hover:bg-emerald-50/70"
                           : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
@@ -693,7 +693,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                         isPast
                           ? "bg-emerald-100 text-emerald-700"
                           : isCurrent
-                            ? "bg-[#0A635F] text-white"
+                            ? "bg-nexo-primary text-white"
                             : "bg-slate-200 text-slate-600"
                       )}
                     >
@@ -763,7 +763,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                     className={cn(
                       "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[38px] touch-manipulation",
                       isCurrent
-                        ? "bg-teal-50 text-[#0A635F] border border-teal-300"
+                        ? "bg-teal-50 text-nexo-primary border border-teal-300"
                         : isPast
                         ? "bg-emerald-50/70 text-emerald-800 border border-emerald-200"
                         : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
@@ -832,11 +832,11 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
 
         {/* Analogy Callout Box */}
         {currentSection.analogy && (currentSection.analogy.title || analogyText) && (
-          <div className="rounded-2xl bg-[#f0fdfa] border-l-4 border-l-[#0f766e] border border-[#ccfbf1] p-4 flex items-start gap-3">
-            <Sparkles className="w-4 h-4 text-[#0f766e] flex-shrink-0 mt-1" />
+          <div className="rounded-2xl bg-brand-50 border-l-4 border-l-nexo-primary border border-brand-200 p-4 flex items-start gap-3">
+            <Sparkles className="w-4 h-4 text-nexo-primary flex-shrink-0 mt-1" />
             <div className="space-y-1">
               {currentSection.analogy.title && (
-                <h4 className="text-sm font-bold text-[#115e59]">
+                <h4 className="text-sm font-bold text-brand-900">
                   {currentSection.analogy.title}
                 </h4>
               )}
@@ -899,7 +899,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                 onClick={() =>
                     void handleContinueToReviewQuiz(conflictGuidance.quizHref!)
                   }
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px] gap-2"
+                  className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs min-h-[44px] gap-2"
                 >
                   Ir al cuestionario de repaso
                   <ArrowRight className="w-4 h-4" />
@@ -910,7 +910,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                   type="button"
                   disabled={startingRec}
                   onClick={() => void handleStartNotStartedRecommendation()}
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px] gap-2"
+                  className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs min-h-[44px] gap-2"
                 >
                   {startingRec ? (
                     <>
@@ -951,7 +951,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold gap-1.5 min-h-[40px]">
+              <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs font-semibold gap-1.5 min-h-[40px]">
                 <Link href="/dashboard">
                   Ver mi plan actualizado
                   <ChevronRight className="w-4 h-4" />
@@ -974,7 +974,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                 </p>
               </div>
             </div>
-            <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold gap-1.5 min-h-[40px]">
+            <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs font-semibold gap-1.5 min-h-[40px]">
               <Link href={origin === "catalog" ? "/courses" : "/dashboard"}>
                 <BookOpen className="w-4 h-4" />
                 {origin === "catalog" ? "Volver a mis cursos" : "Ir a Mi plan"}
@@ -991,7 +991,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                 Esta recomendación apunta a otra microlección.
               </p>
               <div className="flex flex-wrap gap-2.5">
-                <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[40px] gap-1.5">
+                <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs min-h-[40px] gap-1.5">
                   <Link href={completionAction.learnHref}>
                     Abrir lectura correcta
                     <ArrowRight className="w-4 h-4" />
@@ -1069,7 +1069,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                   type="button"
                   size="lg"
                   onClick={() => goToStep(activeStep + 1)}
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
+                  className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
                 >
                   Siguiente sección
                   <ChevronRight className="w-4 h-4" aria-hidden="true" />
@@ -1082,7 +1082,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                 onClick={() =>
                     void handleContinueToReviewQuiz(completionAction.quizHref)
                   }
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
+                  className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
                 >
                   {submitting ? (
                     <>
@@ -1103,7 +1103,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                   size="lg"
                   disabled={submitting}
                   onClick={() => void handleCompleteReview()}
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
+                  className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
                 >
                   {submitting ? (
                     <>
@@ -1132,7 +1132,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                     size="lg"
                     disabled={submitting}
                     onClick={() => void handleFinishFreeStudy()}
-                    className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
+                    className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
                   >
                     {submitting ? (
                       <>

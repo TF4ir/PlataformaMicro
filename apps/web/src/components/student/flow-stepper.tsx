@@ -52,7 +52,7 @@ export function StudentFlowStepper({
                 className={cn(
                   "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full font-medium transition-colors",
                   isCurrent
-                    ? "bg-[#0A635F] text-white font-semibold shadow-2xs"
+                    ? "bg-nexo-primary text-white font-semibold shadow-2xs"
                     : isCompleted
                     ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                     : tone === "subtle"

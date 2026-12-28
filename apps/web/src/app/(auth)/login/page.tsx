@@ -26,6 +26,7 @@ import { normalizeRole, portalRoleFor } from "@/lib/auth/authorization";
 import { UserRole } from "@/types/ui";
 import { cn } from "@/lib/utils";
 import { SolarSystemOrbit } from "@/components/auth/solar-system-orbit";
+import { NexoLogo } from "@/components/brand/nexo-logo";
 
 function LoginFormContent() {
   const searchParams = useSearchParams();
@@ -158,36 +159,34 @@ function LoginFormContent() {
   return (
     <div className="min-h-screen flex flex-col lg:grid lg:grid-cols-12 bg-white relative">
       {/* MOBILE TOP BAR & SEGMENT CONTROL (< lg) */}
-      <header className="lg:hidden w-full bg-[#0B2D34] text-white px-4 pt-3.5 pb-2.5 border-b border-[#123E45] sticky top-0 z-50 shadow-md">
+      <header className="lg:hidden w-full bg-nexo-sidebar text-white px-4 pt-3.5 pb-2.5 border-b border-nexo-sidebar-border sticky top-0 z-50 shadow-md">
         <div className="flex items-center justify-between mb-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-xl bg-[#69D7C9] text-[#0B2D34] flex items-center justify-center font-bold shadow-md shadow-[#39BEAD]/20">
-              <Sparkles className="h-4 w-4" />
-            </div>
+            <NexoLogo size="sm" />
             <div>
               <span className="text-sm font-extrabold tracking-tight text-white block leading-none">
                 Nexo
               </span>
-              <span className="text-[10px] text-[#69D7C9]/90 block mt-0.5">
+              <span className="text-[10px] text-nexo-sidebar-accent/90 block mt-0.5">
                 Aprende a tu ritmo
               </span>
             </div>
           </div>
-          <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-[#123E45] text-[#69D7C9] border border-[#39BEAD]/30">
+          <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-nexo-sidebar-hover text-nexo-sidebar-accent border border-nexo-sidebar-accent/30">
             5° Secundaria
           </span>
         </div>
 
         {/* Mobile 2-Segment Control (Iniciar Sesión / Conoce Nexo) */}
-        <div className="grid grid-cols-2 p-1 bg-[#123E45]/90 rounded-xl border border-[#39BEAD]/20">
+        <div className="grid grid-cols-2 p-1 bg-nexo-sidebar-hover/90 rounded-xl border border-nexo-sidebar-accent/20">
           <button
             type="button"
             onClick={() => setMobileTab("login")}
             className={cn(
               "py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5",
               mobileTab === "login"
-                ? "bg-[#69D7C9] text-[#0B2D34] shadow-sm font-bold"
-                : "text-teal-200/80 hover:text-white"
+                ? "bg-nexo-primary text-white shadow-sm font-bold"
+                : "text-slate-200/80 hover:text-white"
             )}
           >
             <LogIn className="w-3.5 h-3.5" />
@@ -199,8 +198,8 @@ function LoginFormContent() {
             className={cn(
               "py-1.5 text-xs font-semibold rounded-lg transition-all flex items-center justify-center gap-1.5",
               mobileTab === "about"
-                ? "bg-[#69D7C9] text-[#0B2D34] shadow-sm font-bold"
-                : "text-teal-200/80 hover:text-white"
+                ? "bg-nexo-primary text-white shadow-sm font-bold"
+                : "text-slate-200/80 hover:text-white"
             )}
           >
             <Sparkles className="w-3.5 h-3.5" />
@@ -217,29 +216,27 @@ function LoginFormContent() {
         )}
         style={{
           background:
-            "radial-gradient(circle at 75% 48%, rgba(57, 190, 173, 0.20), transparent 30%), linear-gradient(145deg, #0B2D34 0%, #123E45 54%, #0A635F 100%)",
+            "radial-gradient(circle at 75% 48%, rgb(var(--nexo-primary-rgb) / 0.35), transparent 34%), linear-gradient(145deg, rgb(var(--nexo-sidebar-rgb)) 0%, rgb(var(--nexo-sidebar-hover-rgb)) 56%, rgb(var(--nexo-primary-rgb)) 100%)",
         }}
       >
         {/* Subtle engineering coordinate grid overlay */}
         <div
-          className="absolute inset-0 pointer-events-none opacity-25"
+          className="absolute inset-0 pointer-events-none opacity-20"
           style={{
             backgroundImage:
-              "linear-gradient(to right, rgba(105, 215, 201, 0.25) 1px, transparent 1px), linear-gradient(to bottom, rgba(105, 215, 201, 0.25) 1px, transparent 1px)",
+              "linear-gradient(to right, rgb(var(--nexo-sidebar-accent-rgb) / 0.30) 1px, transparent 1px), linear-gradient(to bottom, rgb(var(--nexo-sidebar-accent-rgb) / 0.30) 1px, transparent 1px)",
             backgroundSize: "44px 44px",
           }}
         />
 
         {/* Desktop Brand Header */}
         <div className="hidden lg:flex items-center gap-3 relative z-20">
-          <div className="h-10 w-10 rounded-2xl bg-[#69D7C9] text-[#0B2D34] flex items-center justify-center shadow-lg shadow-[#39BEAD]/20 flex-shrink-0">
-            <Sparkles className="h-5 w-5" />
-          </div>
+          <NexoLogo size="md" />
           <div>
             <h1 className="text-xl font-bold tracking-tight text-white leading-none">
               Nexo
             </h1>
-            <p className="text-[11px] text-[#69D7C9]/90 mt-1">
+            <p className="text-[11px] text-nexo-sidebar-accent/90 mt-1">
               Aprende a tu ritmo
             </p>
           </div>
@@ -250,40 +247,40 @@ function LoginFormContent() {
           <SolarSystemOrbit />
         </div>
 
-        {/* Core Value Headline (Unbreakable line rhythm with #69D7C9 turquoise accent) */}
+        {/* Core Value Headline */}
         <div className="mt-2 mb-auto sm:mt-6 lg:mt-10 relative z-30 max-w-xl space-y-5">
           {/* Tag Pill */}
-          <div className="inline-flex items-center gap-2 rounded-full bg-[#0B2D34]/90 px-3.5 py-1.5 text-xs font-semibold tracking-wider text-[#69D7C9] border border-[#65D7C9]/40 backdrop-blur-md shadow-sm">
-            <Sparkles className="w-3.5 h-3.5 text-[#69D7C9]" />
+          <div className="inline-flex items-center gap-2 rounded-full bg-nexo-sidebar/90 px-3.5 py-1.5 text-xs font-semibold tracking-wider text-nexo-sidebar-accent border border-nexo-sidebar-accent/40 backdrop-blur-md shadow-sm">
+            <span className="h-2 w-2 rounded-full bg-nexo-spark flex-shrink-0" aria-hidden="true" />
             <span>APRENDIZAJE QUE SE ADAPTA</span>
           </div>
 
-          {/* Unbreakable 3-Line Title: "Lo importante no es" stays strictly on 1 line */}
+          {/* Unbreakable 3-Line Title */}
           <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-[40px] xl:text-[48px] 2xl:text-[54px] font-extrabold tracking-tight text-white leading-[1.12]">
             <span className="whitespace-nowrap">Lo importante no es</span> <br />
             <span className="whitespace-nowrap">estudiar más.</span> <br />
-            <span className="whitespace-nowrap text-[#69D7C9] drop-shadow-[0_2px_16px_rgba(105,215,201,0.30)]">
+            <span className="whitespace-nowrap text-nexo-sidebar-accent">
               Es recordar mejor.
             </span>
           </h2>
 
-          {/* Subheading - Warm, clean, readable */}
-          <p className="text-sm sm:text-base lg:text-[17px] leading-relaxed text-teal-100/90 max-w-lg pt-1 font-normal">
+          {/* Subheading */}
+          <p className="text-sm sm:text-base lg:text-[17px] leading-relaxed text-slate-200/90 max-w-lg pt-1 font-normal">
             Sesiones breves, recomendaciones oportunas y progreso claro para
             convertir cada repaso en aprendizaje duradero.
           </p>
         </div>
 
         {/* Bottom Social Proof / Community Evidence */}
-        <div className="flex items-center gap-3 pt-6 relative z-20 border-t border-[#123E45]/80">
+        <div className="flex items-center gap-3 pt-6 relative z-20 border-t border-nexo-sidebar-border/80">
           <div className="flex -space-x-2">
-            <div className="h-7 w-7 rounded-full bg-[#f59e0b] text-amber-950 font-bold text-[10px] flex items-center justify-center ring-2 ring-[#0B2D34]">
+            <div className="h-7 w-7 rounded-full bg-[#f59e0b] text-amber-950 font-bold text-[10px] flex items-center justify-center ring-2 ring-nexo-sidebar">
               LM
             </div>
-            <div className="h-7 w-7 rounded-full bg-[#69D7C9] text-[#0B2D34] font-bold text-[10px] flex items-center justify-center ring-2 ring-[#0B2D34]">
+            <div className="h-7 w-7 rounded-full bg-nexo-sidebar-accent text-nexo-sidebar font-bold text-[10px] flex items-center justify-center ring-2 ring-nexo-sidebar">
               DS
             </div>
-            <div className="h-7 w-7 rounded-full bg-[#c084fc] text-purple-950 font-bold text-[10px] flex items-center justify-center ring-2 ring-[#0B2D34]">
+            <div className="h-7 w-7 rounded-full bg-nexo-spark text-slate-950 font-bold text-[10px] flex items-center justify-center ring-2 ring-nexo-sidebar">
               AG
             </div>
           </div>
@@ -291,7 +288,7 @@ function LoginFormContent() {
             <p className="text-xs font-semibold text-white">
               Una experiencia para toda la comunidad
             </p>
-            <p className="text-[11px] text-teal-200/70">
+            <p className="text-[11px] text-slate-300/80">
               Estudiantes y docentes avanzan con la misma evidencia.
             </p>
           </div>
@@ -302,7 +299,7 @@ function LoginFormContent() {
           <Button
             type="button"
             onClick={() => setMobileTab("login")}
-            className="w-full bg-[#69D7C9] hover:bg-[#65D7C9] text-[#0B2D34] font-bold rounded-xl h-12 shadow-lg shadow-[#39BEAD]/30 gap-2 text-sm"
+            className="w-full bg-nexo-sidebar-accent hover:bg-white text-nexo-sidebar font-bold rounded-xl h-12 shadow-lg gap-2 text-sm"
           >
             <span>Ir a Iniciar Sesión</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -320,7 +317,7 @@ function LoginFormContent() {
         <div className="w-full max-w-md space-y-6 sm:space-y-7">
           {/* Form Header */}
           <div className="space-y-1.5">
-            <p className="text-xs font-bold uppercase tracking-wider text-[#0A635F]">
+            <p className="text-xs font-bold uppercase tracking-wider text-nexo-primary">
               TE DAMOS LA BIENVENIDA
             </p>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
@@ -339,7 +336,7 @@ function LoginFormContent() {
               className={cn(
                 "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between",
                 selectedRole === "student"
-                  ? "border-[#0A635F] bg-[#f0fdfa]/40 shadow-xs"
+                  ? "border-nexo-primary bg-[#f0fdfa]/40 shadow-xs"
                   : "border-slate-200/90 bg-white hover:border-slate-300"
               )}
             >
@@ -348,7 +345,7 @@ function LoginFormContent() {
                   className={cn(
                     "h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors",
                     selectedRole === "student"
-                      ? "bg-teal-100/80 text-[#0A635F]"
+                      ? "bg-teal-100/80 text-nexo-primary"
                       : "bg-slate-100 text-slate-500"
                   )}
                 >
@@ -369,7 +366,7 @@ function LoginFormContent() {
                 className={cn(
                   "h-5 w-5 rounded-full flex items-center justify-center flex-shrink-0 ml-1 transition-colors",
                   selectedRole === "student"
-                    ? "bg-[#0A635F] text-white"
+                    ? "bg-nexo-primary text-white"
                     : "border-2 border-slate-300"
                 )}
               >
@@ -383,7 +380,7 @@ function LoginFormContent() {
               className={cn(
                 "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between",
                 selectedRole === "teacher"
-                  ? "border-[#0A635F] bg-[#f0fdfa]/40 shadow-xs"
+                  ? "border-nexo-primary bg-[#f0fdfa]/40 shadow-xs"
                   : "border-slate-200/90 bg-white hover:border-slate-300"
               )}
             >
@@ -392,7 +389,7 @@ function LoginFormContent() {
                   className={cn(
                     "h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors",
                     selectedRole === "teacher"
-                      ? "bg-teal-100/80 text-[#0A635F]"
+                      ? "bg-teal-100/80 text-nexo-primary"
                       : "bg-slate-100 text-slate-500"
                   )}
                 >
@@ -413,7 +410,7 @@ function LoginFormContent() {
                 className={cn(
                   "h-5 w-5 rounded-full flex items-center justify-center flex-shrink-0 ml-1 transition-colors",
                   selectedRole === "teacher"
-                    ? "bg-[#0A635F] text-white"
+                    ? "bg-nexo-primary text-white"
                     : "border-2 border-slate-300"
                 )}
               >
@@ -497,7 +494,7 @@ function LoginFormContent() {
                       ? "lucia@nexo.edu"
                       : "ana@nexo.edu"
                   }
-                  className="w-full h-11 pl-10 pr-4 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] focus:border-teal-600 text-slate-800 transition-all placeholder:text-slate-500 shadow-2xs"
+                  className="w-full h-11 pl-10 pr-4 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus:border-teal-600 text-slate-800 transition-all placeholder:text-slate-500 shadow-2xs"
                 />
               </div>
             </div>
@@ -524,12 +521,12 @@ function LoginFormContent() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   placeholder="••••••••"
-                  className="w-full h-11 pl-10 pr-10 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] focus:border-teal-600 text-slate-800 transition-all shadow-2xs"
+                  className="w-full h-11 pl-10 pr-10 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus:border-teal-600 text-slate-800 transition-all shadow-2xs"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-700 p-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                   aria-label={showPassword ? "Ocultar contraseña" : "Ver contraseña"}
                 >
                   {showPassword ? (
@@ -548,14 +545,14 @@ function LoginFormContent() {
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-slate-300 text-[#0A635F] focus:ring-teal-500 h-4 w-4"
+                  className="rounded border-slate-300 text-nexo-primary focus:ring-teal-500 h-4 w-4"
                 />
                 <span>Recordarme</span>
               </label>
 
               <Link
                 href="/recovery"
-                className="text-xs font-semibold text-[#0A635F] hover:text-[#0B2D34] hover:underline"
+                className="text-xs font-semibold text-nexo-primary hover:text-nexo-primary-hover hover:underline"
               >
                 ¿Olvidaste tu contraseña?
               </Link>
@@ -566,7 +563,7 @@ function LoginFormContent() {
               type="submit"
               disabled={isLoading || !identifier || !password}
               size="lg"
-              className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl h-12 gap-2 shadow-sm transition-all text-sm mt-2"
+              className="w-full bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl h-12 gap-2 shadow-sm transition-all text-sm mt-2"
             >
               {isLoading ? (
                 "Validando credenciales..."
@@ -606,10 +603,10 @@ function LoginFormContent() {
             <button
               type="button"
               onClick={() => setMobileTab("about")}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0A635F] hover:text-[#0B2D34] transition-colors py-1.5 px-3 rounded-lg hover:bg-teal-50"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-nexo-primary hover:text-nexo-primary-hover transition-colors py-1.5 px-3 rounded-lg hover:bg-teal-50"
             >
               <span>¿Cómo funciona el repaso adaptativo?</span>
-              <span className="text-[#39BEAD] font-bold">Ver presentación →</span>
+              <span className="text-nexo-primary font-bold">Ver presentación →</span>
             </button>
           </div>
         </div>
@@ -618,7 +615,7 @@ function LoginFormContent() {
         <button
           type="button"
           aria-label="Ayuda"
-          className="fixed bottom-5 right-5 h-9 w-9 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-lg hover:bg-slate-800 transition-colors z-30 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] focus-visible:ring-offset-2"
+          className="fixed bottom-5 right-5 h-9 w-9 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-lg hover:bg-slate-800 transition-colors z-30 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus-visible:ring-offset-2"
         >
           ?
         </button>

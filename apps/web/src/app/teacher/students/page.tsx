@@ -207,7 +207,7 @@ export default function TeacherStudentsPage() {
           <Button
             type="submit"
             size="sm"
-            className="h-10 px-4 rounded-xl text-xs bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold"
+            className="h-10 px-4 rounded-xl text-xs bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold"
           >
             Buscar
           </Button>

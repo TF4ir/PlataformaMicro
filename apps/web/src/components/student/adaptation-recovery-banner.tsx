@@ -65,7 +65,7 @@ export function AdaptationRecoveryBanner({
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="h-8 w-8 rounded-lg bg-white border border-teal-200 text-[#0A635F] flex items-center justify-center flex-shrink-0">
+          <div className="h-8 w-8 rounded-lg bg-white border border-teal-200 text-nexo-primary flex items-center justify-center flex-shrink-0">
             <Sparkles className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -93,7 +93,7 @@ export function AdaptationRecoveryBanner({
           variant="outline"
           onClick={handleRecover}
           disabled={recovering}
-          className="border-[#0A635F] bg-white text-[#0A635F] hover:bg-teal-50 rounded-xl text-xs font-semibold gap-1.5 min-h-[40px] px-3.5 flex-shrink-0 w-full sm:w-auto"
+          className="border-nexo-primary bg-white text-nexo-primary hover:bg-teal-50 rounded-xl text-xs font-semibold gap-1.5 min-h-[40px] px-3.5 flex-shrink-0 w-full sm:w-auto"
         >
           <RefreshCw
             className={`w-3.5 h-3.5 ${recovering ? "animate-spin" : ""}`}

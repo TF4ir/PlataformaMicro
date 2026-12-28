@@ -583,7 +583,7 @@ export default function QuizActivePage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-white flex flex-col items-center justify-center space-y-4 px-6">
-        <Loader2 className="w-10 h-10 text-[#0A635F] animate-spin" />
+        <Loader2 className="w-10 h-10 text-nexo-primary animate-spin" />
         <p className="text-sm font-medium text-slate-600">
           Cargando actividad de aprendizaje...
         </p>
@@ -617,7 +617,7 @@ export default function QuizActivePage() {
               <RefreshCw className="w-4 h-4" />
               Reintentar
             </Button>
-            <Button asChild className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl min-h-[44px]">
+            <Button asChild className="w-full bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl min-h-[44px]">
               <Link href={exitHref} className="flex-1">
                 {exitLabel}
               </Link>
@@ -735,7 +735,7 @@ export default function QuizActivePage() {
               activity.questions.length === 0
               }
               size="lg"
-              className="w-full h-12 bg-[#0A635F] hover:bg-[#0B2D34] text-white font-bold rounded-xl shadow-sm text-sm flex items-center justify-center gap-2 min-h-[48px]"
+              className="w-full h-12 bg-nexo-primary hover:bg-nexo-primary-hover text-white font-bold rounded-xl shadow-sm text-sm flex items-center justify-center gap-2 min-h-[48px]"
             >
               {isSubmittingAnswer ? (
                 <>
@@ -768,7 +768,7 @@ export default function QuizActivePage() {
           className="w-full bg-slate-100 h-1.5 overflow-hidden"
         >
           <div
-            className="bg-[#0A635F] h-full w-full origin-left transition-transform duration-300 ease-nexo-out"
+            className="bg-nexo-primary h-full w-full origin-left transition-transform duration-300 ease-nexo-out"
             style={{ transform: `scaleX(${progressRatio})` }}
           />
         </div>
@@ -821,7 +821,7 @@ export default function QuizActivePage() {
             aria-live="polite"
             className="p-8 rounded-3xl border-teal-200 bg-teal-50/70 text-center space-y-4 shadow-xs"
           >
-            <Loader2 className="w-8 h-8 animate-spin text-[#0A635F] mx-auto" aria-hidden="true" />
+            <Loader2 className="w-8 h-8 animate-spin text-nexo-primary mx-auto" aria-hidden="true" />
             <div className="space-y-1">
               <h2 className="text-lg font-bold text-slate-900">
                 Calificando tus respuestas...
@@ -859,9 +859,9 @@ export default function QuizActivePage() {
                     disabled={isSubmittingAnswer || isFinalizing || pendingFinalize}
                     onClick={() => handleSelectOption(opt.id)}
                     className={cn(
-                      "w-full flex items-center justify-between p-4 rounded-2xl border text-left min-h-[56px] active:scale-[0.985] touch-manipulation transition-[border-color,background-color,box-shadow,transform] duration-150 ease-nexo-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                      "w-full flex items-center justify-between p-4 rounded-2xl border text-left min-h-[56px] active:scale-[0.985] touch-manipulation transition-[border-color,background-color,box-shadow,transform] duration-150 ease-nexo-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                       isSelected
-                        ? "border-[#0A635F] bg-[#f0fdfa] shadow-xs ring-1 ring-[#0A635F]"
+                        ? "border-nexo-primary bg-[#f0fdfa] shadow-xs ring-1 ring-nexo-primary"
                         : "border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50/50"
                     )}
                   >
@@ -870,7 +870,7 @@ export default function QuizActivePage() {
                         className={cn(
                           "h-8 w-8 rounded-xl font-bold text-xs flex items-center justify-center flex-shrink-0 transition-colors",
                           isSelected
-                            ? "bg-[#0A635F] text-white"
+                            ? "bg-nexo-primary text-white"
                             : "bg-slate-100 text-slate-700"
                         )}
                       >
@@ -885,7 +885,7 @@ export default function QuizActivePage() {
                       className={cn(
                         "h-5 w-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 transition-colors",
                         isSelected
-                          ? "border-[#0A635F] bg-[#0A635F]"
+                          ? "border-nexo-primary bg-nexo-primary"
                           : "border-slate-300"
                       )}
                     >
@@ -941,7 +941,7 @@ export default function QuizActivePage() {
               (selectedOptionId || pendingFinalize) &&
               !isSubmittingAnswer &&
               !isFinalizing
-              ? "bg-[#0A635F] hover:bg-[#0B2D34] text-white shadow-sm"
+              ? "bg-nexo-primary hover:bg-nexo-primary-hover text-white shadow-sm"
               : "bg-slate-200 text-slate-600 cursor-not-allowed"
               )}
             >

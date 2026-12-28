@@ -296,7 +296,7 @@ export default function TeacherReportsPage() {
 
         <div className="flex flex-wrap items-center gap-2">
           {courseOptions.length > 0 && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 h-10 shadow-2xs focus-within:ring-2 focus-within:ring-[#0A635F]">
+            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 h-10 shadow-2xs focus-within:ring-2 focus-within:ring-nexo-primary">
               <Filter className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
               <select
                 aria-label="Filtrar por asignatura"
@@ -305,7 +305,7 @@ export default function TeacherReportsPage() {
                   setSelectedCourseId(e.target.value);
                   setSelectedSectionId("");
                 }}
-                className="text-xs font-medium text-slate-700 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+                className="text-xs font-medium text-slate-700 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded"
               >
                 <option value="">Todas las asignaturas</option>
                 {courseOptions.map((c) => (
@@ -318,12 +318,12 @@ export default function TeacherReportsPage() {
           )}
 
           {sectionOptions.length > 0 && (
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 h-10 shadow-2xs focus-within:ring-2 focus-within:ring-[#0A635F]">
+            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 h-10 shadow-2xs focus-within:ring-2 focus-within:ring-nexo-primary">
               <select
                 aria-label="Filtrar por sección"
                 value={selectedSectionId}
                 onChange={(e) => setSelectedSectionId(e.target.value)}
-                className="text-xs font-medium text-slate-700 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+                className="text-xs font-medium text-slate-700 bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded"
               >
                 <option value="">Todas las secciones</option>
                 {sectionOptions.map((sec) => (
@@ -482,9 +482,9 @@ export default function TeacherReportsPage() {
                   document.getElementById(getTabElementIds("teacher-reports", nextTabId).tabDomId)?.focus();
                 }
               }}
-              className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+              className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 isActive
-                  ? "bg-white text-[#0A635F] shadow-xs"
+                  ? "bg-white text-nexo-primary shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -504,9 +504,9 @@ export default function TeacherReportsPage() {
           className="space-y-5 focus:outline-none"
         >
           {aiInsight ? (
-            <div className="rounded-2xl p-5 bg-gradient-to-r from-teal-900 via-[#0B2D34] to-[#123E45] text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="rounded-2xl p-5 bg-gradient-to-r from-brand-900 via-nexo-sidebar to-nexo-sidebar-hover text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#69D7C9]">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-nexo-sidebar-accent">
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
                   Síntesis respaldada
                 </span>
@@ -518,7 +518,7 @@ export default function TeacherReportsPage() {
                 </p>
               </div>
               {aiInsight.recommended_focus_kc && (
-                <Button asChild className="bg-[#69D7C9] hover:bg-[#52c4b5] text-[#0B2D34] font-bold text-xs rounded-xl min-h-[40px]">
+                <Button asChild className="bg-nexo-sidebar-accent hover:bg-[#52c4b5] text-nexo-sidebar font-bold text-xs rounded-xl min-h-[40px]">
                   <Link href="/teacher/activities" className="flex-shrink-0">
                     Programar repaso ({aiInsight.recommended_focus_kc})
                   </Link>
@@ -635,7 +635,7 @@ export default function TeacherReportsPage() {
                       />
                       <Bar
                         dataKey="average_accuracy"
-                        fill="#0A635F"
+                        fill="rgb(var(--nexo-primary-rgb))"
                         radius={[6, 6, 0, 0]}
                       />
                     </BarChart>
@@ -689,7 +689,7 @@ export default function TeacherReportsPage() {
                       />
                       <Bar
                         dataKey="attempts_count"
-                        fill="#0f766e"
+                        fill="rgb(var(--nexo-primary-rgb))"
                         radius={[6, 6, 0, 0]}
                       />
                     </BarChart>
@@ -1005,7 +1005,7 @@ export default function TeacherReportsPage() {
                       type="monotone"
                       dataKey="historical_observed"
                       name="Precisión observada"
-                      stroke="#0A635F"
+                      stroke="rgb(var(--nexo-primary-rgb))"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
                       connectNulls={false}
@@ -1128,7 +1128,7 @@ export default function TeacherReportsPage() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="space-y-0.5">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-[#0A635F]" aria-hidden="true" />
+              <ShieldCheck className="w-4 h-4 text-nexo-primary" aria-hidden="true" />
               <h2 className="text-base font-bold text-slate-900">
                 Exportaciones de investigación (Sin PII — Ley N.° 29733)
               </h2>

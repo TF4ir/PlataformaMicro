@@ -80,7 +80,7 @@ export function RecommendationCard({
         className="relative overflow-hidden rounded-3xl p-6 sm:p-7 text-white shadow-md"
         style={{
           background:
-            "radial-gradient(circle at 88% 45%, rgba(57, 190, 173, 0.22), transparent 46%), linear-gradient(145deg, #0B2D34 0%, #123E45 55%, #0A635F 100%)",
+            "radial-gradient(circle at 88% 45%, rgb(var(--nexo-primary-rgb) / 0.34), transparent 46%), linear-gradient(145deg, rgb(var(--nexo-sidebar-rgb)) 0%, rgb(var(--nexo-sidebar-hover-rgb)) 55%, rgb(var(--nexo-primary-rgb)) 100%)",
         }}
       >
         <div className="relative z-10 space-y-3.5 max-w-3xl">
@@ -95,7 +95,7 @@ export function RecommendationCard({
             {statusInfo.isInProgress && (
               <Badge
                 variant="info"
-                className="bg-[#69D7C9] text-[#0B2D34] border-transparent font-bold text-[11px]"
+                className="bg-nexo-sidebar-accent text-nexo-sidebar border-transparent font-bold text-[11px]"
               >
                 En progreso
               </Badge>
@@ -128,7 +128,7 @@ export function RecommendationCard({
               size="lg"
               disabled={isStarting || disabled}
               onClick={() => onStart(recommendation.id)}
-              className="bg-[#69D7C9] hover:bg-[#52c7b8] text-[#0B2D34] font-bold rounded-xl gap-2 min-h-[44px] shadow-sm"
+              className="bg-nexo-sidebar-accent hover:bg-[#52c7b8] text-nexo-sidebar font-bold rounded-xl gap-2 min-h-[44px] shadow-sm"
             >
               {isStarting ? (
                 <>
@@ -244,7 +244,7 @@ export function RecommendationCard({
             className={cn(
             "rounded-xl text-xs font-semibold gap-1.5 min-h-[40px] px-4 shrink-0",
             primaryCta
-            ? "bg-[#0A635F] hover:bg-[#0B2D34] text-white"
+            ? "bg-nexo-primary hover:bg-nexo-primary-hover text-white"
             : "border-teal-300 text-teal-900 hover:bg-teal-50 bg-white"
             )}
           >

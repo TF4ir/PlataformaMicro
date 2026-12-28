@@ -159,7 +159,7 @@ export default function QuizResultsFeedbackPage() {
   if (loading) {
     return (
       <div className="min-h-screen bg-white flex flex-col items-center justify-center space-y-4 px-6">
-        <Loader2 className="w-10 h-10 text-[#0A635F] animate-spin" />
+        <Loader2 className="w-10 h-10 text-nexo-primary animate-spin" />
         <p className="text-sm font-medium text-slate-600">
           Cargando resultados de tu intento...
         </p>
@@ -197,7 +197,7 @@ export default function QuizResultsFeedbackPage() {
                 Reintentar
               </Button>
             )}
-            <Button asChild className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl min-h-[44px]">
+            <Button asChild className="w-full bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl min-h-[44px]">
               <Link href="/dashboard" className="flex-1">
                 Ir a Mi plan
               </Link>
@@ -249,7 +249,7 @@ export default function QuizResultsFeedbackPage() {
                   isHighMastery
                     ? "bg-[#d1fae5] text-[#059669]"
                     : isMediumMastery
-                    ? "bg-teal-50 text-[#0A635F]"
+                    ? "bg-teal-50 text-nexo-primary"
                     : "bg-amber-50 text-amber-700"
                 )}
               >
@@ -294,7 +294,7 @@ export default function QuizResultsFeedbackPage() {
               <p className="text-3xl sm:text-4xl font-black text-slate-900">
                 {scorePercent}%
               </p>
-              <p className="text-xs font-semibold text-[#0A635F]">
+              <p className="text-xs font-semibold text-nexo-primary">
                 {results.correct_answers}/{results.total_questions} aciertos
               </p>
             </div>
@@ -351,7 +351,7 @@ export default function QuizResultsFeedbackPage() {
             {relearningStatus.can_retry && relearningCopy.ctaLabel && (
               <Button
                 asChild
-                className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs min-h-[44px] px-5 shrink-0"
+                className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl text-xs min-h-[44px] px-5 shrink-0"
               >
                 <Link href={`/quiz/${activityId}?origin=direct`}>
                   {relearningCopy.ctaLabel}
@@ -384,7 +384,7 @@ export default function QuizResultsFeedbackPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs gap-1.5 min-h-[44px] px-5">
+              <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl text-xs gap-1.5 min-h-[44px] px-5">
                 <Link href="/dashboard">
                   {adaptationState?.isCompleted
                     ? "Ver mi plan actualizado"

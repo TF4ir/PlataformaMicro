@@ -697,7 +697,7 @@ function TeacherMicrocontentsWorkspace() {
           size="sm"
           onClick={() => openCreateForKc()}
           disabled={flatKcs.length === 0}
-          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[42px] px-4 text-xs"
+          className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[42px] px-4 text-xs"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           Nuevo microcontenido
@@ -728,7 +728,7 @@ function TeacherMicrocontentsWorkspace() {
               <Button
                 asChild
                 size="sm"
-                className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs gap-1.5 min-h-[36px]"
+                className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs gap-1.5 min-h-[36px]"
               >
                 <Link href={banner.nextStepHref}>
                   <span>{banner.nextStepLabel}</span>
@@ -739,7 +739,7 @@ function TeacherMicrocontentsWorkspace() {
             <button
               type="button"
               onClick={() => setBanner(null)}
-              className="p-1.5 rounded-md hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+              className="p-1.5 rounded-md hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
               aria-label="Cerrar notificación"
             >
               <X className="w-4 h-4" aria-hidden="true" />
@@ -994,7 +994,7 @@ function TeacherMicrocontentsWorkspace() {
                           size="sm"
                           disabled={publishingId === mc.id}
                           onClick={() => void handlePublishExisting(mc.id)}
-                          className="flex-1 min-h-[44px] bg-[#0A635F] hover:bg-[#0B2D34] text-white text-xs rounded-xl gap-1"
+                          className="flex-1 min-h-[44px] bg-nexo-primary hover:bg-nexo-primary-hover text-white text-xs rounded-xl gap-1"
                         >
                           {publishingId === mc.id ? (
                             <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
@@ -1126,7 +1126,7 @@ function TeacherMicrocontentsWorkspace() {
                               size="sm"
                               disabled={publishingId === mc.id}
                               onClick={() => void handlePublishExisting(mc.id)}
-                              className="h-8 bg-[#0A635F] hover:bg-[#0B2D34] text-white text-xs rounded-lg gap-1"
+                              className="h-8 bg-nexo-primary hover:bg-nexo-primary-hover text-white text-xs rounded-lg gap-1"
                             >
                               {publishingId === mc.id ? (
                                 <Loader2 className="w-3 h-3 animate-spin" />
@@ -1169,7 +1169,7 @@ function TeacherMicrocontentsWorkspace() {
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="p-2 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                className="p-2 rounded-lg text-slate-600 hover:text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                 aria-label="Cerrar editor"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -1510,7 +1510,7 @@ function TeacherMicrocontentsWorkspace() {
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
-                      <PlayCircle className="w-4 h-4 text-[#0A635F]" />
+                      <PlayCircle className="w-4 h-4 text-nexo-primary" />
                       Video corto de apoyo (URL de YouTube o Vimeo)
                     </h3>
                     <p className="text-[11px] text-slate-500">
@@ -1610,7 +1610,7 @@ function TeacherMicrocontentsWorkspace() {
                       type="button"
                       disabled={saveMode !== null}
                       onClick={() => void submitForm(true)}
-                      className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold gap-1.5"
+                      className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs font-semibold gap-1.5"
                     >
                       {saveMode === "publish" ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />

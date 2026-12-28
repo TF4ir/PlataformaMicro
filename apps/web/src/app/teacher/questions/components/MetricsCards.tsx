@@ -53,7 +53,7 @@ export function MetricsCards({
       icon: Clock,
       baseClass: "border-amber-200/80 bg-amber-50/30 hover:border-amber-400",
       activeClass:
-        "border-[#0A635F] ring-2 ring-[#0A635F]/20 bg-teal-50/40",
+        "border-nexo-primary ring-2 ring-nexo-primary/20 bg-teal-50/40",
       labelClass: "text-amber-900",
       valueClass: "text-amber-950",
       iconClass: "text-amber-700",
@@ -65,7 +65,7 @@ export function MetricsCards({
       icon: Layers,
       baseClass: "border-teal-200/80 bg-teal-50/25 hover:border-teal-400",
       activeClass:
-        "border-[#0A635F] ring-2 ring-[#0A635F]/20 bg-teal-50/60",
+        "border-nexo-primary ring-2 ring-nexo-primary/20 bg-teal-50/60",
       labelClass: "text-teal-900",
       valueClass: "text-teal-950",
       iconClass: "text-teal-700",
@@ -96,7 +96,7 @@ export function MetricsCards({
             aria-pressed={isActive}
             onClick={() => onSelectMetric?.(item.id)}
             className={cn(
-              "w-full text-left p-3.5 sm:p-4 rounded-2xl border shadow-2xs nexo-interactive-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] min-h-[76px]",
+              "w-full text-left p-3.5 sm:p-4 rounded-2xl border shadow-2xs nexo-interactive-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary min-h-[76px]",
               isActive ? item.activeClass : item.baseClass
             )}
           >

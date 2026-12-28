@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { NexoLogo } from "@/components/brand/nexo-logo";
 
 const STEPS = [
   {
@@ -36,17 +37,21 @@ const STEPS = [
 
 export default function PasswordRecoveryPage() {
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col justify-between py-12 px-6">
+    <div className="min-h-screen bg-nexo-surface flex flex-col justify-between py-12 px-6">
       <div className="max-w-lg mx-auto w-full space-y-6 my-auto">
-        {/* Back Link */}
-        <div>
+        {/* Brand + Back Link */}
+        <div className="flex items-center justify-between gap-3">
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
             Volver a iniciar sesión
           </Link>
+          <div className="flex items-center gap-2">
+            <NexoLogo size="xs" />
+            <span className="text-sm font-bold tracking-tight text-slate-900">Nexo</span>
+          </div>
         </div>
 
         {/* Card */}
@@ -108,7 +113,7 @@ export default function PasswordRecoveryPage() {
           </div>
 
           <div className="pt-1">
-            <Button asChild className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs h-11 transition-all">
+            <Button asChild className="w-full bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl text-xs h-11 transition-all">
               <Link href="/login">
                 Volver a iniciar sesión
               </Link>

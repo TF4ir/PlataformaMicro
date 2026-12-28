@@ -135,7 +135,7 @@ export default function StudentProgressPage() {
             <Button
               type="button"
               onClick={() => void loadProgress()}
-              className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl gap-2 min-h-[44px]"
+              className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl gap-2 min-h-[44px]"
             >
               <RefreshCw className="w-4 h-4" />
               Reintentar
@@ -369,7 +369,7 @@ export default function StudentProgressPage() {
             Completa tu diagnóstico o primer cuestionario para ver aquí tu evolución.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
-            <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold min-h-[40px] gap-1">
+            <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs font-semibold min-h-[40px] gap-1">
               <Link href="/dashboard">
                 Ir a Mi plan
                 <ChevronRight className="w-4 h-4" />
@@ -413,8 +413,8 @@ export default function StudentProgressPage() {
               >
                 <defs>
                   <linearGradient id="accuracyGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#0A635F" stopOpacity={0.4} />
-                    <stop offset="95%" stopColor="#0A635F" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="rgb(var(--nexo-primary-rgb))" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="rgb(var(--nexo-primary-rgb))" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
@@ -436,7 +436,7 @@ export default function StudentProgressPage() {
                 <Area
                   type="monotone"
                   dataKey="accuracy"
-                  stroke="#0A635F"
+                  stroke="rgb(var(--nexo-primary-rgb))"
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#accuracyGrad)"
@@ -527,7 +527,7 @@ export default function StudentProgressPage() {
                         <Progress
                           value={kc.observed.accuracyPercentage}
                           className="h-1.5"
-                          indicatorClassName="bg-[#0A635F]"
+                          indicatorClassName="bg-nexo-primary"
                         />
                       )}
 

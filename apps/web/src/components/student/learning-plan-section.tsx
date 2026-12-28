@@ -137,7 +137,7 @@ export function LearningPlanSection({
         </h2>
         <Card className="rounded-3xl border border-teal-200 bg-teal-50/60 p-6 space-y-2.5">
           <div className="flex items-center gap-2">
-            <CalendarClock className="w-5 h-5 text-[#0A635F]" aria-hidden="true" />
+            <CalendarClock className="w-5 h-5 text-nexo-primary" aria-hidden="true" />
             <h3 className="text-base font-bold text-slate-900">
               Pausa de práctica antes de tu próxima evaluación
             </h3>
@@ -225,7 +225,7 @@ export function LearningPlanSection({
                   Retoma tu repaso pendiente cuando estés listo.
                 </p>
               </div>
-              <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl min-h-[44px]">
+              <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl min-h-[44px]">
                 <Link href="/recommendations">
                   Continuar en repasos
                 </Link>
@@ -272,7 +272,7 @@ export function LearningPlanSection({
                   Consulta tus repasos activos en tu bandeja.
                 </p>
               </div>
-              <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl min-h-[44px]">
+              <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl min-h-[44px]">
                 <Link href="/recommendations">
                   Ver recomendaciones
                 </Link>
@@ -370,13 +370,13 @@ export function LearningPlanSection({
           className="relative overflow-hidden rounded-3xl p-6 sm:p-7 text-white shadow-md"
           style={{
             background:
-              "radial-gradient(circle at 85% 45%, rgba(105, 215, 201, 0.22), transparent 45%), linear-gradient(145deg, #0B2D34 0%, #123E45 55%, #0A635F 100%)",
+              "radial-gradient(circle at 85% 45%, rgb(var(--nexo-sidebar-accent-rgb) / 0.24), transparent 45%), linear-gradient(145deg, rgb(var(--nexo-sidebar-rgb)) 0%, rgb(var(--nexo-sidebar-hover-rgb)) 55%, rgb(var(--nexo-primary-rgb)) 100%)",
           }}
         >
           <div className="space-y-3.5 max-w-2xl">
             <Badge
               variant="secondary"
-              className="bg-[#69D7C9]/20 text-[#69D7C9] border border-[#69D7C9]/40 text-xs px-2.5 py-0.5 gap-1.5"
+              className="bg-nexo-sidebar-accent/20 text-nexo-sidebar-accent border border-nexo-sidebar-accent/40 text-xs px-2.5 py-0.5 gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
               {planView.badgeLabel}
@@ -390,7 +390,7 @@ export function LearningPlanSection({
             <div className="pt-1">
               <Button asChild
                 size="lg"
-                className="bg-[#69D7C9] hover:bg-[#52c7b8] text-[#0B2D34] font-bold rounded-xl gap-2 min-h-[44px]"
+                className="bg-nexo-sidebar-accent hover:bg-[#52c7b8] text-nexo-sidebar font-bold rounded-xl gap-2 min-h-[44px]"
               >
                 <Link href={planView.ctaHref}>
                   {planView.ctaLabel}
@@ -419,7 +419,7 @@ export function LearningPlanSection({
             </div>
             <Button asChild
               size="lg"
-              className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 min-h-[44px] w-full sm:w-auto"
+              className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl gap-2 min-h-[44px] w-full sm:w-auto"
             >
               <Link href={planView.ctaHref} className="shrink-0">
                 {planView.ctaLabel}
@@ -457,7 +457,7 @@ export function LearningPlanSection({
                   </Link>
                 </Button>
               )}
-              <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl font-semibold gap-2 min-h-[44px]">
+              <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl font-semibold gap-2 min-h-[44px]">
                 <Link href={planView.ctaHref}>
                   {planView.ctaLabel}
                   <ChevronRight className="w-4 h-4" />

@@ -126,7 +126,7 @@ export default function RecommendationPrelaunchPage({ params }: Props) {
               <RefreshCw className="w-4 h-4" />
               Reintentar
             </Button>
-            <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl min-h-[44px]">
+            <Button asChild className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl min-h-[44px]">
               <Link href="/recommendations">
                 Volver a mis repasos
               </Link>
@@ -266,7 +266,7 @@ export default function RecommendationPrelaunchPage({ params }: Props) {
             size="lg"
             disabled={isStarting}
             onClick={() => void handleStartRecommendation(recommendation.id)}
-            className="w-full bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[48px]"
+            className="w-full bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[48px]"
           >
             {isStarting ? (
               <>
@@ -294,7 +294,7 @@ export default function RecommendationPrelaunchPage({ params }: Props) {
             <div className="flex flex-wrap gap-2.5">
               <Button asChild
                 size="sm"
-                className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[40px]"
+                className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs min-h-[40px]"
               >
                 <Link href="/dashboard">
                   Ir a Mi plan

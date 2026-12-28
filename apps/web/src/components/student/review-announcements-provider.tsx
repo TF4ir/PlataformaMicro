@@ -278,7 +278,7 @@ export function StudentReviewAnnouncementBanner() {
     >
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="h-7 w-7 rounded-lg bg-[#0A635F] text-white flex items-center justify-center shrink-0">
+          <div className="h-7 w-7 rounded-lg bg-nexo-primary text-white flex items-center justify-center shrink-0">
             {copy.isInProgress ? (
               <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (

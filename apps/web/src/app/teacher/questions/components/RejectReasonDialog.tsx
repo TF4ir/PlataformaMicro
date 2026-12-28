@@ -64,7 +64,7 @@ export function RejectReasonDialog({
           onClick={onClose}
           disabled={isSubmitting}
           aria-label="Cerrar diálogo de descarte"
-          className="text-slate-600 hover:text-slate-800 rounded-lg p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+          className="text-slate-600 hover:text-slate-800 rounded-lg p-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
         >
           <X className="w-5 h-5" aria-hidden="true" />
         </button>
@@ -84,7 +84,7 @@ export function RejectReasonDialog({
               key={p}
               type="button"
               onClick={() => setReason(p)}
-              className="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 border border-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+              className="text-[11px] px-2.5 py-1 rounded-full bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-700 border border-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
             >
               {p}
             </button>
