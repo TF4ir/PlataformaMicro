@@ -958,3 +958,28 @@ def test_read_only_filesystem_guarantees() -> None:
     finally:
         if os.path.exists(test_file):
             os.remove(test_file)
+
+
+def test_aws_templates_resource_optimization_guardrails() -> None:
+    """ECR and Lambda templates enforce lifecycle bounds, retention, and concurrency options."""
+    repo_root = Path(__file__).resolve().parents[3]
+    ecr_text = (repo_root / "deploy/aws/ecr.yaml").read_text(encoding="utf-8")
+    template_text = (repo_root / "deploy/aws/template.yaml").read_text(encoding="utf-8")
+
+    # ECR lifecycle: priority 1 expires untagged, priority 2 keeps last 3 images
+    assert '"tagStatus": "untagged"' in ecr_text
+    assert '"rulePriority": 1' in ecr_text
+    assert '"rulePriority": 2' in ecr_text
+    assert '"countNumber": 3' in ecr_text
+
+    # Lambda template optimization & safety guardrails
+    for token in (
+        "LogRetentionDays:",
+        "Default: 14",
+        "LambdaArchitecture:",
+        "ReservedConcurrency:",
+        "HasReservedConcurrency:",
+        "ReservedConcurrentExecutions:",
+        'DB_POOL_MAX_SIZE: "5"',
+    ):
+        assert token in template_text, f"Missing '{token}' in deploy/aws/template.yaml"

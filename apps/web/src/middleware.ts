@@ -114,7 +114,9 @@ export async function middleware(req: NextRequest) {
   switch (decision.kind) {
     case "public":
     case "allow":
-      return applySecurityHeaders(response);
+      // Pass-through responses receive defensive headers from next.config.mjs `headers()`
+      // (`source: "/(.*)"`); applying them again here duplicates headers on Cloudflare/OpenNext.
+      return response;
 
     case "redirect": {
       const redirectResponse = NextResponse.redirect(

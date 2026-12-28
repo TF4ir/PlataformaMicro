@@ -51,9 +51,9 @@ test("next.config.mjs disables poweredByHeader and exports security headers()", 
   assert.match(source, /buildSecurityHeaders/);
 });
 
-test("middleware.ts wraps responses with applySecurityHeaders", () => {
+test("middleware.ts applies security headers on short-circuit responses without duplicating next.config headers", () => {
   const source = fs.readFileSync(path.join(webRoot, "src/middleware.ts"), "utf8");
-  assert.match(source, /applySecurityHeaders\(response\)/);
+  assert.doesNotMatch(source, /applySecurityHeaders\(response\)/);
   assert.match(source, /applySecurityHeaders\(redirectResponse\)/);
   assert.match(source, /applySecurityHeaders\(forbidden\)/);
 });

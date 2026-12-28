@@ -94,10 +94,43 @@ Parameters:
       Keep 'false' in real production so missing API keys fail cleanly with 503
       instead of serving mock questions.
 
+  LambdaArchitecture:
+    Type: String
+    Default: x86_64
+    AllowedValues:
+      - x86_64
+      - arm64
+    Description: >
+      Lambda CPU architecture. Default x86_64 matches local Docker builds;
+      switch to arm64 (Graviton2, ~20% cheaper per GB-s) when building
+      linux/arm64 images via buildx/QEMU or an ARM CI runner.
+
+  LogRetentionDays:
+    Type: Number
+    Default: 14
+    AllowedValues:
+      - 7
+      - 14
+      - 30
+      - 60
+      - 90
+    Description: CloudWatch Logs retention window in days.
+
+  ReservedConcurrency:
+    Type: Number
+    Default: 0
+    MinValue: 0
+    MaxValue: 100
+    Description: >
+      Optional per-function concurrency cap to bound Function URL bursts and
+      Supavisor pool usage (0 = unreserved/account default; set e.g. 10 when
+      account concurrency quota exceeds 10).
+
+Conditions:
+  HasReservedConcurrency: !Not [!Equals [!Ref ReservedConcurrency, 0]]
+
 Globals:
   Function:
-    Architectures:
-      - x86_64
     Tags:
       Project: PlataformaMicro
       Component: ml-api
@@ -107,7 +140,7 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/${AWS::StackName}"
-      RetentionInDays: 30
+      RetentionInDays: !Ref LogRetentionDays
       Tags:
         - Key: Project
           Value: PlataformaMicro
@@ -155,8 +188,14 @@ Resources:
       Role: !GetAtt MlApiFunctionRole.Arn
       PackageType: Image
       ImageUri: !Ref ImageUri
+      Architectures:
+        - !Ref LambdaArchitecture
       MemorySize: !Ref MemorySize
       Timeout: !Ref Timeout
+      ReservedConcurrentExecutions: !If
+        - HasReservedConcurrency
+        - !Ref ReservedConcurrency
+        - !Ref "AWS::NoValue"
       Environment:
         Variables:
           ENVIRONMENT: !Ref Environment
