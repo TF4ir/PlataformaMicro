@@ -36,9 +36,20 @@ from app.content_generation.schemas.extracted_document import (
 )
 
 HTML_TAG_PATTERN = re.compile(
-    r"<\s*/?\s*(?:script|iframe|style|object|embed|svg|applet|meta|link|form|input|button|a|img|div|span|p|body|html)[^>]*>",
+    r"<\s*/?\s*(?:script|iframe|style|object|embed|svg|applet|meta|link|form|input|button|a|img|div|span|p|body|html|video|audio|source|details|marquee|math|base|textarea|select|option)[^>]*>",
     re.IGNORECASE,
 )
+
+DANGEROUS_URI_OR_EVENT_PATTERN = re.compile(
+    r"(?:javascript\s*:|vbscript\s*:|data\s*:\s*text/html|"
+    r"\bon(?:error|load|click|mouseover|mouseout|focus|blur|submit|input|animationstart)\s*=)",
+    re.IGNORECASE,
+)
+
+
+def _contains_unsafe_markup(text: str) -> bool:
+    """Detect raw HTML tags, executable URIs, or inline event handlers without blocking math (< / >)."""
+    return bool(HTML_TAG_PATTERN.search(text) or DANGEROUS_URI_OR_EVENT_PATTERN.search(text))
 
 
 class QuestionType(StrEnum):
@@ -92,6 +103,7 @@ class QuestionOptionDraft(BaseModel):
     text: str = Field(
         ...,
         min_length=1,
+        max_length=600,
         description="Enunciado de la opción o distractor",
     )
     is_correct: bool = Field(
@@ -100,6 +112,7 @@ class QuestionOptionDraft(BaseModel):
     )
     misconception_explanation: str | None = Field(
         default=None,
+        max_length=800,
         description="Explicación del error conceptual que representa el distractor (opcional)",
     )
 
@@ -111,9 +124,9 @@ class QuestionOptionDraft(BaseModel):
             raise EmptyOptionTextError(
                 "El texto de la alternativa no puede estar vacío."
             )
-        if HTML_TAG_PATTERN.search(stripped):
+        if _contains_unsafe_markup(stripped):
             raise UnprocessedHtmlError(
-                "El texto de la alternativa no puede contener etiquetas HTML sin procesar."
+                "El texto de la alternativa no puede contener etiquetas HTML ni scripts sin procesar."
             )
         return stripped
 
@@ -127,11 +140,11 @@ class QuestionOptionDraft(BaseModel):
             raise ValueError(
                 "La alternativa correcta no puede incluir una explicación de error conceptual (solo los distractores)."
             )
-        if self.misconception_explanation and HTML_TAG_PATTERN.search(
+        if self.misconception_explanation and _contains_unsafe_markup(
             self.misconception_explanation
         ):
             raise UnprocessedHtmlError(
-                "La explicación de error conceptual no puede contener etiquetas HTML sin procesar."
+                "La explicación de error conceptual no puede contener etiquetas HTML ni scripts sin procesar."
             )
         return self
 
@@ -153,6 +166,7 @@ class QuestionSourceReference(BaseModel):
     snippet: str = Field(
         ...,
         min_length=1,
+        max_length=1200,
         description="Fragmento textual citado del documento que fundamenta el reactivo",
     )
 
@@ -186,6 +200,7 @@ class GeneratedQuestionDraft(BaseModel):
     question_text: str = Field(
         ...,
         min_length=1,
+        max_length=2000,
         description="Enunciado de la pregunta de evaluación",
     )
     question_type: QuestionType = Field(
@@ -207,11 +222,13 @@ class GeneratedQuestionDraft(BaseModel):
     explanation: str = Field(
         ...,
         min_length=1,
+        max_length=3000,
         description="Fundamentación formativa respaldada por el documento fuente",
     )
     source_references: list[QuestionSourceReference] = Field(
         ...,
         min_length=1,
+        max_length=5,
         description="Referencias documentales con número de página/diapositiva y texto de respaldo",
     )
 
@@ -230,9 +247,9 @@ class GeneratedQuestionDraft(BaseModel):
             raise EmptyQuestionTextError(
                 "El enunciado de la pregunta no puede estar vacío."
             )
-        if HTML_TAG_PATTERN.search(stripped_text):
+        if _contains_unsafe_markup(stripped_text):
             raise UnprocessedHtmlError(
-                "El enunciado de la pregunta no puede contener etiquetas HTML sin procesar."
+                "El enunciado de la pregunta no puede contener etiquetas HTML ni scripts sin procesar."
             )
 
         # 2. Explicación no vacía tras strip y sin HTML no procesado
@@ -241,15 +258,19 @@ class GeneratedQuestionDraft(BaseModel):
             raise EmptyExplanationError(
                 "La explicación formativa no puede estar vacía."
             )
-        if HTML_TAG_PATTERN.search(stripped_explanation):
+        if _contains_unsafe_markup(stripped_explanation):
             raise UnprocessedHtmlError(
-                "La explicación de la pregunta no puede contener etiquetas HTML sin procesar."
+                "La explicación de la pregunta no puede contener etiquetas HTML ni scripts sin procesar."
             )
 
-        # 3. KC sugerido no vacío tras strip
+        # 3. KC sugerido no vacío tras strip y sin HTML no procesado
         if not self.suggested_kc_name.strip():
             raise EmptyQuestionTextError(
                 "El nombre del componente de conocimiento sugerido no puede estar vacío."
+            )
+        if _contains_unsafe_markup(self.suggested_kc_name):
+            raise UnprocessedHtmlError(
+                "El nombre del componente de conocimiento no puede contener etiquetas HTML ni scripts sin procesar."
             )
 
         # 4. Validar dificultad numérica si es float

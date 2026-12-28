@@ -22,14 +22,17 @@ import os
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import asyncpg
 import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import ec
 from httpx import ASGITransport, AsyncClient
 from pptx import Presentation
 
+import app.core.auth as auth_mod
 from app.adaptation.adaptation_engine import AdaptationEngine
 from app.content_generation.dependencies import get_question_generation_service
 from app.content_generation.exceptions import ContentGenerationError
@@ -52,6 +55,9 @@ DATABASE_URL = os.getenv(
 )
 
 
+_TEST_EC_PRIVATE_KEY = ec.generate_private_key(ec.SECP256R1())
+
+
 def _create_jwt(user_id: uuid.UUID, tenant_id: uuid.UUID, role: str, email: str) -> str:
     now = datetime.now(UTC)
     payload = {
@@ -66,6 +72,8 @@ def _create_jwt(user_id: uuid.UUID, tenant_id: uuid.UUID, role: str, email: str)
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(hours=2)).timestamp()),
     }
+    if settings.ENVIRONMENT.lower() == "production":
+        return jwt.encode(payload, _TEST_EC_PRIVATE_KEY, algorithm="ES256", headers={"kid": "r44-key"})
     return jwt.encode(payload, settings.SUPABASE_JWT_SECRET, algorithm="HS256")
 
 
@@ -312,12 +320,17 @@ def test_r44_lambda_packaging_and_llm_production_safety(restore_runtime_settings
 
 
 @pytest.mark.asyncio
-async def test_r44_llm_production_http_503_when_unconfigured(r44_context):
+async def test_r44_llm_production_http_503_when_unconfigured(r44_context, monkeypatch):
     """HTTP /jobs/from-text returns 503 CONTENT_GENERATION_UNAVAILABLE when production has no real LLM key."""
     ctx = r44_context
-    t_jwt = _create_jwt(ctx["teacher_id"], ctx["tenant_id"], "teacher", "doc@example.invalid")
     settings.ENVIRONMENT = "production"
     settings.ALLOW_MOCK_LLM_IN_PRODUCTION = False
+    monkeypatch.setattr(
+        auth_mod,
+        "_get_jwks_signing_key",
+        lambda _token: SimpleNamespace(key=_TEST_EC_PRIVATE_KEY.public_key()),
+    )
+    t_jwt = _create_jwt(ctx["teacher_id"], ctx["tenant_id"], "teacher", "doc@example.invalid")
 
     with patch.dict(os.environ, {"ENVIRONMENT": "production", "LLM_PROVIDER": "mock"}, clear=False):
         transport = ASGITransport(app=app)
@@ -466,10 +479,16 @@ async def test_r44_adaptation_engine_production_synthetic_test_mode(r44_context)
 
 
 @pytest.mark.asyncio
-async def test_r44_full_prototype_e2e_teacher_to_student_cycle(r44_context):
+async def test_r44_full_prototype_e2e_teacher_to_student_cycle(r44_context, monkeypatch):
     """End-to-end journey: Teacher PPTX -> drafts -> approve -> practice & delayed_assessment -> microcontent video -> student inference -> announcement -> review & quiz -> teacher analytics."""
     ctx = r44_context
     pool = ctx["pool"]
+    settings.ENVIRONMENT = "production"
+    monkeypatch.setattr(
+        auth_mod,
+        "_get_jwks_signing_key",
+        lambda _token: SimpleNamespace(key=_TEST_EC_PRIVATE_KEY.public_key()),
+    )
     t_jwt = _create_jwt(ctx["teacher_id"], ctx["tenant_id"], "teacher", "doc@example.invalid")
     s_jwt = _create_jwt(ctx["student_id"], ctx["tenant_id"], "student", "est@example.invalid")
     t_headers = {"Authorization": f"Bearer {t_jwt}"}
@@ -486,7 +505,6 @@ async def test_r44_full_prototype_e2e_teacher_to_student_cycle(r44_context):
         "Nota docente: recordar el rol de los tilacoides y el ciclo de Calvin.",
     )
 
-    settings.ENVIRONMENT = "production"
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         # 1. Teacher uploads PPTX -> generates draft in quarantine -> edits & approves

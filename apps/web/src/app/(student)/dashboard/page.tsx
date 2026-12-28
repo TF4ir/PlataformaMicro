@@ -279,7 +279,7 @@ export default function StudentDashboardPage() {
                 return (
                   <div
                     key={act.activity_id}
-                    className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    className="nexo-interactive-card px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 first:rounded-t-2xl last:rounded-b-2xl"
                   >
                     <div className="space-y-1 min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -347,11 +347,11 @@ export default function StudentDashboardPage() {
                 <span>Repasos pendientes</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-base font-bold text-slate-900">
+                <span className="text-base font-bold text-slate-900 tabular-nums">
                   {formatCountMetric(activeReviewsCount).display}
                 </span>
                 {(summary.inProgressReviews ?? 0) > 0 && (
-                  <span className="text-[11px] font-medium text-teal-700">
+                  <span className="text-[11px] font-medium text-teal-700 tabular-nums">
                     ({summary.inProgressReviews} en curso)
                   </span>
                 )}
@@ -364,7 +364,7 @@ export default function StudentDashboardPage() {
               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>Cuestionarios completados</span>
             </div>
-            <span className="text-base font-bold text-slate-900">
+            <span className="text-base font-bold text-slate-900 tabular-nums">
               {formatCountMetric(summary.completedQuizzes).display}
             </span>
           </div>
@@ -374,7 +374,7 @@ export default function StudentDashboardPage() {
               <BookOpen className="w-4 h-4 text-teal-700 shrink-0" />
               <span>Contenidos disponibles</span>
             </div>
-            <span className="text-base font-bold text-slate-900">
+            <span className="text-base font-bold text-slate-900 tabular-nums">
               {formatCountMetric(summary.availableMicrocontents).display}
             </span>
           </div>
@@ -469,7 +469,7 @@ export default function StudentDashboardPage() {
               {lastActivity.lastQuizAttempt ? (
                 <p className="text-sm font-semibold text-slate-900 truncate">
                   {lastActivity.lastQuizAttempt.activityTitle}
-                  <span className="text-xs font-semibold text-[#0A635F]">
+                  <span className="text-xs font-semibold text-[#0A635F] tabular-nums">
                     {" "}
                     ·{" "}
                     {lastActivity.lastQuizAttempt.score !== null

@@ -209,6 +209,18 @@ export function formatInlineGenerationError(err: unknown): string {
   if (code === "LLM_MODEL_UNAVAILABLE") {
     return "El modelo IA configurado no está disponible actualmente. Verifica la configuración del servicio o usa 'Crear pregunta manual'.";
   }
+  if (code === "PROMPT_INJECTION_DETECTED") {
+    return (
+      "Las instrucciones o el texto contienen directivas no permitidas ajenas a la generación curricular. " +
+      "Redacta únicamente criterios pedagógicos (tema, nivel cognitivo, formato o enfoque)."
+    );
+  }
+  if (code === "GENERATION_RATE_LIMITED") {
+    return (
+      message ||
+      "Alcanzaste temporalmente el límite de solicitudes de generación con IA. Espera unos minutos o crea una pregunta manual."
+    );
+  }
   if (
     code === "LLM_RATE_LIMITED" ||
     code === "PROVIDER_RATE_LIMIT_EXCEEDED" ||

@@ -21,7 +21,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { SafeVideoEmbed } from "@/components/microcontent/safe-video-embed";
 import { PhotosynthesisDiagram } from "@/components/student/photosynthesis-diagram";
 import { StudentFlowStepper } from "@/components/student/flow-stepper";
@@ -598,29 +597,42 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
     origin === "recommendation" &&
     completionAction.kind !== "recommendation_mismatch";
 
+  const goToStep = (nextStep: number) => {
+    const clamped = Math.min(Math.max(1, nextStep), sections.length);
+    setActiveStep(clamped);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const progressRatio = sections.length > 0 ? activeStep / sections.length : 1;
+
   return (
     <div className="min-h-screen bg-white flex flex-col">
-      {/* Thin Top Progress Bar */}
-      <Progress
-        value={(activeStep / sections.length) * 100}
-        className="h-1.5 rounded-none"
-        indicatorClassName="bg-[#0A635F]"
-      />
+      {/* Sticky Minimal Header with GPU scaleX Progress Rail */}
+      <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 backdrop-blur-md">
+        <div
+          aria-hidden="true"
+          className="h-1.5 w-full bg-slate-100 overflow-hidden"
+        >
+          <div
+            className="h-full w-full origin-left bg-[#0A635F] transition-transform duration-300 ease-nexo-out"
+            style={{ transform: `scaleX(${progressRatio})` }}
+          />
+        </div>
 
-      {/* Focused Minimal Header */}
-      <header className="border-b border-slate-200/80 px-4 sm:px-6 py-3.5 bg-white">
-        <div className="max-w-3xl mx-auto flex flex-col gap-3">
+        <div className="px-4 sm:px-6 py-3 max-w-5xl mx-auto flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-3">
             <Link
               href={exitHref}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition-colors py-1 min-h-[36px]"
             >
-              <ChevronLeft className="w-4 h-4" />
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               {exitLabel}
             </Link>
 
-            <span className="text-xs font-medium text-slate-500 inline-flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-slate-600" />
+            <span className="text-xs font-medium text-slate-500 inline-flex items-center gap-1.5 tabular-nums">
+              <Clock className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
               {totalDurationLabel}
               {sections.length > 1 && ` · ${activeStep}/${sections.length}`}
             </span>
@@ -635,75 +647,139 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
         </div>
       </header>
 
-      {/* Focused Single-Column Reading Area */}
-      <main className="flex-1 px-4 sm:px-6 py-6 sm:py-9 max-w-3xl mx-auto w-full space-y-6">
-        {/* Compact Lesson Title Block */}
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <Badge
-              variant={
-                origin === "recommendation" && bandInfo
-                  ? bandInfo.variant
-                  : "secondary"
-              }
-              className="text-[11px] font-semibold"
-            >
-              {contextLabel}
-            </Badge>
-            <span>
-              {microcontent.course_name
-                ? `${microcontent.course_name} · ${kcName}`
-                : kcName}
-            </span>
+      {/* Focused Reading Area (Left Sticky Rail on Desktop when multi-section) */}
+      <main
+        className={cn(
+          "flex-1 px-4 sm:px-6 py-6 sm:py-9 mx-auto w-full",
+          sections.length > 1
+            ? "max-w-5xl lg:grid lg:grid-cols-[240px_1fr] lg:gap-8 lg:items-start"
+            : "max-w-3xl"
+        )}
+      >
+        {/* Desktop Sticky Section Index */}
+        {sections.length > 1 && (
+          <aside className="hidden lg:block sticky top-28 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 space-y-3">
+            <div className="space-y-1">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                Contenido de la lección
+              </p>
+              <p className="text-xs font-semibold text-slate-800 inline-flex items-center gap-1.5 tabular-nums">
+                <Clock className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
+                {totalDurationLabel}
+              </p>
+            </div>
+            <nav aria-label="Índice de secciones" className="space-y-1.5">
+              {sections.map((step) => {
+                const isPast = step.id < activeStep;
+                const isCurrent = step.id === activeStep;
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    aria-current={isCurrent ? "step" : undefined}
+                    onClick={() => goToStep(step.id)}
+                    className={cn(
+                      "w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-left transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                      isCurrent
+                        ? "bg-white text-[#0A635F] border border-teal-300 shadow-2xs"
+                        : isPast
+                          ? "text-emerald-800 hover:bg-emerald-50/70"
+                          : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "h-5 w-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 tabular-nums",
+                        isPast
+                          ? "bg-emerald-100 text-emerald-700"
+                          : isCurrent
+                            ? "bg-[#0A635F] text-white"
+                            : "bg-slate-200 text-slate-600"
+                      )}
+                    >
+                      {isPast ? (
+                        <Check className="w-3 h-3 stroke-[3]" aria-hidden="true" />
+                      ) : (
+                        step.id
+                      )}
+                    </span>
+                    <span className="truncate">{step.navTitle}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+        )}
+
+        <div key={activeStep} className="space-y-6 nexo-backdrop-enter min-w-0">
+          {/* Compact Lesson Title Block */}
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <Badge
+                variant={
+                  origin === "recommendation" && bandInfo
+                    ? bandInfo.variant
+                    : "secondary"
+                }
+                className="text-[11px] font-semibold"
+              >
+                {contextLabel}
+              </Badge>
+              <span>
+                {microcontent.course_name
+                  ? `${microcontent.course_name} · ${kcName}`
+                  : kcName}
+              </span>
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
+              {sections.length > 1
+                ? currentSection.heading || resolveContentTitle(microcontent)
+                : resolveContentTitle(microcontent)}
+            </h1>
+
+            {(currentSection.lead || reasonInfo?.shortDescription) && (
+              <p className="text-sm text-slate-600 leading-relaxed">
+                {currentSection.lead || reasonInfo?.shortDescription}
+              </p>
+            )}
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
-            {sections.length > 1
-              ? currentSection.heading || resolveContentTitle(microcontent)
-              : resolveContentTitle(microcontent)}
-          </h1>
-
-          {(currentSection.lead || reasonInfo?.shortDescription) && (
-            <p className="text-sm text-slate-600 leading-relaxed">
-              {currentSection.lead || reasonInfo?.shortDescription}
-            </p>
+          {/* Mobile Multi-section Step Pills (only when >1 section) */}
+          {sections.length > 1 && (
+            <nav
+              aria-label="Partes de la lectura"
+              className="flex lg:hidden flex-wrap items-center gap-1.5 pb-1"
+            >
+              {sections.map((step) => {
+                const isPast = step.id < activeStep;
+                const isCurrent = step.id === activeStep;
+                return (
+                  <button
+                    key={step.id}
+                    type="button"
+                    aria-current={isCurrent ? "step" : undefined}
+                    onClick={() => goToStep(step.id)}
+                    className={cn(
+                      "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[38px] touch-manipulation",
+                      isCurrent
+                        ? "bg-teal-50 text-[#0A635F] border border-teal-300"
+                        : isPast
+                        ? "bg-emerald-50/70 text-emerald-800 border border-emerald-200"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                    )}
+                  >
+                    {isPast ? (
+                      <Check className="w-3 h-3" aria-hidden="true" />
+                    ) : (
+                      <span className="tabular-nums">{step.id}.</span>
+                    )}
+                    <span className="truncate max-w-[160px]">{step.navTitle}</span>
+                  </button>
+                );
+              })}
+            </nav>
           )}
-        </div>
-
-        {/* Multi-section Step Pills (only when >1 section) */}
-        {sections.length > 1 && (
-          <nav
-            aria-label="Partes de la lectura"
-            className="flex flex-wrap items-center gap-1.5 pb-1"
-          >
-            {sections.map((step) => {
-              const isPast = step.id < activeStep;
-              const isCurrent = step.id === activeStep;
-              return (
-                <button
-                  key={step.id}
-                  type="button"
-                  onClick={() => setActiveStep(step.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors min-h-[36px]",
-                    isCurrent
-                      ? "bg-teal-50 text-[#0A635F] border border-teal-300"
-                      : isPast
-                      ? "bg-emerald-50/70 text-emerald-800 border border-emerald-200"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
-                  )}
-                >
-                  {isPast ? (
-                    <Check className="w-3 h-3" />
-                  ) : (
-                    <span>{step.id}.</span>
-                  )}
-                  <span className="truncate max-w-[160px]">{step.navTitle}</span>
-                </button>
-              );
-            })}
-          </nav>
-        )}
 
         {/* Recommendation unavailable / warning notice */}
         {origin === "recommendation" &&
@@ -960,18 +1036,27 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
             </Card>
           )}
 
-        {/* Bottom Single Primary Action Bar */}
-        <div className="pt-6 border-t border-slate-200 flex items-center justify-between gap-3">
+        </div>
+      </main>
+
+      {/* Sticky Thumb-Friendly Bottom Action Bar */}
+      <footer className="sticky bottom-0 z-10 border-t border-slate-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 py-3">
+        <div
+          className={cn(
+            "mx-auto w-full flex items-center justify-between gap-3",
+            sections.length > 1 ? "max-w-5xl" : "max-w-3xl"
+          )}
+        >
           <div>
             {activeStep > 1 && (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setActiveStep((prev) => prev - 1)}
+                onClick={() => goToStep(activeStep - 1)}
                 className="rounded-xl text-xs gap-1 min-h-[44px]"
               >
-                <ChevronLeft className="w-4 h-4" />
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                 Anterior
               </Button>
             )}
@@ -983,11 +1068,11 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                 <Button
                   type="button"
                   size="lg"
-                  onClick={() => setActiveStep((prev) => prev + 1)}
+                  onClick={() => goToStep(activeStep + 1)}
                   className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-sm min-h-[44px]"
                 >
-                  Siguiente paso
-                  <ChevronRight className="w-4 h-4" />
+                  Siguiente sección
+                  <ChevronRight className="w-4 h-4" aria-hidden="true" />
                 </Button>
               ) : completionAction.kind === "quiz_required" ? (
                 <Button
@@ -1001,14 +1086,14 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                 >
                   {submitting ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                       Abriendo cuestionario...
                     </>
                   ) : (
                     <>
-                      <ClipboardCheck className="w-4 h-4" />
+                      <ClipboardCheck className="w-4 h-4" aria-hidden="true" />
                       {completionAction.ctaLabel}
-                      <ArrowRight className="w-4 h-4" />
+                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
                     </>
                   )}
                 </Button>
@@ -1022,12 +1107,12 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                 >
                   {submitting ? (
                     <>
-                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                       Finalizando...
                     </>
                   ) : (
                     <>
-                      <Check className="w-4 h-4" />
+                      <Check className="w-4 h-4" aria-hidden="true" />
                       {completionAction.ctaLabel}
                     </>
                   )}
@@ -1051,12 +1136,12 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                   >
                     {submitting ? (
                       <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
                         Registrando...
                       </>
                     ) : (
                       <>
-                        <Check className="w-4 h-4" />
+                        <Check className="w-4 h-4" aria-hidden="true" />
                         {completionAction.ctaLabel}
                       </>
                     )}
@@ -1075,7 +1160,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
             </div>
           )}
         </div>
-      </main>
+      </footer>
     </div>
   );
 }

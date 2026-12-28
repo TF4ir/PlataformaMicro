@@ -360,9 +360,10 @@ class GoogleGeminiQuestionGenerationProvider(QuestionGenerationProvider):
         try:
             parsed_json = json.loads(cleaned_json_text)
         except json.JSONDecodeError as e:
+            logger.warning("Gemini returned invalid JSON (len=%d): %s", len(cleaned_json_text), type(e).__name__)
             raise ProviderResponseFormatError(
                 message_safe="Google Gemini no devolvió un JSON válido.",
-                details={"error": str(e), "sample": cleaned_json_text[:200]},
+                details={"model_id": self.model_id, "error_type": type(e).__name__},
             ) from e
 
         # 4. Validate with Pydantic schema
@@ -370,14 +371,15 @@ class GoogleGeminiQuestionGenerationProvider(QuestionGenerationProvider):
             payload = GeminiQuestionsPayload.model_validate(parsed_json)
         except Exception as e:
             err_str = str(e)
+            logger.warning("Gemini payload failed schema validation (model=%s): %s", self.model_id, type(e).__name__)
             if "extra_forbidden" in err_str:
                 raise UnauthorizedFieldsError(
                     message_safe="La respuesta de Google Gemini contiene campos no permitidos.",
-                    details={"model_id": self.model_id, "error": err_str},
+                    details={"model_id": self.model_id, "error_type": "extra_forbidden"},
                 ) from e
             raise ProviderResponseFormatError(
                 message_safe="La estructura JSON de Google Gemini no cumple con el esquema requerido.",
-                details={"model_id": self.model_id, "error": err_str},
+                details={"model_id": self.model_id, "error_type": type(e).__name__},
             ) from e
 
         # 5. Extract token usage metadata (including thinking/reasoning and cached tokens)

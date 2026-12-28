@@ -22,6 +22,10 @@ from app.content_generation.schemas.generated_questions import (
 from app.content_generation.services.draft_validation_service import (
     DraftValidationService,
 )
+from app.content_generation.services.prompt_guard import (
+    inspect_document_for_prompt_injection,
+    validate_and_sanitize_teacher_instructions,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +76,13 @@ class QuestionGenerationService:
         if not document.units or document.total_units == 0:
             raise NoExtractableTextError(
                 "El documento no contiene texto ni unidades para generar preguntas."
+            )
+
+        # Anti-injection guards before invoking any LLM provider
+        inspect_document_for_prompt_injection(document.units)
+        if context.teacher_instructions:
+            context.teacher_instructions = validate_and_sanitize_teacher_instructions(
+                context.teacher_instructions
             )
 
         # Ensure context carries document units and document type
@@ -137,6 +148,18 @@ class QuestionGenerationService:
             raise GenerationProviderError(
                 "El proveedor no generó ninguna pregunta de evaluación para el material proporcionado.",
                 details={"job_id": context.job_id},
+            )
+
+        # Prevent output amplification beyond teacher-requested question count
+        if len(output.questions) > context.target_num_questions:
+            logger.warning(
+                "Trimming excess LLM drafts: job_id=%s received=%d target=%d",
+                context.job_id,
+                len(output.questions),
+                context.target_num_questions,
+            )
+            output = output.model_copy(
+                update={"questions": output.questions[: context.target_num_questions]}
             )
 
         # 2. Extract token counts if reported

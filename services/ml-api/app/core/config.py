@@ -14,6 +14,9 @@ def strip_optional_quotes(value: object) -> str:
     return cleaned
 
 
+DEV_DEFAULT_JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
+
+
 class Settings(BaseSettings):
     """Application configuration loaded from environment variables."""
 
@@ -28,7 +31,9 @@ class Settings(BaseSettings):
     AWS_REGION: str = "us-east-2"
     SUPABASE_URL: str = "http://localhost:54321"
     SUPABASE_SERVICE_ROLE_KEY: str = ""
-    SUPABASE_JWT_SECRET: str = "super-secret-jwt-token-with-at-least-32-characters-long"
+    SUPABASE_JWT_SECRET: str = DEV_DEFAULT_JWT_SECRET
+    # HS256 is legacy and disabled in production by default (use ES256/RS256 via JWKS).
+    ALLOW_HS256_JWT_IN_PRODUCTION: bool = False
     # Optional override. Derived from SUPABASE_URL when empty:
     # {SUPABASE_URL}/auth/v1/.well-known/jwks.json
     SUPABASE_JWKS_URL: str = ""
@@ -76,6 +81,13 @@ class Settings(BaseSettings):
     LLM_TIMEOUT_SECONDS: float = 25.0
     LLM_MAX_RETRIES: int = 1
     LLM_MAX_OUTPUT_TOKENS: int = 4096
+
+    # AI / LLM Anti-Abuse Rate Limits & Prompt Security
+    LLM_RATE_LIMIT_ENABLED: bool = True
+    LLM_RATE_LIMIT_PER_MINUTE_PER_USER: int = 6
+    LLM_RATE_LIMIT_PER_HOUR_PER_USER: int = 25
+    LLM_RATE_LIMIT_PER_DAY_PER_USER: int = 80
+    LLM_RATE_LIMIT_PER_DAY_PER_TENANT: int = 300
 
     @field_validator(
         "LLM_PROVIDER",

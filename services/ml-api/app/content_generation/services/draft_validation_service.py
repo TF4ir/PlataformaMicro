@@ -22,6 +22,10 @@ from app.content_generation.schemas.generated_questions import (
     GeneratedQuestionDraft,
     QuestionSourceReference,
 )
+from app.content_generation.services.prompt_guard import check_output_for_prompt_leak
+
+# Matches the grounding contract in prompts.py (prevents 1-char substring bypass).
+MIN_VERIFIED_SNIPPET_CHARS = 15
 
 
 def normalize_snippet_text(text: str) -> str:
@@ -104,6 +108,19 @@ class DraftValidationService:
                 details={"reference_index": reference.index},
             )
 
+        required_min = min(MIN_VERIFIED_SNIPPET_CHARS, len(normalized_unit_text))
+        if len(normalized_snippet) < required_min:
+            raise SnippetNotFoundError(
+                f"El fragmento citado en la {reference.type.value} {reference.index} es demasiado corto "
+                f"para fundamentar la pregunta (mínimo {required_min} caracteres).",
+                details={
+                    "unit_index": reference.index,
+                    "unit_type": reference.type.value,
+                    "snippet_length": len(normalized_snippet),
+                    "required_min_length": required_min,
+                },
+            )
+
         if normalized_snippet not in normalized_unit_text:
             raise SnippetNotFoundError(
                 f"El fragmento citado en la {reference.type.value} {reference.index} no fue encontrado "
@@ -134,6 +151,9 @@ class DraftValidationService:
         # Strictly enforce structural question rules (enunciado, options count, exactly 1 correct,
         # unique options, distractor content, explanation, HTML sanitization, extra='forbid')
         draft.validate_structural_integrity()
+
+        # Block echoed internal system prompt / fence sentinels
+        check_output_for_prompt_leak(draft)
 
         # Validate each documentary source reference
         for ref in draft.source_references:

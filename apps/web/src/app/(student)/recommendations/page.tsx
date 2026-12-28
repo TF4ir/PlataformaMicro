@@ -1,17 +1,21 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  Clock,
   Compass,
   Lock,
   RefreshCw,
 } from "lucide-react";
-import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { ApiClientError } from "@/lib/api/client";
 import { extractErrorMessage } from "@/lib/api/learning";
 import {
@@ -20,8 +24,116 @@ import {
 } from "@/lib/api/recommendations";
 import { useStartRecommendation } from "@/hooks/use-start-recommendation";
 import { RecommendationCard } from "@/components/student/recommendation-card";
-import { mapRecommendationStatus } from "@/lib/pedagogical-empathy";
-import { sortLearningPlan } from "@/lib/student-plan";
+import {
+  mapReasonCode,
+  mapRecommendationStatus,
+} from "@/lib/pedagogical-empathy";
+import {
+  formatDurationMinutes,
+  formatStudentDateTime,
+} from "@/lib/student-plan";
+import {
+  resolveContentTitle,
+  resolveKnowledgeComponentName,
+} from "@/lib/data-provenance";
+import { partitionStudentRecommendations } from "@/lib/student-flow";
+
+type RecommendationFilter = "pending" | "completed" | "expired";
+
+function CompactRecommendationHistoryRow({
+  recommendation,
+}: {
+  recommendation: RecommendationItemResponse;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const statusInfo = mapRecommendationStatus(recommendation.status);
+  const reasonInfo = mapReasonCode(recommendation.reason_code);
+  const contentTitle = resolveContentTitle(recommendation.microcontent);
+  const kcName = resolveKnowledgeComponentName(
+    recommendation.knowledge_component_name
+  );
+  const durationLabel = formatDurationMinutes(
+    recommendation.microcontent?.estimated_duration_seconds
+  );
+  const timestamp = formatStudentDateTime(
+    recommendation.completed_at ||
+      recommendation.expires_at ||
+      recommendation.scheduled_for
+  );
+
+  return (
+    <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 overflow-hidden">
+      <div className="px-3.5 py-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2.5 min-h-[54px]">
+        <Badge
+          variant={statusInfo.variant}
+          className="text-[10px] font-bold shrink-0"
+        >
+          {statusInfo.label}
+        </Badge>
+
+        <div className="flex-1 min-w-[140px]">
+          <p
+            className="text-xs font-semibold text-slate-800 line-clamp-1"
+            title={contentTitle}
+          >
+            {contentTitle}
+          </p>
+          <p className="text-[11px] text-slate-500 line-clamp-1">
+            {[recommendation.course_name, kcName, durationLabel]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+
+        {timestamp && (
+          <span className="text-[11px] text-slate-500 whitespace-nowrap shrink-0 tabular-nums">
+            {timestamp}
+          </span>
+        )}
+
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((prev) => !prev)}
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[36px] text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+        >
+          <span>{expanded ? "Ocultar" : "Ver detalle"}</span>
+          <ChevronDown
+            className={cn(
+              "w-3.5 h-3.5 nexo-chevron",
+              expanded && "rotate-180"
+            )}
+            aria-hidden="true"
+          />
+        </button>
+      </div>
+
+      {expanded && (
+        <div className="border-t border-slate-200/80 bg-white px-4 py-3 space-y-2 nexo-backdrop-enter">
+          <p className="text-xs text-slate-600 leading-relaxed">
+            {reasonInfo.shortDescription}
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+            <span className="inline-flex items-center gap-1 tabular-nums">
+              <Clock className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+              {recommendation.completed_at
+                ? `Completado: ${formatStudentDateTime(recommendation.completed_at)}`
+                : recommendation.expires_at
+                  ? `Vigencia finalizada: ${formatStudentDateTime(recommendation.expires_at)}`
+                  : "Registro histórico de solo lectura"}
+            </span>
+            <Link
+              href={`/recommendations/${recommendation.id}`}
+              className="font-semibold text-teal-700 hover:text-teal-900 hover:underline"
+            >
+              Abrir ficha completa →
+            </Link>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function StudentRecommendationsPage() {
   const [recommendations, setRecommendations] = useState<
@@ -31,44 +143,42 @@ export default function StudentRecommendationsPage() {
   const [error, setError] = useState<string | null>(null);
   const [isAuthError, setIsAuthError] = useState(false);
 
-  const [includeCompleted, setIncludeCompleted] = useState(false);
-  const [includeExpired, setIncludeExpired] = useState(false);
+  const [activeFilter, setActiveFilter] =
+    useState<RecommendationFilter>("pending");
+  const [showHistorySection, setShowHistorySection] = useState(false);
 
-  const loadRecommendations = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        setLoading(true);
-        setError(null);
-        setIsAuthError(false);
+  const loadRecommendations = useCallback(async (signal?: AbortSignal) => {
+    try {
+      setLoading(true);
+      setError(null);
+      setIsAuthError(false);
 
-        const list = await getStudentRecommendations(includeCompleted, {
-          includeExpired,
-          signal,
-        });
-        setRecommendations(list);
-      } catch (err: unknown) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-        const authErr =
-          (err instanceof ApiClientError && err.status === 401) ||
-          (err instanceof Error &&
-            /401|no está autenticada|sesión expirada|unauthorized/i.test(
-              err.message
-            ));
-        setIsAuthError(authErr);
-        setError(
-          extractErrorMessage(
-            err,
-            "No fue posible consultar tus repasos recomendados."
-          )
-        );
-      } finally {
-        setLoading(false);
+      const list = await getStudentRecommendations(true, {
+        includeExpired: true,
+        signal,
+      });
+      setRecommendations(list);
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === "AbortError") {
+        return;
       }
-    },
-    [includeCompleted, includeExpired]
-  );
+      const authErr =
+        (err instanceof ApiClientError && err.status === 401) ||
+        (err instanceof Error &&
+          /401|no está autenticada|sesión expirada|unauthorized/i.test(
+            err.message
+          ));
+      setIsAuthError(authErr);
+      setError(
+        extractErrorMessage(
+          err,
+          "No fue posible consultar tus repasos recomendados."
+        )
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,13 +198,18 @@ export default function StudentRecommendationsPage() {
     onConflictRefresh: () => loadRecommendations(),
   });
 
-  const activeItems = sortLearningPlan(
-    recommendations.filter(
-      (rec) => mapRecommendationStatus(rec.status).isActive
-    )
+  const {
+    active: activeItems,
+    completed: completedItems,
+    expired: expiredItems,
+  } = useMemo(
+    () => partitionStudentRecommendations(recommendations),
+    [recommendations]
   );
-  const terminalItems = recommendations.filter((rec) =>
-    mapRecommendationStatus(rec.status).isTerminal
+
+  const historyItems = useMemo(
+    () => [...completedItems, ...expiredItems],
+    [completedItems, expiredItems]
   );
 
   const noticeMessage = conflictNotice || startError;
@@ -113,14 +228,13 @@ export default function StudentRecommendationsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <Button asChild
+          <Button
+            asChild
             variant="outline"
             size="sm"
             className="rounded-xl text-xs min-h-[40px]"
           >
-            <Link href="/dashboard">
-              Volver a Mi plan
-            </Link>
+            <Link href="/dashboard">Volver a Mi plan</Link>
           </Button>
           <Button
             type="button"
@@ -130,61 +244,67 @@ export default function StudentRecommendationsPage() {
             disabled={loading}
             className="rounded-xl text-xs text-slate-500 gap-1.5 min-h-[40px]"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <RefreshCw
+              className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+              aria-hidden="true"
+            />
             Actualizar
           </Button>
         </div>
       </div>
 
-      {/* Compact Filter Chips */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setIncludeCompleted(false);
-              setIncludeExpired(false);
-            }}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors min-h-[38px] ${
-              !includeCompleted && !includeExpired
-                ? "bg-[#0A635F] text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            Activos ({activeItems.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIncludeCompleted((prev) => !prev)}
-            aria-pressed={includeCompleted}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors border min-h-[38px] ${
-              includeCompleted
-                ? "bg-emerald-50 text-emerald-900 border-emerald-300"
-                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-            }`}
-          >
-            {includeCompleted ? "✓ " : "+ "}Completadas
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIncludeExpired((prev) => !prev)}
-            aria-pressed={includeExpired}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors border min-h-[38px] ${
-              includeExpired
-                ? "bg-slate-100 text-slate-900 border-slate-400"
-                : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
-            }`}
-          >
-            {includeExpired ? "✓ " : "+ "}Expiradas
-          </button>
-        </div>
-
-        <p className="text-xs text-slate-500">
-          {recommendations.length}{" "}
-          {recommendations.length === 1 ? "repaso" : "repasos"}
-        </p>
+      {/* Clear Exclusive Filter Pills */}
+      <div className="flex flex-wrap items-center gap-2">
+        {(
+          [
+            {
+              id: "pending",
+              label: "Pendientes",
+              count: activeItems.length,
+              activeClass: "bg-[#0A635F] text-white border-[#0A635F]",
+            },
+            {
+              id: "completed",
+              label: "Completadas",
+              count: completedItems.length,
+              activeClass: "bg-emerald-700 text-white border-emerald-700",
+            },
+            {
+              id: "expired",
+              label: "Expiradas",
+              count: expiredItems.length,
+              activeClass: "bg-slate-900 text-white border-slate-900",
+            },
+          ] as const
+        ).map((tab) => {
+          const isSelected = activeFilter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              aria-pressed={isSelected}
+              onClick={() => setActiveFilter(tab.id)}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                isSelected
+                  ? tab.activeClass
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+              )}
+            >
+              <span>{tab.label}</span>
+              <span
+                className={cn(
+                  "text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums",
+                  isSelected
+                    ? "bg-white/20 text-white"
+                    : "bg-slate-100 text-slate-700"
+                )}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Conflict or start error notice */}
@@ -195,7 +315,10 @@ export default function StudentRecommendationsPage() {
           className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex items-start justify-between gap-3"
         >
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+            <AlertCircle
+              className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5"
+              aria-hidden="true"
+            />
             <span className="leading-relaxed">{noticeMessage}</span>
           </div>
           <button
@@ -212,19 +335,18 @@ export default function StudentRecommendationsPage() {
       {/* Loading skeletons */}
       {loading && (
         <div
-          className="grid grid-cols-1 md:grid-cols-2 gap-5 animate-pulse"
+          className="grid grid-cols-1 md:grid-cols-2 gap-4 animate-pulse"
           aria-busy="true"
         >
-          <div className="h-56 bg-slate-100 rounded-3xl" />
-          <div className="h-56 bg-slate-100 rounded-3xl" />
-          <div className="h-56 bg-slate-100 rounded-3xl" />
+          <div className="h-52 bg-slate-100 rounded-3xl" />
+          <div className="h-52 bg-slate-100 rounded-3xl" />
         </div>
       )}
 
       {/* Auth Error */}
       {!loading && error && isAuthError && (
         <Card className="p-8 rounded-3xl border border-amber-200 bg-amber-50/50 text-center space-y-3">
-          <Lock className="w-10 h-10 text-amber-600 mx-auto" />
+          <Lock className="w-10 h-10 text-amber-600 mx-auto" aria-hidden="true" />
           <h2 className="text-base font-bold text-slate-900">
             Sesión requerida para ver tus repasos
           </h2>
@@ -232,7 +354,10 @@ export default function StudentRecommendationsPage() {
             Tu sesión no está activa o ha expirado. Inicia sesión nuevamente para consultar tus recomendaciones personalizadas.
           </p>
           <div className="pt-2 flex flex-wrap justify-center gap-3">
-            <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px]">
+            <Button
+              asChild
+              className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px]"
+            >
               <Link href="/login?redirect=/recommendations">
                 Iniciar sesión
               </Link>
@@ -244,7 +369,10 @@ export default function StudentRecommendationsPage() {
       {/* General Error */}
       {!loading && error && !isAuthError && (
         <Card className="p-8 rounded-3xl border border-amber-200 bg-amber-50/40 text-center space-y-3">
-          <AlertCircle className="w-10 h-10 text-amber-600 mx-auto" />
+          <AlertCircle
+            className="w-10 h-10 text-amber-600 mx-auto"
+            aria-hidden="true"
+          />
           <h2 className="text-base font-bold text-slate-900">
             No pudimos cargar tu bandeja de repasos
           </h2>
@@ -258,111 +386,176 @@ export default function StudentRecommendationsPage() {
               onClick={() => void loadRecommendations()}
               className="rounded-xl text-xs gap-2 min-h-[44px]"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               Reintentar
             </Button>
           </div>
         </Card>
       )}
 
-      {/* Empty State */}
-      {!loading && !error && recommendations.length === 0 && (
-        <Card className="p-8 sm:p-12 text-center rounded-3xl border-dashed border-slate-200 space-y-4 bg-white">
-          <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
-          <div className="space-y-1.5 max-w-md mx-auto">
-            <h2 className="text-lg font-bold text-slate-900">
-              No tienes repasos activos en este filtro
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              {includeCompleted || includeExpired
-                ? "Aún no hay recomendaciones registradas con los filtros seleccionados."
-                : "Por ahora estás al día. Puedes revisar tu panel principal para ver si estás en periodo de consolidación o explorar tus cursos."}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <Button asChild className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px]">
-              <Link href="/dashboard">
-                Ir a Mi plan
-              </Link>
-            </Button>
-            <Button asChild
-              variant="outline"
-              className="rounded-xl text-xs gap-1.5 min-h-[44px]"
+      {/* Active View */}
+      {!loading && !error && activeFilter === "pending" && (
+        <div className="space-y-6">
+          {activeItems.length === 0 ? (
+            <Card className="p-8 sm:p-10 text-center rounded-3xl border-dashed border-slate-200 space-y-4 bg-white">
+              <CheckCircle2
+                className="w-11 h-11 text-emerald-500 mx-auto"
+                aria-hidden="true"
+              />
+              <div className="space-y-1.5 max-w-md mx-auto">
+                <h2 className="text-lg font-bold text-slate-900">
+                  No tienes repasos pendientes por ahora
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Estás al día con tu plan. Puedes explorar tus cursos o revisar tu progreso.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <Button
+                  asChild
+                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px]"
+                >
+                  <Link href="/dashboard">Ir a Mi plan</Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="rounded-xl text-xs gap-1.5 min-h-[44px]"
+                >
+                  <Link href="/courses">
+                    <Compass className="w-4 h-4" aria-hidden="true" />
+                    Explorar cursos
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="ghost"
+                  className="rounded-xl text-xs gap-1.5 min-h-[44px]"
+                >
+                  <Link href="/progress">
+                    <BookOpen className="w-4 h-4" aria-hidden="true" />
+                    Ver mi progreso
+                  </Link>
+                </Button>
+              </div>
+            </Card>
+          ) : (
+            <section
+              className="space-y-3.5"
+              aria-labelledby="active-recs-heading"
             >
-              <Link href="/courses">
-                <Compass className="w-4 h-4" />
-                Explorar cursos (voluntario)
-              </Link>
-            </Button>
-            <Button asChild
-              variant="ghost"
-              className="rounded-xl text-xs gap-1.5 min-h-[44px]"
+              <h2
+                id="active-recs-heading"
+                className="text-base font-bold text-slate-900"
+              >
+                Repasos disponibles y en progreso (
+                <span className="tabular-nums">{activeItems.length}</span>)
+              </h2>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {activeItems.map((rec, index) => (
+                  <RecommendationCard
+                    key={rec.id}
+                    recommendation={rec}
+                    onStart={handleStartRecommendation}
+                    isStarting={startingRecommendationId === rec.id}
+                    disabled={Boolean(startingRecommendationId)}
+                    primaryCta={index === 0}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Collapsible compact history section */}
+          {historyItems.length > 0 && (
+            <section
+              className="pt-2 border-t border-slate-200/80 space-y-2.5"
+              aria-label="Historial completado y expirado"
             >
-              <Link href="/progress">
-                <BookOpen className="w-4 h-4" />
-                Ver mi progreso
-              </Link>
-            </Button>
-          </div>
-        </Card>
+              <button
+                type="button"
+                aria-expanded={showHistorySection}
+                onClick={() => setShowHistorySection((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-slate-100/80 px-4 min-h-[44px] text-xs font-semibold text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+              >
+                <span className="flex items-center gap-2">
+                  <CheckCircle2
+                    className="w-4 h-4 text-emerald-600"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    Historial completado y expirado (
+                    <span className="tabular-nums">{historyItems.length}</span>)
+                  </span>
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "w-4 h-4 text-slate-600 nexo-chevron",
+                    showHistorySection && "rotate-180"
+                  )}
+                  aria-hidden="true"
+                />
+              </button>
+
+              {showHistorySection && (
+                <div className="space-y-2 nexo-backdrop-enter">
+                  {historyItems.map((rec) => (
+                    <CompactRecommendationHistoryRow
+                      key={rec.id}
+                      recommendation={rec}
+                    />
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
       )}
 
-      {/* Active Recommendations */}
-      {!loading && !error && activeItems.length > 0 && (
-        <section className="space-y-4" aria-labelledby="active-recs-heading">
-          <div className="flex items-center justify-between">
-            <h2
-              id="active-recs-heading"
-              className="text-lg font-bold text-slate-900"
-            >
-              Repasos disponibles y en progreso ({activeItems.length})
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {activeItems.map((rec, index) => (
-              <RecommendationCard
+      {/* Completed View */}
+      {!loading && !error && activeFilter === "completed" && (
+        <section className="space-y-2.5" aria-label="Repasos completados">
+          {completedItems.length === 0 ? (
+            <Card className="p-8 text-center rounded-2xl border-slate-200 bg-white space-y-1.5">
+              <h2 className="text-sm font-bold text-slate-900">
+                Aún no tienes repasos completados
+              </h2>
+              <p className="text-xs text-slate-500">
+                Cuando finalices tus repasos activos aparecerán aquí en formato compacto.
+              </p>
+            </Card>
+          ) : (
+            completedItems.map((rec) => (
+              <CompactRecommendationHistoryRow
                 key={rec.id}
                 recommendation={rec}
-                onStart={handleStartRecommendation}
-                isStarting={startingRecommendationId === rec.id}
-                disabled={Boolean(startingRecommendationId)}
-                primaryCta={index === 0}
               />
-            ))}
-          </div>
+            ))
+          )}
         </section>
       )}
 
-      {/* Terminal History Items (Completed / Expired / Dismissed) */}
-      {!loading && !error && terminalItems.length > 0 && (
-        <section
-          className="space-y-4 pt-4 border-t border-slate-200"
-          aria-labelledby="history-recs-heading"
-        >
-          <div>
-            <h2
-              id="history-recs-heading"
-              className="text-lg font-bold text-slate-900"
-            >
-              Historial de repasos ({terminalItems.length})
-            </h2>
-            <p className="text-xs text-slate-500">
-              Registros ya completados o vencidos (solo lectura)
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {terminalItems.map((rec) => (
-              <RecommendationCard
+      {/* Expired View */}
+      {!loading && !error && activeFilter === "expired" && (
+        <section className="space-y-2.5" aria-label="Repasos expirados">
+          {expiredItems.length === 0 ? (
+            <Card className="p-8 text-center rounded-2xl border-slate-200 bg-white space-y-1.5">
+              <h2 className="text-sm font-bold text-slate-900">
+                No tienes repasos expirados
+              </h2>
+              <p className="text-xs text-slate-500">
+                Los repasos que hayan finalizado su vigencia se mostrarán aquí solo como referencia.
+              </p>
+            </Card>
+          ) : (
+            expiredItems.map((rec) => (
+              <CompactRecommendationHistoryRow
                 key={rec.id}
                 recommendation={rec}
-                onStart={handleStartRecommendation}
-                isStarting={false}
-                disabled
               />
-            ))}
-          </div>
+            ))
+          )}
         </section>
       )}
     </div>

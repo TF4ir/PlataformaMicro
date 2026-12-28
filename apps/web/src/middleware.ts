@@ -5,6 +5,7 @@ import {
   normalizeRole,
   type AppRole,
 } from "@/lib/auth/authorization";
+import { applySecurityHeaders } from "@/lib/security/headers";
 
 const DEFAULT_SUPABASE_URL = "https://oqjahhbqcethwgpufgnm.supabase.co";
 const DEFAULT_SUPABASE_ANON_KEY = "sb_publishable_u5AIwepBNqqKzQPxVtg5QQ_d_IQ3yrX";
@@ -113,14 +114,14 @@ export async function middleware(req: NextRequest) {
   switch (decision.kind) {
     case "public":
     case "allow":
-      return response;
+      return applySecurityHeaders(response);
 
     case "redirect": {
       const redirectResponse = NextResponse.redirect(
         new URL(decision.destination, req.url)
       );
       copyCookies(redirectResponse, response);
-      return redirectResponse;
+      return applySecurityHeaders(redirectResponse);
     }
 
     case "deny": {
@@ -129,7 +130,7 @@ export async function middleware(req: NextRequest) {
         headers: { "content-type": "text/plain; charset=utf-8" },
       });
       copyCookies(forbidden, response);
-      return forbidden;
+      return applySecurityHeaders(forbidden);
     }
   }
 }

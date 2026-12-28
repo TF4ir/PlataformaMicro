@@ -964,3 +964,195 @@ export function buildStudentFlowSteps({
         : "upcoming",
   }));
 }
+
+export interface StudentBreadcrumb {
+  group: string;
+  title: string;
+}
+
+/**
+ * Pure breadcrumb resolver for student-facing routes, aligned with
+ * the grouped navigation ("Mi aprendizaje" / "Soporte").
+ */
+export function resolveStudentBreadcrumb(pathname: string): StudentBreadcrumb {
+  const clean = pathname.split("?")[0].replace(/\/+$/, "") || "/";
+
+  if (clean === "/dashboard") {
+    return { group: "Mi aprendizaje", title: "Inicio" };
+  }
+  if (clean === "/courses" || clean.startsWith("/courses/")) {
+    return { group: "Mi aprendizaje", title: "Mis cursos" };
+  }
+  if (clean === "/recommendations") {
+    return { group: "Mi aprendizaje", title: "Mis repasos" };
+  }
+  if (clean.startsWith("/recommendations/")) {
+    return { group: "Mis repasos", title: "Detalle de repaso" };
+  }
+  if (clean === "/progress" || clean.startsWith("/progress/")) {
+    return { group: "Mi aprendizaje", title: "Mi progreso" };
+  }
+  if (clean.startsWith("/learn/")) {
+    return { group: "Mi aprendizaje", title: "Microlección" };
+  }
+  if (/^\/quiz\/[^/]+\/results$/.test(clean)) {
+    return { group: "Mi aprendizaje", title: "Resultados" };
+  }
+  if (clean.startsWith("/quiz/")) {
+    return { group: "Mi aprendizaje", title: "Cuestionario" };
+  }
+  if (clean === "/system-status") {
+    return { group: "Soporte", title: "Estados del sistema" };
+  }
+  return { group: "Mi aprendizaje", title: "Nexo" };
+}
+
+/**
+ * Partitions student recommendations into active (in_progress first, then priority_rank),
+ * completed, and expired/dismissed buckets for crisp tabbed/compact inbox views.
+ */
+export function partitionStudentRecommendations<
+  T extends { status?: string | null; priority_rank?: number | null }
+>(items: T[]): { active: T[]; completed: T[]; expired: T[] } {
+  const active: T[] = [];
+  const completed: T[] = [];
+  const expired: T[] = [];
+
+  for (const item of items) {
+    const status = (item.status || "").toLowerCase();
+    if (
+      status === "pending" ||
+      status === "delivered" ||
+      status === "in_progress"
+    ) {
+      active.push(item);
+    } else if (status === "completed") {
+      completed.push(item);
+    } else if (status === "expired" || status === "dismissed") {
+      expired.push(item);
+    }
+  }
+
+  active.sort((a, b) => {
+    const aProg = a.status === "in_progress" ? 0 : 1;
+    const bProg = b.status === "in_progress" ? 0 : 1;
+    if (aProg !== bProg) return aProg - bProg;
+    const aRank =
+      typeof a.priority_rank === "number" ? a.priority_rank : Number.MAX_SAFE_INTEGER;
+    const bRank =
+      typeof b.priority_rank === "number" ? b.priority_rank : Number.MAX_SAFE_INTEGER;
+    return aRank - bRank;
+  });
+
+  return { active, completed, expired };
+}
+
+export interface CatalogActivityLike {
+  course_id?: string | null;
+  course_name: string;
+  title: string;
+  description?: string | null;
+  latest_attempt_status?: string | null;
+  can_attempt?: boolean;
+  attempts_count?: number;
+}
+
+export interface CatalogMicrocontentLike {
+  course_id?: string | null;
+  course_name: string;
+  knowledge_component_name: string;
+  unit_title?: string | null;
+  title: string;
+}
+
+export type CatalogActivityStatusFilter = "todos" | "en_curso" | "completados";
+
+function normalizeKey(value: string | null | undefined): string {
+  return (value || "").trim().toLowerCase();
+}
+
+function matchesSelectedCourse(
+  item: { course_id?: string | null; course_name: string },
+  selectedCourseKey: string
+): boolean {
+  if (!selectedCourseKey || selectedCourseKey === "all") return true;
+  const target = normalizeKey(selectedCourseKey);
+  if (item.course_id && normalizeKey(item.course_id) === target) return true;
+  return normalizeKey(item.course_name) === target;
+}
+
+/**
+ * Unified pure filter for `/courses` covering both quizzes and microcontents
+ * by course (ID or normalized name), search text, status, and knowledge component.
+ */
+export function filterStudentCatalogItems<
+  A extends CatalogActivityLike,
+  M extends CatalogMicrocontentLike
+>(params: {
+  activities: A[];
+  microcontents: M[];
+  selectedCourseKey: string;
+  selectedKcName: string;
+  activityStatusFilter: CatalogActivityStatusFilter;
+  searchTerm: string;
+}): {
+  filteredActivities: A[];
+  filteredMicrocontents: M[];
+  availableKcNames: string[];
+} {
+  const query = normalizeKey(params.searchTerm);
+  const kcFilter = normalizeKey(params.selectedKcName);
+
+  const courseMicros = params.microcontents.filter((mc) =>
+    matchesSelectedCourse(mc, params.selectedCourseKey)
+  );
+
+  const kcSet = new Set<string>();
+  for (const mc of courseMicros) {
+    if (mc.knowledge_component_name?.trim()) {
+      kcSet.add(mc.knowledge_component_name.trim());
+    }
+  }
+  const availableKcNames = Array.from(kcSet).sort((a, b) =>
+    a.localeCompare(b, "es")
+  );
+
+  const filteredActivities = params.activities.filter((act) => {
+    if (!matchesSelectedCourse(act, params.selectedCourseKey)) return false;
+
+    if (params.activityStatusFilter === "en_curso") {
+      const isPendingOrActive =
+        act.latest_attempt_status === "in_progress" ||
+        (Boolean(act.can_attempt) && (act.attempts_count ?? 0) === 0);
+      if (!isPendingOrActive) return false;
+    } else if (params.activityStatusFilter === "completados") {
+      const isDone =
+        act.latest_attempt_status === "completed" ||
+        (act.attempts_count ?? 0) > 0;
+      if (!isDone) return false;
+    }
+
+    if (!query) return true;
+    const haystack = `${act.title} ${act.description || ""} ${act.course_name}`.toLowerCase();
+    return haystack.includes(query);
+  });
+
+  const filteredMicrocontents = courseMicros.filter((mc) => {
+    if (
+      params.selectedKcName &&
+      params.selectedKcName !== "all" &&
+      normalizeKey(mc.knowledge_component_name) !== kcFilter
+    ) {
+      return false;
+    }
+    if (!query) return true;
+    const haystack = `${mc.title} ${mc.knowledge_component_name} ${mc.unit_title || ""} ${mc.course_name}`.toLowerCase();
+    return haystack.includes(query);
+  });
+
+  return {
+    filteredActivities,
+    filteredMicrocontents,
+    availableKcNames,
+  };
+}

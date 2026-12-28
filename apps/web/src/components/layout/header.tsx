@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useRole } from "@/lib/role-context";
 import { resolveTeacherBreadcrumb } from "@/lib/teacher-flow";
+import { resolveStudentBreadcrumb } from "@/lib/student-flow";
 
 export function Header() {
   const pathname = usePathname();
@@ -67,8 +68,10 @@ export function Header() {
 
   const homeHref =
     effectiveRole === "student" ? "/dashboard" : "/teacher/dashboard";
-  const teacherBreadcrumb =
-    effectiveRole === "teacher" ? resolveTeacherBreadcrumb(pathname) : null;
+  const breadcrumb =
+    effectiveRole === "teacher"
+      ? resolveTeacherBreadcrumb(pathname)
+      : resolveStudentBreadcrumb(pathname);
 
   return (
     <header className="h-16 border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 gap-3">
@@ -95,30 +98,24 @@ export function Header() {
 
       {/* Desktop Context Subtitle / Trunk-Test Breadcrumb */}
       <div className="hidden lg:flex items-center gap-2 min-w-0">
-        {teacherBreadcrumb ? (
-          <nav
-            aria-label="Ubicación actual"
-            className="flex items-center gap-1.5 text-xs min-w-0"
-          >
-            <span className="font-medium text-slate-500 truncate">
-              {teacherBreadcrumb.group}
-            </span>
-            <ChevronRight className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" aria-hidden="true" />
-            <span className="font-semibold text-slate-900 truncate">
-              {teacherBreadcrumb.title}
-            </span>
-          </nav>
-        ) : (
-          <span className="text-xs font-medium text-slate-500 truncate">
-            Plataforma de Microaprendizaje Adaptativo
+        <nav
+          aria-label="Ubicación actual"
+          className="flex items-center gap-1.5 text-xs min-w-0"
+        >
+          <span className="font-medium text-slate-500 truncate">
+            {breadcrumb.group}
           </span>
-        )}
+          <ChevronRight className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" aria-hidden="true" />
+          <span className="font-semibold text-slate-900 truncate">
+            {breadcrumb.title}
+          </span>
+        </nav>
       </div>
 
       {/* User Session Menu */}
       <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0 relative" ref={menuRef}>
         <span className="hidden sm:inline-flex text-[11px] font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
-          {effectiveRole === "student" ? "Estudiante" : "Docente"}
+          {effectiveRole === "student" ? "5.° Secundaria" : "Docente"}
         </span>
 
         <button
