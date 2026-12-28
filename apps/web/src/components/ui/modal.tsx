@@ -116,7 +116,7 @@ export function AccessibleModal({
   return createPortal(
     <div
       className={cn(
-        "fixed inset-0 z-50 !mt-0 m-0 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-[2px] overscroll-contain nexo-backdrop-enter",
+        "fixed inset-0 z-50 !mt-0 m-0 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 dark:bg-black/70 backdrop-blur-[2px] overscroll-contain nexo-backdrop-enter",
         backdropClassName
       )}
       onMouseDown={(e) => {

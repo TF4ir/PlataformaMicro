@@ -5,10 +5,14 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 import {
+  DEFAULT_NEXO_COLOR_MODE,
   DEFAULT_NEXO_THEME,
+  NEXO_COLOR_MODE_STORAGE_KEY,
   NEXO_THEMES,
   NEXO_THEME_STORAGE_KEY,
+  computeEffectiveColorMode,
   getNexoThemeById,
+  resolveNexoColorMode,
   resolveNexoTheme,
 } from "../lib/theme/nexo-themes.ts";
 
@@ -30,19 +34,26 @@ function walkCodeFiles(dir) {
   return out;
 }
 
-test("NEXO_THEMES exposes 4 curated themes with sinapsis as default", () => {
+test("NEXO_THEMES exposes 4 curated themes with sinapsis as default and darkSwatches", () => {
   assert.equal(DEFAULT_NEXO_THEME, "sinapsis");
+  assert.equal(DEFAULT_NEXO_COLOR_MODE, "light");
   assert.equal(NEXO_THEME_STORAGE_KEY, "nexo_theme");
+  assert.equal(NEXO_COLOR_MODE_STORAGE_KEY, "nexo_color_mode");
   assert.deepEqual(
     NEXO_THEMES.map((t) => t.id),
     ["sinapsis", "editorial", "botanico", "prisma"],
   );
+  for (const theme of NEXO_THEMES) {
+    assert.ok(theme.darkThemeColor.startsWith("#"));
+    assert.ok(theme.darkSwatches.surface.startsWith("#"));
+    assert.ok(theme.darkSwatches.primary.startsWith("#"));
+  }
   const def = getNexoThemeById("sinapsis");
   assert.equal(def.isDefault, true);
   assert.equal(def.swatches.primary, "#4338CA");
 });
 
-test("resolveNexoTheme falls back safely on unknown or untrusted values", () => {
+test("resolveNexoTheme and resolveNexoColorMode fall back safely on untrusted values", () => {
   assert.equal(resolveNexoTheme("editorial"), "editorial");
   assert.equal(resolveNexoTheme("botanico"), "botanico");
   assert.equal(resolveNexoTheme("prisma"), "prisma");
@@ -50,27 +61,47 @@ test("resolveNexoTheme falls back safely on unknown or untrusted values", () => 
   assert.equal(resolveNexoTheme(""), "sinapsis");
   assert.equal(resolveNexoTheme("__proto__"), "sinapsis");
   assert.equal(resolveNexoTheme("<script>alert(1)</script>"), "sinapsis");
+
+  assert.equal(resolveNexoColorMode("dark"), "dark");
+  assert.equal(resolveNexoColorMode("light"), "light");
+  assert.equal(resolveNexoColorMode("system"), "system");
+  assert.equal(resolveNexoColorMode(null), "light");
+  assert.equal(resolveNexoColorMode("evil"), "light");
+
+  assert.equal(computeEffectiveColorMode("light", true), "light");
+  assert.equal(computeEffectiveColorMode("dark", false), "dark");
+  assert.equal(computeEffectiveColorMode("system", true), "dark");
+  assert.equal(computeEffectiveColorMode("system", false), "light");
 });
 
-test("globals.css defines all 4 theme CSS variable blocks", () => {
+test("globals.css defines light & calibrated dark tokens for all 4 themes plus chart & contrast guards", () => {
   const css = fs.readFileSync(path.join(srcRoot, "app/globals.css"), "utf8");
   for (const id of ["sinapsis", "editorial", "botanico", "prisma"]) {
     assert.match(css, new RegExp(`\\[data-nexo-theme="${id}"\\]`));
+    assert.match(css, new RegExp(`html\\.dark\\[data-nexo-theme="${id}"\\]`));
   }
   for (const token of [
     "--nexo-primary-rgb:",
+    "--nexo-primary-text-rgb:",
     "--nexo-sidebar-rgb:",
     "--nexo-surface-rgb:",
     "--nexo-spark-rgb:",
     "--nexo-brand-50:",
     "--nexo-brand-900:",
     "--nexo-ai-start:",
+    "--nexo-chart-grid:",
+    "--nexo-chart-tick:",
+    "--nexo-chart-tooltip-bg:",
+    "--nexo-scrollbar-thumb:",
   ]) {
     assert.ok(css.includes(token), `Missing token ${token} in globals.css`);
   }
+  // Contrast protection guards on bright solid pills/avatars
+  assert.match(css, /html\.dark \.bg-nexo-spark/);
+  assert.match(css, /html\.dark \.bg-nexo-sidebar-accent/);
 });
 
-test("static nexo-theme-init.js allow-lists only 4 themes and has zero eval/innerHTML", () => {
+test("static nexo-theme-init.js handles theme and color mode without eval/innerHTML", () => {
   const initScript = fs.readFileSync(
     path.join(webRoot, "public/nexo-theme-init.js"),
     "utf8",
@@ -78,6 +109,9 @@ test("static nexo-theme-init.js allow-lists only 4 themes and has zero eval/inne
   for (const id of ["sinapsis", "editorial", "botanico", "prisma"]) {
     assert.ok(initScript.includes(id), `Missing ${id} in nexo-theme-init.js`);
   }
+  assert.match(initScript, /nexo_color_mode/);
+  assert.match(initScript, /prefers-color-scheme:\s*dark/);
+  assert.match(initScript, /colorScheme/);
   assert.doesNotMatch(initScript, /\beval\s*\(|innerHTML|new\s+Function/);
 });
 
@@ -101,29 +135,41 @@ test("NexoLogo nodal N mark replaces Sparkles in navigation and auth", () => {
   }
 });
 
-test("Theme customizer is wired into Header and Student Dashboard only (not learn/quiz)", () => {
+test("Theme customizer lives exclusively in Header with Claro/Oscuro/Sistema (removed from Dashboard)", () => {
   const headerSrc = fs.readFileSync(
     path.join(srcRoot, "components/layout/header.tsx"),
     "utf8",
   );
   assert.match(headerSrc, /ThemeSwitcherPopover/);
 
+  const customizerSrc = fs.readFileSync(
+    path.join(srcRoot, "components/theme/theme-customizer.tsx"),
+    "utf8",
+  );
+  assert.match(customizerSrc, /Claro/);
+  assert.match(customizerSrc, /Oscuro/);
+  assert.match(customizerSrc, /Sistema/);
+  assert.doesNotMatch(customizerSrc, /StudentThemeQuickBar/);
+
   const dashSrc = fs.readFileSync(
     path.join(srcRoot, "app/(student)/dashboard/page.tsx"),
     "utf8",
   );
-  assert.match(dashSrc, /StudentThemeQuickBar/);
+  assert.doesNotMatch(dashSrc, /StudentThemeQuickBar/);
+  assert.doesNotMatch(dashSrc, /Tu estilo/);
+});
 
-  const learnSrc = fs.readFileSync(
-    path.join(srcRoot, "app/(student)/learn/[id]/page.tsx"),
-    "utf8",
-  );
-  const quizSrc = fs.readFileSync(
-    path.join(srcRoot, "app/(student)/quiz/[id]/page.tsx"),
-    "utf8",
-  );
-  assert.doesNotMatch(learnSrc, /StudentThemeQuickBar|ThemeSwitcherPopover/);
-  assert.doesNotMatch(quizSrc, /StudentThemeQuickBar|ThemeSwitcherPopover/);
+test("All Recharts pages use theme-aware CSS variables for grids, ticks, and tooltips", () => {
+  for (const rel of [
+    "app/(student)/progress/page.tsx",
+    "app/teacher/students/[id]/page.tsx",
+    "app/teacher/reports/page.tsx",
+  ]) {
+    const code = fs.readFileSync(path.join(srcRoot, rel), "utf8");
+    assert.match(code, /var\(--nexo-chart-grid\)/, `Missing chart grid var in ${rel}`);
+    assert.match(code, /var\(--nexo-chart-tooltip-bg\)/, `Missing chart tooltip var in ${rel}`);
+    assert.doesNotMatch(code, /stroke="#f1f5f9"/, `Hardcoded light grid left in ${rel}`);
+  }
 });
 
 test("Zero legacy hardcoded teal hexes and zero dangerouslySetInnerHTML remain in apps/web/src", () => {

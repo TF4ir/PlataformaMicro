@@ -38,6 +38,7 @@
     /* Default Nexo Theme — Dirección A: Sinapsis Viva (Indigo + Coral Spark) */
     --nexo-primary-rgb: 67 56 202;
     --nexo-primary-hover-rgb: 49 46 129;
+    --nexo-primary-text-rgb: 67 56 202;
     --nexo-sidebar-rgb: 19 22 43;
     --nexo-sidebar-hover-rgb: 32 37 68;
     --nexo-sidebar-border-rgb: 40 46 84;
@@ -63,6 +64,15 @@
     --nexo-ai-end: #6366F1;
     --nexo-ai-shadow: rgba(67, 56, 202, 0.36);
     --nexo-dropzone-ring: rgba(67, 56, 202, 0.16);
+
+    /* Data visualization & scrollbar tokens (light default) */
+    --nexo-chart-grid: #f1f5f9;
+    --nexo-chart-tick: #64748b;
+    --nexo-chart-tooltip-bg: #ffffff;
+    --nexo-chart-tooltip-border: #e2e8f0;
+    --nexo-chart-tooltip-text: #0f172a;
+    --nexo-scrollbar-thumb: #cbd5e1;
+    --nexo-scrollbar-thumb-hover: #94a3b8;
 
     /* Legacy CSS variable aliases synced to active theme */
     --nexo-sidebar: rgb(var(--nexo-sidebar-rgb));
@@ -94,6 +104,7 @@
 
     --nexo-primary-rgb: 185 74 44;
     --nexo-primary-hover-rgb: 146 55 30;
+    --nexo-primary-text-rgb: 185 74 44;
     --nexo-sidebar-rgb: 31 36 33;
     --nexo-sidebar-hover-rgb: 45 52 47;
     --nexo-sidebar-border-rgb: 57 66 60;
@@ -131,6 +142,7 @@
 
     --nexo-primary-rgb: 4 120 87;
     --nexo-primary-hover-rgb: 6 95 70;
+    --nexo-primary-text-rgb: 4 120 87;
     --nexo-sidebar-rgb: 13 38 32;
     --nexo-sidebar-hover-rgb: 22 59 50;
     --nexo-sidebar-border-rgb: 29 78 66;
@@ -168,6 +180,7 @@
 
     --nexo-primary-rgb: 124 58 237;
     --nexo-primary-hover-rgb: 91 33 182;
+    --nexo-primary-text-rgb: 124 58 237;
     --nexo-sidebar-rgb: 24 19 38;
     --nexo-sidebar-hover-rgb: 39 31 61;
     --nexo-sidebar-border-rgb: 53 42 82;
@@ -216,11 +229,414 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: var(--nexo-scrollbar-thumb);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: var(--nexo-scrollbar-thumb-hover);
+}
+
+/* ==========================================================================
+   Optics-Calibrated Dark Mode (Elevation via lightness, no pure #000 glare)
+   WCAG 2.2 AA contrast for both Student and Teacher portals across 4 themes.
+   ========================================================================== */
+html.dark {
+  color-scheme: dark;
+  --foreground: 210 40% 96%;
+  --card-foreground: 210 40% 96%;
+  --popover-foreground: 210 40% 96%;
+  --muted-foreground: 215 20% 72%;
+  --nexo-chart-grid: rgba(148, 163, 184, 0.14);
+  --nexo-chart-tick: #b0bdd0;
+  --nexo-chart-tooltip-bg: #1e253d;
+  --nexo-chart-tooltip-border: rgba(148, 163, 184, 0.25);
+  --nexo-chart-tooltip-text: #f1f5f9;
+  --nexo-scrollbar-thumb: #334155;
+  --nexo-scrollbar-thumb-hover: #475569;
+  --nexo-lavender-bg: rgba(139, 92, 246, 0.16);
+  --nexo-lavender-border: rgba(167, 139, 250, 0.34);
+  --nexo-lavender-text: #ddd6fe;
+}
+
+/* Dark Theme A: Sinapsis Viva (Default) */
+html.dark,
+html.dark[data-nexo-theme="sinapsis"] {
+  --nexo-surface-rgb: 11 14 26;
+  --nexo-dark-card: 19 24 43;
+  --nexo-dark-elevated: 27 34 60;
+  --nexo-dark-muted: 34 43 74;
+  --nexo-dark-hover: 42 53 89;
+  --nexo-dark-border: 148 163 184;
+
+  --nexo-sidebar-rgb: 8 11 20;
+  --nexo-sidebar-hover-rgb: 21 27 48;
+  --nexo-sidebar-border-rgb: 34 43 74;
+  --nexo-sidebar-deep-rgb: 6 8 15;
+  --nexo-sidebar-accent-rgb: 165 180 252;
+
+  --nexo-primary-rgb: 79 70 229;
+  --nexo-primary-hover-rgb: 99 102 241;
+  --nexo-primary-text-rgb: 165 180 252;
+  --nexo-spark-rgb: 255 138 107;
+
+  --nexo-brand-50: 28 33 66;
+  --nexo-brand-100: 36 42 84;
+  --nexo-brand-200: 67 78 138;
+  --nexo-brand-300: 99 102 241;
+  --nexo-brand-400: 129 140 248;
+  --nexo-brand-500: 148 160 252;
+  --nexo-brand-600: 165 180 252;
+  --nexo-brand-700: 199 210 254;
+  --nexo-brand-800: 224 231 255;
+  --nexo-brand-900: 238 242 255;
+  --nexo-brand-950: 245 247 255;
+
+  --nexo-ai-start: #1e2444;
+  --nexo-ai-mid: #4f46e5;
+  --nexo-ai-end: #6366f1;
+  --nexo-ai-shadow: rgba(99, 102, 241, 0.32);
+  --nexo-dropzone-ring: rgba(129, 140, 248, 0.24);
+  --nexo-chart-tooltip-bg: #1e253d;
+}
+
+/* Dark Theme B: Editorial Cálido */
+html.dark[data-nexo-theme="editorial"] {
+  --nexo-surface-rgb: 19 17 16;
+  --nexo-dark-card: 28 25 23;
+  --nexo-dark-elevated: 38 34 32;
+  --nexo-dark-muted: 49 43 40;
+  --nexo-dark-hover: 61 53 49;
+  --nexo-dark-border: 214 198 184;
+
+  --nexo-sidebar-rgb: 13 12 11;
+  --nexo-sidebar-hover-rgb: 31 28 26;
+  --nexo-sidebar-border-rgb: 49 43 40;
+  --nexo-sidebar-deep-rgb: 10 9 8;
+  --nexo-sidebar-accent-rgb: 253 186 116;
+
+  --nexo-primary-rgb: 185 74 44;
+  --nexo-primary-hover-rgb: 210 89 56;
+  --nexo-primary-text-rgb: 253 186 116;
+  --nexo-spark-rgb: 245 158 11;
+
+  --nexo-brand-50: 54 32 24;
+  --nexo-brand-100: 71 40 29;
+  --nexo-brand-200: 120 62 42;
+  --nexo-brand-300: 185 95 62;
+  --nexo-brand-400: 235 131 98;
+  --nexo-brand-500: 245 158 115;
+  --nexo-brand-600: 251 180 132;
+  --nexo-brand-700: 253 200 162;
+  --nexo-brand-800: 254 221 196;
+  --nexo-brand-900: 254 238 225;
+  --nexo-brand-950: 255 247 240;
+
+  --nexo-ai-start: #29221e;
+  --nexo-ai-mid: #b94a2c;
+  --nexo-ai-end: #e07a2b;
+  --nexo-ai-shadow: rgba(224, 122, 43, 0.28);
+  --nexo-dropzone-ring: rgba(235, 131, 98, 0.24);
+  --nexo-chart-tooltip-bg: #262220;
+}
+
+/* Dark Theme C: Pulso Botánico */
+html.dark[data-nexo-theme="botanico"] {
+  --nexo-surface-rgb: 9 19 16;
+  --nexo-dark-card: 16 31 26;
+  --nexo-dark-elevated: 23 43 36;
+  --nexo-dark-muted: 31 56 48;
+  --nexo-dark-hover: 40 70 60;
+  --nexo-dark-border: 148 197 176;
+
+  --nexo-sidebar-rgb: 6 13 11;
+  --nexo-sidebar-hover-rgb: 18 35 29;
+  --nexo-sidebar-border-rgb: 31 56 48;
+  --nexo-sidebar-deep-rgb: 4 9 7;
+  --nexo-sidebar-accent-rgb: 110 231 183;
+
+  --nexo-primary-rgb: 4 120 87;
+  --nexo-primary-hover-rgb: 5 150 105;
+  --nexo-primary-text-rgb: 110 231 183;
+  --nexo-spark-rgb: 163 230 53;
+
+  --nexo-brand-50: 14 43 34;
+  --nexo-brand-100: 18 58 45;
+  --nexo-brand-200: 26 92 71;
+  --nexo-brand-300: 16 140 102;
+  --nexo-brand-400: 52 211 153;
+  --nexo-brand-500: 82 224 170;
+  --nexo-brand-600: 110 231 183;
+  --nexo-brand-700: 167 243 208;
+  --nexo-brand-800: 209 250 229;
+  --nexo-brand-900: 236 253 245;
+  --nexo-brand-950: 245 255 250;
+
+  --nexo-ai-start: #122a22;
+  --nexo-ai-mid: #047857;
+  --nexo-ai-end: #6d28d9;
+  --nexo-ai-shadow: rgba(16, 185, 129, 0.28);
+  --nexo-dropzone-ring: rgba(52, 211, 153, 0.24);
+  --nexo-chart-tooltip-bg: #172b24;
+}
+
+/* Dark Theme D: Prisma Cinético */
+html.dark[data-nexo-theme="prisma"] {
+  --nexo-surface-rgb: 14 11 22;
+  --nexo-dark-card: 23 18 36;
+  --nexo-dark-elevated: 33 26 52;
+  --nexo-dark-muted: 44 35 68;
+  --nexo-dark-hover: 56 45 86;
+  --nexo-dark-border: 180 165 215;
+
+  --nexo-sidebar-rgb: 9 7 16;
+  --nexo-sidebar-hover-rgb: 27 21 43;
+  --nexo-sidebar-border-rgb: 44 35 68;
+  --nexo-sidebar-deep-rgb: 7 5 12;
+  --nexo-sidebar-accent-rgb: 196 181 253;
+
+  --nexo-primary-rgb: 124 58 237;
+  --nexo-primary-hover-rgb: 139 92 246;
+  --nexo-primary-text-rgb: 196 181 253;
+  --nexo-spark-rgb: 251 191 36;
+
+  --nexo-brand-50: 39 24 66;
+  --nexo-brand-100: 52 31 89;
+  --nexo-brand-200: 88 53 145;
+  --nexo-brand-300: 124 77 210;
+  --nexo-brand-400: 167 139 250;
+  --nexo-brand-500: 182 160 252;
+  --nexo-brand-600: 196 181 253;
+  --nexo-brand-700: 221 214 254;
+  --nexo-brand-800: 237 233 254;
+  --nexo-brand-900: 245 243 255;
+  --nexo-brand-950: 250 249 255;
+
+  --nexo-ai-start: #24193d;
+  --nexo-ai-mid: #7c3aed;
+  --nexo-ai-end: #0d9488;
+  --nexo-ai-shadow: rgba(139, 92, 246, 0.34);
+  --nexo-dropzone-ring: rgba(167, 139, 250, 0.25);
+  --nexo-chart-tooltip-bg: #211a34;
+}
+
+/* Dark Elevation Surfaces */
+html.dark .bg-white {
+  background-color: rgb(var(--nexo-dark-card));
+}
+html.dark .bg-white\/95 {
+  background-color: rgb(var(--nexo-dark-card) / 0.94);
+}
+html.dark .bg-white\/90 {
+  background-color: rgb(var(--nexo-dark-card) / 0.90);
+}
+html.dark .bg-white\/80 {
+  background-color: rgb(var(--nexo-dark-card) / 0.82);
+}
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/90,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/60,
+html.dark .bg-slate-50\/50 {
+  background-color: rgb(var(--nexo-dark-elevated));
+}
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/80,
+html.dark .bg-slate-100\/70 {
+  background-color: rgb(var(--nexo-dark-muted));
+}
+html.dark .bg-slate-200,
+html.dark .bg-slate-200\/60,
+html.dark .bg-slate-200\/80 {
+  background-color: rgb(var(--nexo-dark-hover));
+}
+html.dark .hover\:bg-slate-50:hover,
+html.dark .hover\:bg-slate-50\/70:hover,
+html.dark .hover\:bg-slate-50\/80:hover,
+html.dark .hover\:bg-slate-100:hover,
+html.dark .hover\:bg-slate-100\/80:hover,
+html.dark .hover\:bg-slate-200:hover,
+html.dark .hover\:bg-slate-200\/60:hover {
+  background-color: rgb(var(--nexo-dark-hover));
+}
+
+/* Soft Off-White Typography (zero harsh pure-white halation, AA >= 4.5:1) */
+html.dark .text-slate-900,
+html.dark .text-slate-950 {
+  color: #f1f5f9;
+}
+html.dark .text-slate-800 {
+  color: #e2e8f0;
+}
+html.dark .text-slate-700 {
+  color: #cbd5e1;
+}
+html.dark .text-slate-600 {
+  color: #b0bdd0;
+}
+html.dark .text-slate-500 {
+  color: #9aa8be;
+}
+html.dark .hover\:text-slate-900:hover,
+html.dark .hover\:text-slate-800:hover,
+html.dark .hover\:text-slate-700:hover {
+  color: #f8fafc;
+}
+html.dark .placeholder\:text-slate-500::placeholder,
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8896ad;
+}
+html.dark .text-nexo-primary,
+html.dark .hover\:text-nexo-primary:hover {
+  color: rgb(var(--nexo-primary-text-rgb));
+}
+html.dark .hover\:text-nexo-primary-hover:hover {
+  color: rgb(var(--nexo-brand-800));
+}
+
+/* Low-Glare Translucent Borders & Dividers */
+html.dark .border-slate-100,
+html.dark .border-slate-100\/80 {
+  border-color: rgb(var(--nexo-dark-border) / 0.14);
+}
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/90,
+html.dark .border-slate-200\/70 {
+  border-color: rgb(var(--nexo-dark-border) / 0.22);
+}
+html.dark .border-slate-300,
+html.dark .border-slate-300\/80 {
+  border-color: rgb(var(--nexo-dark-border) / 0.32);
+}
+html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+  border-color: rgb(var(--nexo-dark-border) / 0.16);
+}
+
+/* Form Controls in Dark Mode */
+html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.dark textarea,
+html.dark select {
+  background-color: rgb(var(--nexo-dark-elevated));
+  border-color: rgb(var(--nexo-dark-border) / 0.26);
+  color: #f1f5f9;
+}
+
+/* Semantic Status Tints (Amber, Emerald, Rose, Violet, Indigo, Sky, Blue) */
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/50,
+html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/80,
+html.dark .bg-amber-100 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+html.dark .border-amber-200,
+html.dark .border-amber-200\/80,
+html.dark .border-amber-300 {
+  border-color: rgba(251, 191, 36, 0.32);
+}
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-900\/90,
+html.dark .text-amber-800,
+html.dark .text-amber-700,
+html.dark .text-amber-600 {
+  color: #fcd34d;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70,
+html.dark .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+html.dark .border-emerald-200,
+html.dark .border-emerald-300 {
+  border-color: rgba(52, 211, 153, 0.32);
+}
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700,
+html.dark .text-emerald-600 {
+  color: #6ee7b7;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/60,
+html.dark .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+html.dark .hover\:bg-rose-50:hover {
+  background-color: rgba(244, 63, 94, 0.22);
+}
+html.dark .border-rose-200,
+html.dark .border-rose-300 {
+  border-color: rgba(251, 113, 133, 0.32);
+}
+html.dark .text-rose-900,
+html.dark .text-rose-800,
+html.dark .text-rose-700,
+html.dark .text-rose-600 {
+  color: #fda4af;
+}
+
+html.dark .bg-violet-50,
+html.dark .bg-violet-100,
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-100 {
+  background-color: rgba(139, 92, 246, 0.15);
+}
+html.dark .border-violet-200,
+html.dark .border-indigo-200 {
+  border-color: rgba(167, 139, 250, 0.32);
+}
+html.dark .text-violet-900,
+html.dark .text-violet-800,
+html.dark .text-violet-800\/90,
+html.dark .text-violet-700,
+html.dark .text-violet-600,
+html.dark .text-indigo-900,
+html.dark .text-indigo-800,
+html.dark .text-indigo-700 {
+  color: #c4b5fd;
+}
+
+html.dark .bg-sky-50,
+html.dark .bg-sky-100,
+html.dark .bg-blue-50,
+html.dark .bg-blue-100 {
+  background-color: rgba(56, 189, 248, 0.14);
+}
+html.dark .border-sky-200,
+html.dark .border-blue-200 {
+  border-color: rgba(56, 189, 248, 0.30);
+}
+html.dark .text-sky-900,
+html.dark .text-sky-800,
+html.dark .text-sky-700,
+html.dark .text-blue-900,
+html.dark .text-blue-800,
+html.dark .text-blue-700 {
+  color: #7dd3fc;
+}
+
+/* Contrast Protection Guards on Bright Solid Badges / Avatars */
+html.dark .bg-\[\#f59e0b\],
+html.dark .bg-amber-400,
+html.dark .bg-amber-500 {
+  color: #451a03;
+}
+html.dark .bg-nexo-spark {
+  color: #0f172a;
+}
+html.dark .bg-nexo-sidebar-accent {
+  color: rgb(var(--nexo-sidebar-rgb));
+}
+html.dark .text-white {
+  color: #ffffff;
 }
 
 /* Solar system orbital animations */

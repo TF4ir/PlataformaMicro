@@ -413,21 +413,29 @@ export default function StudentProgressPage() {
               >
                 <defs>
                   <linearGradient id="accuracyGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="rgb(var(--nexo-primary-rgb))" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="rgb(var(--nexo-primary-rgb))" stopOpacity={0.0} />
+                    <stop offset="5%" stopColor="rgb(var(--nexo-primary-text-rgb))" stopOpacity={0.35} />
+                    <stop offset="95%" stopColor="rgb(var(--nexo-primary-text-rgb))" stopOpacity={0.0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid
                   strokeDasharray="3 3"
                   vertical={false}
-                  stroke="#f1f5f9"
+                  stroke="var(--nexo-chart-grid)"
                 />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
+                <XAxis dataKey="date" tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }} />
                 <YAxis
                   domain={[0, 100]}
-                  tick={{ fontSize: 11, fill: "#64748b" }}
+                  tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }}
                 />
                 <Tooltip
+                  contentStyle={{
+                    backgroundColor: "var(--nexo-chart-tooltip-bg)",
+                    borderColor: "var(--nexo-chart-tooltip-border)",
+                    color: "var(--nexo-chart-tooltip-text)",
+                    borderRadius: "12px",
+                  }}
+                  labelStyle={{ color: "var(--nexo-chart-tooltip-text)", fontWeight: 600 }}
+                  itemStyle={{ color: "var(--nexo-chart-tooltip-text)" }}
                   formatter={(val: unknown) => [`${val}%`, "Precisión observada"]}
                   labelFormatter={(_label, payload) =>
                     payload?.[0]?.payload?.activity_title || String(_label)
@@ -436,7 +444,7 @@ export default function StudentProgressPage() {
                 <Area
                   type="monotone"
                   dataKey="accuracy"
-                  stroke="rgb(var(--nexo-primary-rgb))"
+                  stroke="rgb(var(--nexo-primary-text-rgb))"
                   strokeWidth={2.5}
                   fillOpacity={1}
                   fill="url(#accuracyGrad)"

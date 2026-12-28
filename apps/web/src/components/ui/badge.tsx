@@ -14,7 +14,7 @@ const badgeVariants = cva(
         outline:
           "text-slate-700 border border-slate-300",
         lavender:
-          "border-transparent bg-[#f5f3ff] text-[#6d28d9] font-medium uppercase tracking-wider text-[11px]",
+          "border-transparent bg-violet-50 text-violet-700 font-medium uppercase tracking-wider text-[11px]",
         success:
           "border-transparent bg-emerald-100 text-emerald-800",
         info:
