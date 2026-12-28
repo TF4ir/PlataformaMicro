@@ -548,8 +548,8 @@ export function GenerateQuestionsModal({
       {/* Modern Editorial Header */}
       <div className="shrink-0 px-5 sm:px-6 py-4 bg-gradient-to-r from-white via-teal-50/40 to-white border-b border-slate-200/80 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0B2D34] to-[#0D9488] flex items-center justify-center shadow-xs shrink-0">
-            <Sparkles className="w-5 h-5 text-[#69D7C9]" aria-hidden="true" />
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-nexo-sidebar to-nexo-primary flex items-center justify-center shadow-xs shrink-0">
+            <Sparkles className="w-5 h-5 text-nexo-sidebar-accent" aria-hidden="true" />
           </div>
           <div className="min-w-0">
             <h2
@@ -567,7 +567,7 @@ export function GenerateQuestionsModal({
           type="button"
           onClick={onClose}
           disabled={isSubmitting}
-          className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] shrink-0"
+          className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary shrink-0"
           aria-label="Cerrar modal"
         >
           <X className="w-4 h-4" aria-hidden="true" />
@@ -588,7 +588,7 @@ export function GenerateQuestionsModal({
                 setErrorMsg(null);
                 setShowTextFallbackCta(false);
               }}
-              className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+              className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 inputMode === "file"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -596,7 +596,7 @@ export function GenerateQuestionsModal({
             >
               <UploadCloud
                 className={`w-3.5 h-3.5 ${
-                  inputMode === "file" ? "text-[#0D9488]" : "text-slate-500"
+                  inputMode === "file" ? "text-nexo-primary" : "text-slate-500"
                 }`}
                 aria-hidden="true"
               />
@@ -611,7 +611,7 @@ export function GenerateQuestionsModal({
                 setErrorMsg(null);
                 setShowTextFallbackCta(false);
               }}
-              className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+              className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 inputMode === "text"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -619,7 +619,7 @@ export function GenerateQuestionsModal({
             >
               <Type
                 className={`w-3.5 h-3.5 ${
-                  inputMode === "text" ? "text-[#0D9488]" : "text-slate-500"
+                  inputMode === "text" ? "text-nexo-primary" : "text-slate-500"
                 }`}
                 aria-hidden="true"
               />
@@ -647,7 +647,7 @@ export function GenerateQuestionsModal({
                       setInputMode("text");
                       setShowTextFallbackCta(false);
                     }}
-                    className="text-[11px] font-bold text-teal-800 underline hover:text-teal-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+                    className="text-[11px] font-bold text-teal-800 underline hover:text-teal-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded"
                   >
                     Cambiar a &ldquo;Pegar texto curricular&rdquo;
                   </button>
@@ -731,7 +731,7 @@ export function GenerateQuestionsModal({
                 className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1"
                 htmlFor={`${uid}-kc`}
               >
-                <BookOpen className="w-3 h-3 text-[#0D9488]" aria-hidden="true" />
+                <BookOpen className="w-3 h-3 text-nexo-primary" aria-hidden="true" />
                 <span>Componente (KC)</span>
               </label>
               <select
@@ -788,7 +788,7 @@ export function GenerateQuestionsModal({
                 onDrop={handleDrop}
                 className={`nexo-dropzone rounded-2xl border-2 border-dashed p-5 sm:p-6 ${
                   isDragging
-                    ? "nexo-dropzone-dragging border-[#0D9488] bg-teal-50/70"
+                    ? "nexo-dropzone-dragging border-nexo-primary bg-teal-50/70"
                     : selectedFile
                       ? "border-teal-500/80 bg-teal-50/30"
                       : "border-slate-200 bg-slate-50/50 hover:border-teal-400/80 hover:bg-teal-50/20"
@@ -796,10 +796,10 @@ export function GenerateQuestionsModal({
               >
                 {isDragging ? (
                   <div className="text-center py-2 space-y-2 pointer-events-none">
-                    <div className="w-12 h-12 rounded-2xl bg-[#0D9488] text-white flex items-center justify-center mx-auto shadow-sm nexo-dropzone-icon-float">
+                    <div className="w-12 h-12 rounded-2xl bg-nexo-primary text-white flex items-center justify-center mx-auto shadow-sm nexo-dropzone-icon-float">
                       <UploadCloud className="w-6 h-6" aria-hidden="true" />
                     </div>
-                    <p className="text-sm font-bold text-[#0B2D34]">
+                    <p className="text-sm font-bold text-nexo-sidebar">
                       ¡Suelta tu documento aquí!
                     </p>
                     <p className="text-[11px] text-teal-800 font-medium">
@@ -809,8 +809,8 @@ export function GenerateQuestionsModal({
                 ) : selectedFile ? (
                   <div className="nexo-file-chip-enter flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#0B2D34] to-[#0D9488] text-white flex flex-col items-center justify-center shrink-0 shadow-2xs">
-                        <FileText className="w-4 h-4 text-[#69D7C9]" aria-hidden="true" />
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-nexo-sidebar to-nexo-primary text-white flex flex-col items-center justify-center shrink-0 shadow-2xs">
+                        <FileText className="w-4 h-4 text-nexo-sidebar-accent" aria-hidden="true" />
                         <span className="text-[9px] font-extrabold tracking-wide leading-none mt-0.5">
                           {fileExtBadge}
                         </span>
@@ -851,7 +851,7 @@ export function GenerateQuestionsModal({
                         disabled={isSubmitting}
                         onClick={clearSelectedFile}
                         aria-label="Quitar archivo seleccionado"
-                        className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                        className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                         title="Quitar archivo"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -860,7 +860,7 @@ export function GenerateQuestionsModal({
                   </div>
                 ) : (
                   <div className="text-center space-y-3">
-                    <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 text-[#0D9488] flex items-center justify-center mx-auto">
+                    <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 text-nexo-primary flex items-center justify-center mx-auto">
                       <UploadCloud className="w-6 h-6" aria-hidden="true" />
                     </div>
                     <div className="space-y-1">
@@ -876,7 +876,7 @@ export function GenerateQuestionsModal({
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white border border-teal-300 px-4 min-h-[38px] text-xs font-bold text-[#0A635F] hover:bg-teal-50 hover:border-[#0D9488] active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 touch-manipulation shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white border border-teal-300 px-4 min-h-[38px] text-xs font-bold text-nexo-primary hover:bg-teal-50 hover:border-nexo-primary active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 touch-manipulation shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                       >
                         <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
                         Explorar archivos
@@ -948,11 +948,11 @@ export function GenerateQuestionsModal({
                         setQuestionCount((prev) => Math.max(1, prev - 1))
                       }
                       aria-label="Disminuir cantidad de preguntas"
-                      className="inline-flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                      className="inline-flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                     >
                       <Minus className="w-3 h-3" aria-hidden="true" />
                     </button>
-                    <span className="min-w-[28px] text-center text-xs font-extrabold text-[#0B2D34] tabular-nums">
+                    <span className="min-w-[28px] text-center text-xs font-extrabold text-nexo-sidebar tabular-nums">
                       {questionCount}
                     </span>
                     <button
@@ -962,7 +962,7 @@ export function GenerateQuestionsModal({
                         setQuestionCount((prev) => Math.min(10, prev + 1))
                       }
                       aria-label="Aumentar cantidad de preguntas"
-                      className="inline-flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                      className="inline-flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                     >
                       <Plus className="w-3 h-3" aria-hidden="true" />
                     </button>
@@ -982,9 +982,9 @@ export function GenerateQuestionsModal({
                         aria-pressed={isActive}
                         disabled={isSubmitting}
                         onClick={() => setQuestionCount(opt.value)}
-                        className={`min-h-[40px] rounded-xl border px-2 py-1.5 text-xs font-bold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation flex flex-col items-center justify-center leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                        className={`min-h-[40px] rounded-xl border px-2 py-1.5 text-xs font-bold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation flex flex-col items-center justify-center leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                           isActive
-                            ? "bg-[#0A635F] border-[#0A635F] text-white shadow-xs"
+                            ? "bg-nexo-primary border-nexo-primary text-white shadow-xs"
                             : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
                         }`}
                       >
@@ -1028,9 +1028,9 @@ export function GenerateQuestionsModal({
                         aria-pressed={isActive}
                         disabled={isSubmitting}
                         onClick={() => setDifficultyOption(opt.value)}
-                        className={`min-h-[38px] rounded-xl border px-2.5 text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                        className={`min-h-[38px] rounded-xl border px-2.5 text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                           isActive
-                            ? "bg-[#0B2D34] border-[#0B2D34] text-white shadow-2xs"
+                            ? "bg-nexo-sidebar border-nexo-sidebar text-white shadow-2xs"
                             : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
                         }`}
                       >
@@ -1067,9 +1067,9 @@ export function GenerateQuestionsModal({
                       aria-pressed={isActive}
                       disabled={isSubmitting}
                       onClick={() => setBloomLevel(opt.value)}
-                      className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                      className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                         isActive
-                          ? "bg-teal-50 border-[#0D9488] text-[#0B2D34] shadow-2xs"
+                          ? "bg-teal-50 border-nexo-primary text-nexo-sidebar shadow-2xs"
                           : "bg-white border-slate-200 text-slate-600 hover:border-teal-300 hover:text-slate-900"
                       }`}
                     >
@@ -1083,15 +1083,15 @@ export function GenerateQuestionsModal({
 
           {/* Collapsible Rich Pedagogical Customization */}
           <details className="group rounded-2xl border border-slate-200/90 bg-slate-50/70 px-4 py-3">
-            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-bold text-slate-800 select-none py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded">
+            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-bold text-slate-800 select-none py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded">
               <span className="flex flex-wrap items-center gap-2 min-w-0">
                 <SlidersHorizontal
-                  className="w-3.5 h-3.5 text-[#0D9488] shrink-0"
+                  className="w-3.5 h-3.5 text-nexo-primary shrink-0"
                   aria-hidden="true"
                 />
                 <span>Personalización pedagógica</span>
                 {activeCustomizationCount > 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-teal-100 text-[#0B2D34] px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                  <span className="inline-flex items-center rounded-full bg-teal-100 text-nexo-sidebar px-2 py-0.5 text-[10px] font-bold tabular-nums">
                     {activeCustomizationCount}{" "}
                     {activeCustomizationCount === 1
                       ? "ajuste activo"
@@ -1116,7 +1116,7 @@ export function GenerateQuestionsModal({
                     type="button"
                     disabled={isSubmitting}
                     onClick={resetPedagogicalSettings}
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:text-[#0B2D34] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:text-nexo-primary-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded"
                   >
                     <RotateCcw className="w-3 h-3" aria-hidden="true" />
                     Restablecer
@@ -1147,9 +1147,9 @@ export function GenerateQuestionsModal({
                           aria-pressed={isActive}
                           disabled={isSubmitting}
                           onClick={() => setQuestionFormat(opt.value)}
-                          className={`min-h-[36px] rounded-xl border px-1.5 text-[11px] font-semibold leading-tight transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                          className={`min-h-[36px] rounded-xl border px-1.5 text-[11px] font-semibold leading-tight transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                             isActive
-                              ? "bg-[#0A635F] border-[#0A635F] text-white"
+                              ? "bg-nexo-primary border-nexo-primary text-white"
                               : "bg-white border-slate-200 text-slate-700 hover:border-teal-300"
                           }`}
                         >
@@ -1182,9 +1182,9 @@ export function GenerateQuestionsModal({
                             aria-pressed={isActive}
                             disabled={isSubmitting}
                             onClick={() => setOptionCount(opt.value)}
-                            className={`min-h-[36px] rounded-xl border px-2 text-[11px] font-semibold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                            className={`min-h-[36px] rounded-xl border px-2 text-[11px] font-semibold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                               isActive
-                                ? "bg-[#0B2D34] border-[#0B2D34] text-white"
+                                ? "bg-nexo-sidebar border-nexo-sidebar text-white"
                                 : "bg-white border-slate-200 text-slate-700 hover:border-teal-300"
                             }`}
                           >
@@ -1219,9 +1219,9 @@ export function GenerateQuestionsModal({
                         aria-pressed={isActive}
                         disabled={isSubmitting}
                         onClick={() => toggleFocusArea(opt.id)}
-                        className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold inline-flex items-center gap-1 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                        className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold inline-flex items-center gap-1 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                           isActive
-                            ? "bg-[#0A635F] border-[#0A635F] text-white"
+                            ? "bg-nexo-primary border-nexo-primary text-white"
                             : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
                         }`}
                       >
@@ -1303,10 +1303,10 @@ export function GenerateQuestionsModal({
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 min-w-0">
                   <Loader2
-                    className="w-4 h-4 animate-spin text-[#0D9488] shrink-0"
+                    className="w-4 h-4 animate-spin text-nexo-primary shrink-0"
                     aria-hidden="true"
                   />
-                  <p className="text-xs font-bold text-[#0B2D34] truncate">
+                  <p className="text-xs font-bold text-nexo-sidebar truncate">
                     {stages[Math.min(activeStageIndex, stages.length - 1)].title}
                   </p>
                 </div>
@@ -1320,7 +1320,7 @@ export function GenerateQuestionsModal({
               {/* GPU scaleX progress bar + shimmer */}
               <div className="h-2 rounded-full bg-teal-100 overflow-hidden relative">
                 <div
-                  className="h-full w-full origin-left transition-transform duration-500 ease-nexo-out bg-gradient-to-r from-[#0A635F] to-[#0D9488] rounded-full"
+                  className="h-full w-full origin-left transition-transform duration-500 ease-nexo-out bg-gradient-to-r from-nexo-primary to-nexo-primary rounded-full"
                   style={{ transform: `scaleX(${progressRatio})` }}
                 />
                 <div
@@ -1343,14 +1343,14 @@ export function GenerateQuestionsModal({
                           isDone
                             ? "bg-emerald-600 text-white"
                             : isCurrent
-                              ? "bg-teal-100 text-[#0A635F]"
+                              ? "bg-teal-100 text-nexo-primary"
                               : "bg-slate-100 text-slate-500"
                         }`}
                       >
                         {isDone ? (
                           <Check className="w-2.5 h-2.5 stroke-[3]" aria-hidden="true" />
                         ) : isCurrent ? (
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#0D9488]" />
+                          <span className="h-1.5 w-1.5 rounded-full bg-nexo-primary" />
                         ) : (
                           <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
                         )}
@@ -1403,7 +1403,7 @@ export function GenerateQuestionsModal({
             <button
               type="submit"
               disabled={!canSubmit}
-              className="group nexo-ai-btn inline-flex items-center justify-center gap-1.5 rounded-xl min-h-[38px] px-4 text-xs font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] focus-visible:ring-offset-2"
+              className="group nexo-ai-btn inline-flex items-center justify-center gap-1.5 rounded-xl min-h-[38px] px-4 text-xs font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus-visible:ring-offset-2"
             >
               {isSubmitting ? (
                 <>
@@ -1415,7 +1415,7 @@ export function GenerateQuestionsModal({
                   <Sparkles
                     className={`w-3.5 h-3.5 transition-transform duration-200 ease-nexo-out ${
                       canSubmit
-                        ? "text-[#69D7C9] group-hover:rotate-12 group-hover:scale-110"
+                        ? "text-nexo-sidebar-accent group-hover:rotate-12 group-hover:scale-110"
                         : "text-slate-500"
                     }`}
                     aria-hidden="true"

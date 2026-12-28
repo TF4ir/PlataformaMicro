@@ -9,12 +9,13 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
-  Sparkles,
   User,
 } from "lucide-react";
 import { useRole } from "@/lib/role-context";
 import { resolveTeacherBreadcrumb } from "@/lib/teacher-flow";
 import { resolveStudentBreadcrumb } from "@/lib/student-flow";
+import { NexoLogo } from "@/components/brand/nexo-logo";
+import { ThemeSwitcherPopover } from "@/components/theme/theme-customizer";
 
 export function Header() {
   const pathname = usePathname();
@@ -87,9 +88,7 @@ export function Header() {
         </button>
 
         <Link href={homeHref} className="flex items-center gap-2 min-w-0">
-          <div className="h-8 w-8 rounded-lg bg-[#69D7C9] text-[#0B2D34] flex items-center justify-center shadow-xs flex-shrink-0">
-            <Sparkles className="h-4 w-4" />
-          </div>
+          <NexoLogo size="sm" />
           <span className="font-bold text-slate-900 text-base tracking-tight truncate">
             Nexo
           </span>
@@ -112,8 +111,10 @@ export function Header() {
         </nav>
       </div>
 
-      {/* User Session Menu */}
-      <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0 relative" ref={menuRef}>
+      {/* User Session & Theme Controls */}
+      <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0 relative" ref={menuRef}>
+        <ThemeSwitcherPopover />
+
         <span className="hidden sm:inline-flex text-[11px] font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
           {effectiveRole === "student" ? "5.° Secundaria" : "Docente"}
         </span>
@@ -124,9 +125,9 @@ export function Header() {
           aria-expanded={menuOpen}
           aria-haspopup="menu"
           aria-label="Menú de usuario y sesión"
-          className="flex items-center gap-2 min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-[transform,background-color,border-color] duration-150 ease-nexo-out active:scale-[0.97] touch-manipulation text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+          className="flex items-center gap-2 min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-[transform,background-color,border-color] duration-150 ease-nexo-out active:scale-[0.97] touch-manipulation text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
         >
-          <span className="h-7 w-7 rounded-full bg-[#0B2D34] text-[#69D7C9] text-[11px] font-bold flex items-center justify-center flex-shrink-0">
+          <span className="h-7 w-7 rounded-full bg-nexo-sidebar text-nexo-sidebar-accent text-[11px] font-bold flex items-center justify-center flex-shrink-0">
             {initials}
           </span>
           <span className="hidden md:inline text-xs font-semibold text-slate-800 max-w-[140px] truncate">

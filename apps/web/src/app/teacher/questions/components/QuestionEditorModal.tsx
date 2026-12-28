@@ -352,7 +352,7 @@ export function QuestionEditorModal({
             type="button"
             onClick={onClose}
             aria-label="Cerrar ventana de edición"
-            className="text-slate-600 hover:text-slate-800 rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+            className="text-slate-600 hover:text-slate-800 rounded-lg p-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
             title="Cerrar ventana"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -443,7 +443,7 @@ export function QuestionEditorModal({
                             disabled={idx === 0}
                             onClick={() => handleMoveOption(idx, "up")}
                             aria-label={`Subir alternativa ${String.fromCharCode(65 + idx)}`}
-                            className="p-0.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                            className="p-0.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                             title="Subir alternativa"
                           >
                             <ArrowUp className="w-3 h-3" aria-hidden="true" />
@@ -453,7 +453,7 @@ export function QuestionEditorModal({
                             disabled={idx === options.length - 1}
                             onClick={() => handleMoveOption(idx, "down")}
                             aria-label={`Bajar alternativa ${String.fromCharCode(65 + idx)}`}
-                            className="p-0.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                            className="p-0.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                             title="Bajar alternativa"
                           >
                             <ArrowDown className="w-3 h-3" aria-hidden="true" />
@@ -482,7 +482,7 @@ export function QuestionEditorModal({
                         disabled={isTerminal}
                         aria-label={`Texto de la alternativa ${String.fromCharCode(65 + idx)}`}
                         placeholder={`Texto de la alternativa ${String.fromCharCode(65 + idx)}...`}
-                        className="flex-1 text-xs sm:text-sm bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] text-slate-900 font-medium"
+                        className="flex-1 text-xs sm:text-sm bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary text-slate-900 font-medium"
                       />
 
                       {opt.is_correct && (
@@ -514,7 +514,7 @@ export function QuestionEditorModal({
                           disabled={isTerminal}
                           aria-label={`Explicación del distractor ${String.fromCharCode(65 + idx)}`}
                           placeholder="Anotación docente: error conceptual que evidencia este distractor (opcional)..."
-                          className="w-full text-[11px] text-slate-600 placeholder:text-slate-500 bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                          className="w-full text-[11px] text-slate-600 placeholder:text-slate-500 bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                         />
                       </div>
                     )}
@@ -616,7 +616,7 @@ export function QuestionEditorModal({
                 type="button"
                 aria-pressed={activeRightTab === "preview"}
                 onClick={() => setActiveRightTab("preview")}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-[background-color,color,box-shadow] duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] min-h-[36px] ${
+                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-[background-color,color,box-shadow] duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary min-h-[36px] ${
                   activeRightTab === "preview"
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
@@ -630,13 +630,13 @@ export function QuestionEditorModal({
                 type="button"
                 aria-pressed={activeRightTab === "source"}
                 onClick={() => setActiveRightTab("source")}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-[background-color,color,box-shadow] duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] min-h-[36px] ${
+                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-[background-color,color,box-shadow] duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary min-h-[36px] ${
                   activeRightTab === "source"
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
+                <BookOpen className="w-3.5 h-3.5 text-nexo-primary" aria-hidden="true" />
                 <span>Evidencia documental</span>
               </button>
             </div>
@@ -672,7 +672,7 @@ export function QuestionEditorModal({
                           key={i}
                           type="button"
                           onClick={() => setPreviewSelectedOptionIndex(i)}
-                          className={`w-full text-left text-xs p-3 rounded-xl border flex items-center gap-3 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] min-h-[44px] ${
+                          className={`w-full text-left text-xs p-3 rounded-xl border flex items-center gap-3 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary min-h-[44px] ${
                             isSelected
                               ? opt.is_correct
                                 ? "bg-emerald-50 border-emerald-300 ring-1 ring-emerald-300 text-emerald-950 font-semibold"
@@ -729,7 +729,7 @@ export function QuestionEditorModal({
                 {/* Document Metadata & Font Size Controls */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white p-3 rounded-xl border border-slate-200">
                   <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-4 h-4 text-[#0D9488] shrink-0" aria-hidden="true" />
+                    <FileText className="w-4 h-4 text-nexo-primary shrink-0" aria-hidden="true" />
                     <span className="font-semibold text-slate-800 truncate max-w-[180px]" title={sourceFilename || "Material curricular"}>
                       {sourceFilename || "Material curricular"}
                     </span>
@@ -750,7 +750,7 @@ export function QuestionEditorModal({
                         setEvidenceTextSize((s) => (s === "lg" ? "md" : "sm"))
                       }
                       aria-label="Reducir tamaño de texto"
-                      className="px-2 py-1 text-[11px] font-bold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                      className="px-2 py-1 text-[11px] font-bold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                     >
                       A-
                     </button>
@@ -761,7 +761,7 @@ export function QuestionEditorModal({
                         setEvidenceTextSize((s) => (s === "sm" ? "md" : "lg"))
                       }
                       aria-label="Aumentar tamaño de texto"
-                      className="px-2 py-1 text-[11px] font-bold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                      className="px-2 py-1 text-[11px] font-bold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                     >
                       A+
                     </button>
@@ -777,9 +777,9 @@ export function QuestionEditorModal({
                         type="button"
                         aria-pressed={safeRefIndex === rIdx}
                         onClick={() => setActiveRefIndex(rIdx)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                           safeRefIndex === rIdx
-                            ? "bg-[#0A635F] text-white border-[#0A635F]"
+                            ? "bg-nexo-primary text-white border-nexo-primary"
                             : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                         }`}
                       >
@@ -811,7 +811,7 @@ export function QuestionEditorModal({
 
                   {activeSourceRef?.snippet ? (
                     <blockquote
-                      className={`p-4 bg-slate-50/90 border border-slate-200/80 border-l-[3px] border-l-[#0D9488] text-slate-800 font-serif italic rounded-r-xl leading-relaxed ${evidenceTextClass}`}
+                      className={`p-4 bg-slate-50/90 border border-slate-200/80 border-l-[3px] border-l-nexo-primary text-slate-800 font-serif italic rounded-r-xl leading-relaxed ${evidenceTextClass}`}
                     >
                       &ldquo;{activeSourceRef.snippet}&rdquo;
                     </blockquote>
@@ -913,7 +913,7 @@ export function QuestionEditorModal({
                   size="sm"
                   onClick={handleApproveDraft}
                   disabled={isSaving || isApproving}
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs gap-1.5 shadow-xs"
+                  className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl text-xs gap-1.5 shadow-xs"
                 >
                   <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
                   {isApproving

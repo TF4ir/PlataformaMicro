@@ -176,7 +176,7 @@ export default function TeacherDashboardPage() {
 
           <Button asChild
             size="sm"
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white min-h-[40px] rounded-xl text-xs font-semibold px-4 gap-1.5"
+            className="bg-nexo-primary hover:bg-nexo-primary-hover text-white min-h-[40px] rounded-xl text-xs font-semibold px-4 gap-1.5"
           >
             <Link href="/teacher/activities">
               <ClipboardCheck className="w-3.5 h-3.5" aria-hidden="true" />
@@ -349,9 +349,9 @@ export default function TeacherDashboardPage() {
                   document.getElementById(getTabElementIds("teacher-dashboard", nextTabId).tabDomId)?.focus();
                 }
               }}
-              className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+              className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 isActive
-                  ? "bg-white text-[#0A635F] shadow-xs"
+                  ? "bg-white text-nexo-primary shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >

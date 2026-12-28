@@ -52,7 +52,7 @@ export function SampleRigorBanner({
       </Badge>
 
       <details className="group relative inline-block">
-        <summary className="list-none cursor-pointer inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-white/80 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]">
+        <summary className="list-none cursor-pointer inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-slate-600 hover:bg-white/80 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary">
           <Info className="h-3 w-3" aria-hidden="true" />
           <span>Detalle</span>
         </summary>

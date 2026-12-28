@@ -1,5 +1,19 @@
 import type { Config } from "tailwindcss";
 
+const brandScale = {
+  50: "rgb(var(--nexo-brand-50) / <alpha-value>)",
+  100: "rgb(var(--nexo-brand-100) / <alpha-value>)",
+  200: "rgb(var(--nexo-brand-200) / <alpha-value>)",
+  300: "rgb(var(--nexo-brand-300) / <alpha-value>)",
+  400: "rgb(var(--nexo-brand-400) / <alpha-value>)",
+  500: "rgb(var(--nexo-brand-500) / <alpha-value>)",
+  600: "rgb(var(--nexo-brand-600) / <alpha-value>)",
+  700: "rgb(var(--nexo-brand-700) / <alpha-value>)",
+  800: "rgb(var(--nexo-brand-800) / <alpha-value>)",
+  900: "rgb(var(--nexo-brand-900) / <alpha-value>)",
+  950: "rgb(var(--nexo-brand-950) / <alpha-value>)",
+};
+
 const config: Config = {
   darkMode: ["class"],
   content: [
@@ -19,6 +33,20 @@ const config: Config = {
     },
     extend: {
       colors: {
+        nexo: {
+          primary: "rgb(var(--nexo-primary-rgb) / <alpha-value>)",
+          "primary-hover": "rgb(var(--nexo-primary-hover-rgb) / <alpha-value>)",
+          sidebar: "rgb(var(--nexo-sidebar-rgb) / <alpha-value>)",
+          "sidebar-hover": "rgb(var(--nexo-sidebar-hover-rgb) / <alpha-value>)",
+          "sidebar-border": "rgb(var(--nexo-sidebar-border-rgb) / <alpha-value>)",
+          "sidebar-deep": "rgb(var(--nexo-sidebar-deep-rgb) / <alpha-value>)",
+          "sidebar-accent": "rgb(var(--nexo-sidebar-accent-rgb) / <alpha-value>)",
+          surface: "rgb(var(--nexo-surface-rgb) / <alpha-value>)",
+          spark: "rgb(var(--nexo-spark-rgb) / <alpha-value>)",
+        },
+        brand: brandScale,
+        // Alias existing teal-* brand accents across the app to the active curated theme scale
+        teal: brandScale,
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

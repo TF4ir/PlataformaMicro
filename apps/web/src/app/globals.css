@@ -3,8 +3,9 @@
 @tailwind utilities;
 
 @layer base {
-  :root {
-    --background: 210 40% 98%;
+  :root,
+  [data-nexo-theme="sinapsis"] {
+    --background: 220 100% 99%;
     --foreground: 222.2 84% 4.9%;
 
     --card: 0 0% 100%;
@@ -13,34 +14,63 @@
     --popover: 0 0% 100%;
     --popover-foreground: 222.2 84% 4.9%;
 
-    --primary: 174 85% 31%;
+    --primary: 245 58% 51%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 210 40% 96.1%;
+    --secondary: 220 40% 96.1%;
     --secondary-foreground: 222.2 47.4% 11.2%;
 
-    --muted: 210 40% 96.1%;
+    --muted: 220 40% 96.1%;
     --muted-foreground: 215.4 16.3% 46.9%;
 
-    --accent: 174 65% 94%;
-    --accent-foreground: 174 85% 25%;
+    --accent: 226 100% 95%;
+    --accent-foreground: 245 58% 38%;
 
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 210 40% 98%;
 
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 174 85% 31%;
+    --border: 221 43% 92%;
+    --input: 221 43% 92%;
+    --ring: 245 58% 51%;
 
     --radius: 0.75rem;
 
-    /* Custom tokens matching Nexo screenshots and new gradient palette */
-    --nexo-sidebar: #0B2D34;
-    --nexo-sidebar-hover: #123E45;
-    --nexo-sidebar-active: #0A635F;
-    --nexo-teal: #0A635F;
-    --nexo-teal-dark: #0B2D34;
-    --nexo-teal-light: #69D7C9;
+    /* Default Nexo Theme — Dirección A: Sinapsis Viva (Indigo + Coral Spark) */
+    --nexo-primary-rgb: 67 56 202;
+    --nexo-primary-hover-rgb: 49 46 129;
+    --nexo-sidebar-rgb: 19 22 43;
+    --nexo-sidebar-hover-rgb: 32 37 68;
+    --nexo-sidebar-border-rgb: 40 46 84;
+    --nexo-sidebar-deep-rgb: 12 14 30;
+    --nexo-sidebar-accent-rgb: 165 180 252;
+    --nexo-surface-rgb: 248 250 255;
+    --nexo-spark-rgb: 255 122 89;
+
+    --nexo-brand-50: 238 242 255;
+    --nexo-brand-100: 224 231 255;
+    --nexo-brand-200: 199 210 254;
+    --nexo-brand-300: 165 180 252;
+    --nexo-brand-400: 129 140 248;
+    --nexo-brand-500: 99 102 241;
+    --nexo-brand-600: 79 70 229;
+    --nexo-brand-700: 67 56 202;
+    --nexo-brand-800: 55 48 163;
+    --nexo-brand-900: 49 46 129;
+    --nexo-brand-950: 30 27 75;
+
+    --nexo-ai-start: #13162B;
+    --nexo-ai-mid: #4338CA;
+    --nexo-ai-end: #6366F1;
+    --nexo-ai-shadow: rgba(67, 56, 202, 0.36);
+    --nexo-dropzone-ring: rgba(67, 56, 202, 0.16);
+
+    /* Legacy CSS variable aliases synced to active theme */
+    --nexo-sidebar: rgb(var(--nexo-sidebar-rgb));
+    --nexo-sidebar-hover: rgb(var(--nexo-sidebar-hover-rgb));
+    --nexo-sidebar-active: rgb(var(--nexo-primary-rgb));
+    --nexo-teal: rgb(var(--nexo-primary-rgb));
+    --nexo-teal-dark: rgb(var(--nexo-primary-hover-rgb));
+    --nexo-teal-light: rgb(var(--nexo-sidebar-accent-rgb));
     --nexo-lavender-bg: #f5f3ff;
     --nexo-lavender-border: #ddd6fe;
     --nexo-lavender-text: #6d28d9;
@@ -53,6 +83,117 @@
     --duration-ui: 200ms;
     --duration-modal: 220ms;
   }
+
+  /* Theme B: Editorial Cálido (Warm Ivory + Terracotta + Sage) */
+  [data-nexo-theme="editorial"] {
+    --background: 38 45% 96%;
+    --primary: 13 62% 45%;
+    --accent: 20 88% 95%;
+    --accent-foreground: 13 65% 32%;
+    --ring: 13 62% 45%;
+
+    --nexo-primary-rgb: 185 74 44;
+    --nexo-primary-hover-rgb: 146 55 30;
+    --nexo-sidebar-rgb: 31 36 33;
+    --nexo-sidebar-hover-rgb: 45 52 47;
+    --nexo-sidebar-border-rgb: 57 66 60;
+    --nexo-sidebar-deep-rgb: 22 26 24;
+    --nexo-sidebar-accent-rgb: 246 173 123;
+    --nexo-surface-rgb: 250 247 242;
+    --nexo-spark-rgb: 224 122 43;
+
+    --nexo-brand-50: 254 245 241;
+    --nexo-brand-100: 253 232 223;
+    --nexo-brand-200: 250 207 190;
+    --nexo-brand-300: 245 173 147;
+    --nexo-brand-400: 235 131 98;
+    --nexo-brand-500: 217 98 63;
+    --nexo-brand-600: 185 74 44;
+    --nexo-brand-700: 154 58 33;
+    --nexo-brand-800: 126 49 29;
+    --nexo-brand-900: 102 42 26;
+    --nexo-brand-950: 61 23 13;
+
+    --nexo-ai-start: #1F2421;
+    --nexo-ai-mid: #B94A2C;
+    --nexo-ai-end: #E07A2B;
+    --nexo-ai-shadow: rgba(185, 74, 44, 0.34);
+    --nexo-dropzone-ring: rgba(185, 74, 44, 0.16);
+  }
+
+  /* Theme C: Pulso Botánico (Rich Emerald + Mint/Lime + Soft Violet AI) */
+  [data-nexo-theme="botanico"] {
+    --background: 150 38% 97%;
+    --primary: 163 94% 24%;
+    --accent: 152 81% 94%;
+    --accent-foreground: 163 94% 20%;
+    --ring: 163 94% 24%;
+
+    --nexo-primary-rgb: 4 120 87;
+    --nexo-primary-hover-rgb: 6 95 70;
+    --nexo-sidebar-rgb: 13 38 32;
+    --nexo-sidebar-hover-rgb: 22 59 50;
+    --nexo-sidebar-border-rgb: 29 78 66;
+    --nexo-sidebar-deep-rgb: 8 27 22;
+    --nexo-sidebar-accent-rgb: 110 231 183;
+    --nexo-surface-rgb: 244 250 247;
+    --nexo-spark-rgb: 163 230 53;
+
+    --nexo-brand-50: 236 253 245;
+    --nexo-brand-100: 209 250 229;
+    --nexo-brand-200: 167 243 208;
+    --nexo-brand-300: 110 231 183;
+    --nexo-brand-400: 52 211 153;
+    --nexo-brand-500: 16 185 129;
+    --nexo-brand-600: 5 150 105;
+    --nexo-brand-700: 4 120 87;
+    --nexo-brand-800: 6 95 70;
+    --nexo-brand-900: 6 78 59;
+    --nexo-brand-950: 2 44 34;
+
+    --nexo-ai-start: #0D2620;
+    --nexo-ai-mid: #047857;
+    --nexo-ai-end: #6D28D9;
+    --nexo-ai-shadow: rgba(4, 120, 87, 0.34);
+    --nexo-dropzone-ring: rgba(4, 120, 87, 0.16);
+  }
+
+  /* Theme D: Prisma Cinético (Plum/Graphite + Electric Violet + Amber Spark) */
+  [data-nexo-theme="prisma"] {
+    --background: 255 40% 98%;
+    --primary: 262 83% 58%;
+    --accent: 256 100% 96%;
+    --accent-foreground: 263 70% 42%;
+    --ring: 262 83% 58%;
+
+    --nexo-primary-rgb: 124 58 237;
+    --nexo-primary-hover-rgb: 91 33 182;
+    --nexo-sidebar-rgb: 24 19 38;
+    --nexo-sidebar-hover-rgb: 39 31 61;
+    --nexo-sidebar-border-rgb: 53 42 82;
+    --nexo-sidebar-deep-rgb: 16 12 27;
+    --nexo-sidebar-accent-rgb: 196 181 253;
+    --nexo-surface-rgb: 249 248 252;
+    --nexo-spark-rgb: 245 158 11;
+
+    --nexo-brand-50: 245 243 255;
+    --nexo-brand-100: 237 233 254;
+    --nexo-brand-200: 221 214 254;
+    --nexo-brand-300: 196 181 253;
+    --nexo-brand-400: 167 139 250;
+    --nexo-brand-500: 139 92 246;
+    --nexo-brand-600: 124 58 237;
+    --nexo-brand-700: 109 40 217;
+    --nexo-brand-800: 91 33 182;
+    --nexo-brand-900: 76 29 149;
+    --nexo-brand-950: 46 16 101;
+
+    --nexo-ai-start: #181326;
+    --nexo-ai-mid: #7C3AED;
+    --nexo-ai-end: #0D9488;
+    --nexo-ai-shadow: rgba(124, 58, 237, 0.38);
+    --nexo-dropzone-ring: rgba(124, 58, 237, 0.16);
+  }
 }
 
 @layer base {
@@ -60,7 +201,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-[#f8fafc] text-foreground antialiased min-h-screen selection:bg-teal-100 selection:text-teal-900;
+    @apply bg-nexo-surface text-foreground antialiased min-h-screen selection:bg-brand-100 selection:text-brand-900;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
   }
@@ -258,9 +399,9 @@
   overflow: hidden;
   isolation: isolate;
   touch-action: manipulation;
-  background: linear-gradient(135deg, #0B2D34 0%, #0A635F 55%, #0D9488 100%);
-  box-shadow: 0 1px 2px rgba(11, 45, 52, 0.18),
-    0 6px 16px -4px rgba(13, 148, 136, 0.34),
+  background: linear-gradient(135deg, var(--nexo-ai-start) 0%, var(--nexo-ai-mid) 55%, var(--nexo-ai-end) 100%);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.18),
+    0 6px 16px -4px var(--nexo-ai-shadow),
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition: transform 180ms var(--ease-out), box-shadow 200ms ease,
     filter 180ms ease;
@@ -300,8 +441,8 @@
 @media (hover: hover) and (pointer: fine) {
   .nexo-ai-btn:hover:not(:disabled) {
     transform: translateY(-1px);
-    box-shadow: 0 2px 4px rgba(11, 45, 52, 0.2),
-      0 10px 22px -6px rgba(13, 148, 136, 0.45),
+    box-shadow: 0 2px 4px rgba(15, 23, 42, 0.2),
+      0 10px 22px -6px var(--nexo-ai-shadow),
       inset 0 1px 0 rgba(255, 255, 255, 0.24);
   }
 
@@ -318,7 +459,7 @@
 
 .nexo-dropzone-dragging {
   transform: scale(1.015);
-  box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.14);
+  box-shadow: 0 0 0 4px var(--nexo-dropzone-ring);
 }
 
 .nexo-dropzone-icon-float {

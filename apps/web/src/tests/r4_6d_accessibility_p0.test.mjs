@@ -113,7 +113,7 @@ describe("R4.6D Fase 0: Verificación estática de contratos P0 en apps/web/src"
   test("5. Sidebar usa aria-current y texto blanco AA; AppShell expone skip-link a #main-content", () => {
     const sidebarSrc = readFileSync(path.join(SRC_ROOT, "components/layout/sidebar.tsx"), "utf8");
     assert.match(sidebarSrc, /aria-current=\{isActive \? "page" : undefined\}/);
-    assert.match(sidebarSrc, /bg-\[#0A635F\] text-white/);
+    assert.match(sidebarSrc, /bg-nexo-primary text-white/);
 
     const shellSrc = readFileSync(path.join(SRC_ROOT, "components/layout/app-shell.tsx"), "utf8");
     assert.match(shellSrc, /href="#main-content"/);

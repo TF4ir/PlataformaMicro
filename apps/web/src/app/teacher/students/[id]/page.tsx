@@ -155,7 +155,7 @@ export default function TeacherStudentDetailPage() {
               <Button
                 size="sm"
                 onClick={loadDetail}
-                className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs gap-1.5"
+                className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                 Reintentar
@@ -346,9 +346,9 @@ export default function TeacherStudentDetailPage() {
                   document.getElementById(getTabElementIds("teacher-student-detail", nextTabId).tabDomId)?.focus();
                 }
               }}
-              className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+              className={`cursor-pointer whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 isActive
-                  ? "bg-white text-[#0A635F] shadow-xs"
+                  ? "bg-white text-nexo-primary shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
@@ -400,7 +400,7 @@ export default function TeacherStudentDetailPage() {
             </div>
 
             <details className="rounded-xl border border-indigo-200/70 bg-white/80 px-3 py-2 text-[11px] text-indigo-950">
-              <summary className="cursor-pointer list-none flex items-center justify-between gap-2 font-medium text-indigo-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded">
+              <summary className="cursor-pointer list-none flex items-center justify-between gap-2 font-medium text-indigo-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded">
                 <span className="inline-flex items-center gap-1.5">
                   <Info className="w-3.5 h-3.5 text-indigo-700 flex-shrink-0" aria-hidden="true" />
                   ¿Cómo interpretar estas estimaciones?
@@ -542,7 +542,7 @@ export default function TeacherStudentDetailPage() {
                     <Line
                       type="monotone"
                       dataKey="accuracy"
-                      stroke="#0A635F"
+                      stroke="rgb(var(--nexo-primary-rgb))"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
                     />

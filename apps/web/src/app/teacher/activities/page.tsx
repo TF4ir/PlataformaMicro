@@ -233,7 +233,7 @@ function TeacherActivitiesWorkspace() {
               setEditingActivity(null);
               setIsCreateModalOpen(true);
             }}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[42px] px-4 text-xs"
+            className="bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl gap-2 shadow-xs min-h-[42px] px-4 text-xs"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             Nuevo cuestionario
@@ -272,7 +272,7 @@ function TeacherActivitiesWorkspace() {
                 key={st}
                 onClick={() => setStatusFilter(st)}
                 aria-pressed={statusFilter === st}
-                className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-colors capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                className={`px-3.5 py-1 text-xs font-semibold rounded-lg transition-colors capitalize focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                   statusFilter === st
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
@@ -330,7 +330,7 @@ function TeacherActivitiesWorkspace() {
             <Button
               size="sm"
               onClick={() => setIsCreateModalOpen(true)}
-              className="bg-[#0A635F] text-white rounded-xl text-xs gap-1.5 mt-2"
+              className="bg-nexo-primary text-white rounded-xl text-xs gap-1.5 mt-2"
             >
               <Plus className="w-3.5 h-3.5" />
               Crear primer cuestionario
@@ -419,7 +419,7 @@ function TeacherActivitiesWorkspace() {
                             type="button"
                             size="sm"
                             onClick={() => handlePublish(act.id)}
-                            className="flex-1 min-h-[44px] bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold shadow-xs"
+                            className="flex-1 min-h-[44px] bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs font-semibold shadow-xs"
                           >
                             Publicar
                           </Button>
@@ -886,7 +886,7 @@ function CreateActivityModal({
             type="button"
             aria-label="Cerrar modal de cuestionario"
             onClick={onClose}
-            className="h-8 w-8 rounded-full hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+            className="h-8 w-8 rounded-full hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -987,7 +987,7 @@ function CreateActivityModal({
             }
             className="group rounded-2xl border border-slate-200 bg-slate-50/70 p-4"
           >
-            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded-lg">
+            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded-lg">
               <span>Opciones avanzadas (fechas, tiempo límite y retroalimentación)</span>
               <ChevronDown
                 className="w-4 h-4 text-slate-600 nexo-chevron group-open:rotate-180"
@@ -1148,7 +1148,7 @@ function CreateActivityModal({
                   Solo se muestran preguntas aprobadas del banco del curso.
                 </p>
               </div>
-              <span className="inline-flex items-center rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-[11px] font-bold text-[#0A635F] tabular-nums">
+              <span className="inline-flex items-center rounded-full bg-teal-50 border border-teal-200 px-3 py-1 text-[11px] font-bold text-nexo-primary tabular-nums">
                 {selectedQuestionIds.length} preguntas seleccionadas · {selectedTopicsCount} tema(s)
               </span>
             </div>
@@ -1207,7 +1207,7 @@ function CreateActivityModal({
                       <button
                         type="button"
                         onClick={handleSelectAllFiltered}
-                        className="font-semibold text-[#0A635F] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+                        className="font-semibold text-nexo-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded"
                       >
                         Seleccionar todas del tema
                       </button>
@@ -1216,7 +1216,7 @@ function CreateActivityModal({
                       <button
                         type="button"
                         onClick={() => setSelectedQuestionIds([])}
-                        className="font-semibold text-slate-600 hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+                        className="font-semibold text-slate-600 hover:text-slate-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded"
                       >
                         Limpiar selección
                       </button>
@@ -1249,7 +1249,7 @@ function CreateActivityModal({
                       key={q.id}
                       className={`p-3 rounded-2xl border text-xs cursor-pointer transition-[border-color,background-color] duration-150 flex items-start gap-3 ${
                         isChecked
-                          ? "border-[#0A635F] bg-teal-50/50 ring-1 ring-[#0A635F]/30"
+                          ? "border-nexo-primary bg-teal-50/50 ring-1 ring-nexo-primary/30"
                           : "border-slate-200 hover:border-slate-300 bg-white"
                       }`}
                     >
@@ -1257,7 +1257,7 @@ function CreateActivityModal({
                         type="checkbox"
                         checked={isChecked}
                         onChange={() => toggleQuestionSelection(q.id)}
-                        className="mt-1 h-4 w-4 rounded accent-[#0A635F] focus:ring-teal-500 border-slate-300 shrink-0"
+                        className="mt-1 h-4 w-4 rounded accent-nexo-primary focus:ring-teal-500 border-slate-300 shrink-0"
                       />
                       <div className="flex-1 space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-1.5">
@@ -1306,7 +1306,7 @@ function CreateActivityModal({
             type="button"
             onClick={() => void submitActivity(true)}
             disabled={isSubmitting}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs font-semibold px-5 min-h-[40px] shadow-xs"
+            className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs font-semibold px-5 min-h-[40px] shadow-xs"
           >
             {submitMode === "publish"
               ? "Publicando…"
@@ -1365,7 +1365,7 @@ function ActivityResultsModal({
             type="button"
             aria-label="Cerrar resultados de actividad"
             onClick={onClose}
-            className="h-8 w-8 rounded-full hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+            className="h-8 w-8 rounded-full hover:bg-slate-100 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -1418,7 +1418,7 @@ function ActivityResultsModal({
               type="button"
               aria-pressed={activeTab === "kc"}
               onClick={() => setActiveTab("kc")}
-              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 activeTab === "kc"
                   ? "border-teal-700 text-teal-800"
                   : "border-transparent text-slate-600 hover:text-slate-900"
@@ -1430,7 +1430,7 @@ function ActivityResultsModal({
               type="button"
               aria-pressed={activeTab === "questions"}
               onClick={() => setActiveTab("questions")}
-              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 activeTab === "questions"
                   ? "border-teal-700 text-teal-800"
                   : "border-transparent text-slate-600 hover:text-slate-900"
@@ -1442,7 +1442,7 @@ function ActivityResultsModal({
               type="button"
               aria-pressed={activeTab === "sections"}
               onClick={() => setActiveTab("sections")}
-              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 activeTab === "sections"
                   ? "border-teal-700 text-teal-800"
                   : "border-transparent text-slate-600 hover:text-slate-900"
@@ -1454,7 +1454,7 @@ function ActivityResultsModal({
               type="button"
               aria-pressed={activeTab === "students"}
               onClick={() => setActiveTab("students")}
-              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+              className={`pb-2.5 whitespace-nowrap transition-colors border-b-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 activeTab === "students"
                   ? "border-teal-700 text-teal-800"
                   : "border-transparent text-slate-600 hover:text-slate-900"

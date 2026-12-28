@@ -68,12 +68,12 @@ export function MicrocontentPreviewModal({
       panelClassName="rounded-3xl w-full max-w-5xl max-h-[92vh] overflow-hidden flex flex-col"
     >
         {/* Preview Top Chrome */}
-        <div className="px-6 py-4 bg-[#0B2D34] text-white flex items-center justify-between gap-4">
+        <div className="px-6 py-4 bg-nexo-sidebar text-white flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <h2 id={`${uid}-preview-title`} className="sr-only">
               Vista previa de microcontenido: {title || "Microlección sin título"}
             </h2>
-            <Badge className="bg-[#69D7C9] text-[#0B2D34] text-[10px] font-bold">
+            <Badge className="bg-nexo-sidebar-accent text-nexo-sidebar text-[10px] font-bold">
               <Eye className="w-3 h-3 mr-1" aria-hidden="true" />
               Vista previa estudiante (/learn/[id])
             </Badge>
@@ -133,7 +133,7 @@ export function MicrocontentPreviewModal({
                         isPast
                           ? "bg-emerald-100 text-emerald-700"
                           : isCurrent
-                          ? "bg-[#0A635F] text-white"
+                          ? "bg-nexo-primary text-white"
                           : "bg-slate-200 text-slate-600"
                       )}
                     >
@@ -156,7 +156,7 @@ export function MicrocontentPreviewModal({
                 <Progress
                   value={(safeStep / sections.length) * 100}
                   className="h-2"
-                  indicatorClassName="bg-[#0A635F]"
+                  indicatorClassName="bg-nexo-primary"
                 />
               </div>
             </div>
@@ -198,11 +198,11 @@ export function MicrocontentPreviewModal({
             )}
 
             {currentSection.analogy && (
-              <div className="rounded-2xl bg-[#f0fdfa] border-l-4 border-l-[#0f766e] border border-[#ccfbf1] p-4 flex items-start gap-3">
-                <Sparkles className="w-5 h-5 text-[#0f766e] flex-shrink-0 mt-0.5" />
+              <div className="rounded-2xl bg-brand-50 border-l-4 border-l-nexo-primary border border-brand-200 p-4 flex items-start gap-3">
+                <Sparkles className="w-5 h-5 text-nexo-primary flex-shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   {currentSection.analogy.title && (
-                    <h4 className="text-xs font-bold text-[#115e59]">
+                    <h4 className="text-xs font-bold text-brand-900">
                       {currentSection.analogy.title}
                     </h4>
                   )}
@@ -233,7 +233,7 @@ export function MicrocontentPreviewModal({
                 onClick={() =>
                     setActiveStep((s) => Math.min(sections.length, s + 1))
                   }
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs gap-1.5"
+                  className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs gap-1.5"
                 >
                   Siguiente sección
                   <ChevronRight className="w-4 h-4" />
@@ -242,7 +242,7 @@ export function MicrocontentPreviewModal({
                 <Button
                   type="button"
                   onClick={onClose}
-                  className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs"
+                  className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs"
                 >
                   Cerrar vista previa
                 </Button>

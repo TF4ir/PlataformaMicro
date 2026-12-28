@@ -215,7 +215,7 @@ describe("Phase A & B: Motion system & UI contracts", () => {
     assert.match(page, /useState<DraftFilterId>\("pending"\)/);
     assert.match(page, /CompactDiscardedRow/);
     assert.match(page, /EditorialCitationCard/);
-    assert.match(page, /border-l-\[#0D9488\]/);
+    assert.match(page, /border-l-nexo-primary/);
     assert.doesNotMatch(page, /Carpetas por Asignatura/);
     assert.doesNotMatch(page, /bg-amber-50\/70 border border-amber-200\/60/);
 

@@ -195,14 +195,14 @@ describe("R4.6B: Navegación intuitiva y vistas tabuladas sin pérdida funcional
     assert.match(questionsSrc, /Generar con IA/);
   });
 
-  test("9. Microcontenidos, Cuestionarios y Cursos conservan un único CTA sólido #0A635F en cabecera", () => {
+  test("9. Microcontenidos, Cuestionarios y Cursos conservan un único CTA sólido primario en cabecera", () => {
     for (const relPath of [
       "../app/teacher/microcontents/page.tsx",
       "../app/teacher/activities/page.tsx",
       "../app/teacher/courses/page.tsx",
     ]) {
       const code = source(relPath);
-      assert.match(code, /bg-\[#0A635F\]/, `Falta CTA principal en ${relPath}`);
+      assert.match(code, /bg-nexo-primary/, `Falta CTA principal en ${relPath}`);
     }
     const adaptiveSrc = source("../components/teacher/adaptive-cycle-panel.tsx");
     assert.match(adaptiveSrc, /\/teacher\/microcontents\?kcId=/);

@@ -71,11 +71,11 @@ function EditorialCitationCard({
   if (!citation) return null;
 
   return (
-    <div className="rounded-xl border border-slate-200/80 border-l-[3px] border-l-[#0D9488] bg-slate-50/90 px-3.5 py-2.5 space-y-1.5">
+    <div className="rounded-xl border border-slate-200/80 border-l-[3px] border-l-nexo-primary bg-slate-50/90 px-3.5 py-2.5 space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
         <div className="flex items-center gap-2 min-w-0">
           <FileText
-            className="w-3.5 h-3.5 text-[#0D9488] flex-shrink-0"
+            className="w-3.5 h-3.5 text-nexo-primary flex-shrink-0"
             aria-hidden="true"
           />
           <span
@@ -97,7 +97,7 @@ function EditorialCitationCard({
         <button
           type="button"
           onClick={onOpenContext}
-          className="text-[11px] font-semibold text-[#0A635F] hover:text-[#0B2D34] hover:underline whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+          className="text-[11px] font-semibold text-nexo-primary hover:text-nexo-primary-hover hover:underline whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded"
         >
           Ver contexto →
         </button>
@@ -116,7 +116,7 @@ function EditorialCitationCard({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
-          className="text-[11px] font-semibold text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+          className="text-[11px] font-semibold text-teal-800 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded"
         >
           {expanded ? "Ver menos" : "Leer más"}
         </button>
@@ -165,7 +165,7 @@ function CompactDiscardedRow({
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
-          className="inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[36px] text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+          className="inline-flex items-center gap-1 rounded-lg px-2.5 min-h-[36px] text-xs font-semibold text-slate-700 hover:bg-slate-200/60 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
         >
           <span>{expanded ? "Ocultar" : "Ver detalle"}</span>
           <ChevronDown
@@ -692,7 +692,7 @@ function TeacherQuestionsWorkspace() {
             <span>Revisa borradores, apruébalos y ármalos en</span>
             <Link
               href={activitiesHref}
-              className="font-semibold text-[#0A635F] hover:underline"
+              className="font-semibold text-nexo-primary hover:underline"
             >
               Cuestionarios →
             </Link>
@@ -733,10 +733,10 @@ function TeacherQuestionsWorkspace() {
           <button
             type="button"
             onClick={() => setIsGenerateModalOpen(true)}
-            className="group nexo-ai-btn inline-flex items-center justify-center gap-2 rounded-xl h-10 px-4 text-xs font-bold text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] focus-visible:ring-offset-2"
+            className="group nexo-ai-btn inline-flex items-center justify-center gap-2 rounded-xl h-10 px-4 text-xs font-bold text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus-visible:ring-offset-2"
           >
             <Sparkles
-              className="w-4 h-4 text-[#69D7C9] transition-transform duration-200 ease-nexo-out group-hover:rotate-12 group-hover:scale-110"
+              className="w-4 h-4 text-nexo-sidebar-accent transition-transform duration-200 ease-nexo-out group-hover:rotate-12 group-hover:scale-110"
               aria-hidden="true"
             />
             <span>Generar con IA</span>
@@ -838,9 +838,9 @@ function TeacherQuestionsWorkspace() {
                   ?.focus();
               }
             }}
-            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] duration-150 flex items-center gap-2 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] duration-150 flex items-center gap-2 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
               activeTab === "drafts"
-                ? "bg-white text-[#0A635F] shadow-xs"
+                ? "bg-white text-nexo-primary shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -875,9 +875,9 @@ function TeacherQuestionsWorkspace() {
                   ?.focus();
               }
             }}
-            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] duration-150 flex items-center gap-2 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] duration-150 flex items-center gap-2 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
               activeTab === "bank"
-                ? "bg-white text-[#0A635F] shadow-xs"
+                ? "bg-white text-nexo-primary shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -910,9 +910,9 @@ function TeacherQuestionsWorkspace() {
                   ?.focus();
               }
             }}
-            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] duration-150 flex items-center gap-2 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+            className={`cursor-pointer whitespace-nowrap px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-[background-color,color,box-shadow] duration-150 flex items-center gap-2 min-h-[38px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
               activeTab === "jobs"
-                ? "bg-white text-[#0A635F] shadow-xs"
+                ? "bg-white text-nexo-primary shadow-xs"
                 : "text-slate-600 hover:text-slate-900"
             }`}
           >
@@ -932,7 +932,7 @@ function TeacherQuestionsWorkspace() {
             type="button"
             size="sm"
             onClick={handleBatchApprove}
-            className="bg-[#0A635F] hover:bg-[#0B2D34] text-white text-xs font-semibold rounded-xl gap-1.5 shadow-xs mb-1 min-h-[38px]"
+            className="bg-nexo-primary hover:bg-nexo-primary-hover text-white text-xs font-semibold rounded-xl gap-1.5 shadow-xs mb-1 min-h-[38px]"
           >
             <Check className="w-3.5 h-3.5" aria-hidden="true" />
             Aprobar seleccionadas ({selectedDraftIds.size})
@@ -971,7 +971,7 @@ function TeacherQuestionsWorkspace() {
                   key={st.id}
                   aria-pressed={isSelected}
                   onClick={() => setDraftStatusFilter(st.id)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation border min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation border min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                     isSelected
                       ? "bg-slate-900 text-white border-slate-900"
                       : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
@@ -1036,10 +1036,10 @@ function TeacherQuestionsWorkspace() {
               <button
                 type="button"
                 onClick={() => setIsGenerateModalOpen(true)}
-                className="group nexo-ai-btn inline-flex items-center justify-center gap-2 rounded-xl h-10 px-4 text-xs font-bold text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] focus-visible:ring-offset-2"
+                className="group nexo-ai-btn inline-flex items-center justify-center gap-2 rounded-xl h-10 px-4 text-xs font-bold text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus-visible:ring-offset-2"
               >
                 <Sparkles
-                  className="w-3.5 h-3.5 text-[#69D7C9] transition-transform duration-200 ease-nexo-out group-hover:rotate-12 group-hover:scale-110"
+                  className="w-3.5 h-3.5 text-nexo-sidebar-accent transition-transform duration-200 ease-nexo-out group-hover:rotate-12 group-hover:scale-110"
                   aria-hidden="true"
                 />
                 <span>Generar nuevo lote con IA</span>
@@ -1077,7 +1077,7 @@ function TeacherQuestionsWorkspace() {
                                 else newSet.delete(d.id);
                                 setSelectedDraftIds(newSet);
                               }}
-                              className="w-4 h-4 rounded accent-[#0A635F] focus:ring-teal-500 cursor-pointer"
+                              className="w-4 h-4 rounded accent-nexo-primary focus:ring-teal-500 cursor-pointer"
                             />
                           </label>
 
@@ -1165,7 +1165,7 @@ function TeacherQuestionsWorkspace() {
                               d.knowledge_component_id || undefined
                             )
                           }
-                          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[44px] md:min-h-[38px] font-semibold gap-1.5"
+                          className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs min-h-[44px] md:min-h-[38px] font-semibold gap-1.5"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                           Aprobar
@@ -1175,7 +1175,7 @@ function TeacherQuestionsWorkspace() {
                           type="button"
                           aria-label="Descartar borrador"
                           onClick={() => setRejectingDraftId(d.id)}
-                          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-[38px] text-slate-600 hover:text-rose-700 hover:bg-rose-50 transition-colors rounded-xl border border-slate-200 md:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] active:scale-[0.96] touch-manipulation"
+                          className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] md:min-h-[38px] md:min-w-[38px] text-slate-600 hover:text-rose-700 hover:bg-rose-50 transition-colors rounded-xl border border-slate-200 md:border-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary active:scale-[0.96] touch-manipulation"
                           title="Descartar borrador"
                         >
                           <Trash2 className="w-4 h-4" aria-hidden="true" />
@@ -1195,7 +1195,7 @@ function TeacherQuestionsWorkspace() {
                 type="button"
                 aria-expanded={showDiscardedSection}
                 onClick={() => setShowDiscardedSection((prev) => !prev)}
-                className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-slate-100/80 px-4 min-h-[44px] text-xs font-semibold text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                className="w-full flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/90 hover:bg-slate-100/80 px-4 min-h-[44px] text-xs font-semibold text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
               >
                 <span className="flex items-center gap-2">
                   <Ban className="w-4 h-4 text-rose-600" aria-hidden="true" />
@@ -1492,7 +1492,7 @@ function TeacherQuestionsWorkspace() {
                             setActiveTab("drafts");
                             setDraftStatusFilter("pending");
                           }}
-                          className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl text-xs min-h-[38px] font-semibold gap-1.5"
+                          className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl text-xs min-h-[38px] font-semibold gap-1.5"
                         >
                           Ver borradores
                           <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />

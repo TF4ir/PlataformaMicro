@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useRole } from "@/lib/role-context";
 import { useStudentReviewAnnouncements } from "@/components/student/review-announcements-provider";
+import { NexoLogo } from "@/components/brand/nexo-logo";
 import { cn } from "@/lib/utils";
 
 export function Sidebar() {
@@ -97,9 +98,9 @@ export function Sidebar() {
       <aside
         aria-label="Menú lateral"
         className={cn(
-          "bg-[#0B2D34] text-white flex flex-col justify-between border-r border-[#123E45] z-40",
+          "bg-nexo-sidebar text-white flex flex-col justify-between border-r border-nexo-sidebar-border z-40",
           "fixed top-0 bottom-0 left-0 h-full overflow-y-auto overscroll-contain transition-transform duration-300 ease-nexo-drawer",
-          "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-[#0A635F] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent",
+          "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-nexo-primary [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent",
           "w-72 max-w-[85vw]",
           isMobileMenuOpen ? "translate-x-0 shadow-2xl z-50" : "-translate-x-full",
           "lg:w-64 lg:translate-x-0"
@@ -108,16 +109,14 @@ export function Sidebar() {
         {/* Top Brand & Navigation */}
         <div>
           {/* Brand Header */}
-          <div className="p-5 sm:p-6 flex items-center justify-between border-b border-[#123E45]/80">
+          <div className="p-5 sm:p-6 flex items-center justify-between border-b border-nexo-sidebar-border/80">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-[#69D7C9] text-[#0B2D34] flex items-center justify-center shadow-md shadow-[#39BEAD]/20 flex-shrink-0">
-                <Sparkles className="h-5 w-5" aria-hidden="true" />
-              </div>
+              <NexoLogo size="md" />
               <div>
                 <p className="text-xl font-bold tracking-tight text-white leading-none">
                   Nexo
                 </p>
-                <p className="text-[11px] text-[#69D7C9] mt-1">
+                <p className="text-[11px] text-nexo-sidebar-accent mt-1">
                   Aprende a tu ritmo
                 </p>
               </div>
@@ -127,7 +126,7 @@ export function Sidebar() {
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen(false)}
-              className="lg:hidden p-2 text-slate-300 hover:text-white rounded-lg hover:bg-[#123E45] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#69D7C9]"
+              className="lg:hidden p-2 text-slate-300 hover:text-white rounded-lg hover:bg-nexo-sidebar-hover transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-sidebar-accent"
               aria-label="Cerrar menú"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -136,14 +135,14 @@ export function Sidebar() {
 
           {/* Role Status Tag */}
           <div className="px-5 pt-4 pb-2 flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#69D7C9]">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-nexo-sidebar-accent">
               {effectiveRole === "student" ? "MI APRENDIZAJE" : "GESTIÓN DOCENTE"}
             </span>
             <span
               className={cn(
                 "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider",
                 effectiveRole === "student"
-                  ? "bg-[#072428] text-[#69D7C9] border border-[#123E45]"
+                  ? "bg-nexo-sidebar-deep text-nexo-sidebar-accent border border-nexo-sidebar-border"
                   : "bg-amber-950/80 text-amber-300 border border-amber-800/80"
               )}
             >
@@ -179,8 +178,8 @@ export function Sidebar() {
                   {showGroupHeader && (
                     <div
                       className={cn(
-                        "px-3.5 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#69D7C9]/80",
-                        isUtilityGroup && "mt-2 border-t border-[#123E45]/80 pt-3"
+                        "px-3.5 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-nexo-sidebar-accent/80",
+                        isUtilityGroup && "mt-2 border-t border-nexo-sidebar-border/80 pt-3"
                       )}
                     >
                       {itemGroup === "UTILIDAD"
@@ -195,12 +194,12 @@ export function Sidebar() {
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => setIsMobileMenuOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-[background-color,color,transform] duration-150 ease-nexo-out active:scale-[0.98] touch-manipulation min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#69D7C9] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B2D34]",
+                      "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-[background-color,color,transform] duration-150 ease-nexo-out active:scale-[0.98] touch-manipulation min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-sidebar-accent focus-visible:ring-offset-2 focus-visible:ring-offset-nexo-sidebar",
                       isActive
-                        ? "bg-[#0A635F] text-white shadow-inner font-semibold"
+                        ? "bg-nexo-primary text-white shadow-inner font-semibold"
                         : isUtilityGroup
-                          ? "text-slate-300 hover:bg-[#123E45]/80 hover:text-white text-xs"
-                          : "text-slate-200 hover:bg-[#123E45]/80 hover:text-white"
+                          ? "text-slate-300 hover:bg-nexo-sidebar-hover/80 hover:text-white text-xs"
+                          : "text-slate-200 hover:bg-nexo-sidebar-hover/80 hover:text-white"
                     )}
                   >
                     <Icon
@@ -217,7 +216,7 @@ export function Sidebar() {
                       activeCount > 0 && (
                         <span
                           aria-label={`${activeCount} repasos activos`}
-                          className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums bg-[#69D7C9] text-[#0B2D34] shadow-2xs"
+                          className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums bg-nexo-spark text-slate-950 shadow-2xs"
                         >
                           {activeCount > 99 ? "99+" : activeCount}
                         </span>
@@ -230,14 +229,14 @@ export function Sidebar() {
         </div>
 
         {/* Bottom Profile & Logout Area */}
-        <div className="p-4 space-y-3 border-t border-[#123E45]/80 bg-[#072428]/60">
+        <div className="p-4 space-y-3 border-t border-nexo-sidebar-border/80 bg-nexo-sidebar-deep/60">
           {/* Profile Card */}
-          <div className="flex items-center gap-3 p-2 rounded-xl bg-[#072428] border border-[#123E45]">
+          <div className="flex items-center gap-3 p-2 rounded-xl bg-nexo-sidebar-deep border border-nexo-sidebar-border">
             <div
               className={cn(
                 "h-10 w-10 rounded-full font-bold text-xs flex items-center justify-center flex-shrink-0 shadow-xs",
                 effectiveRole === "student"
-                  ? "bg-[#69D7C9] text-[#0B2D34]"
+                  ? "bg-nexo-sidebar-accent text-nexo-sidebar"
                   : "bg-[#f59e0b] text-amber-950"
               )}
             >
@@ -250,7 +249,7 @@ export function Sidebar() {
               <div className="flex items-center gap-1.5 text-[11px] text-slate-300">
                 <span className="truncate">{currentDetail}</span>
                 <span aria-hidden="true">·</span>
-                <span className="font-mono text-[10px] text-[#69D7C9]">
+                <span className="font-mono text-[10px] text-nexo-sidebar-accent">
                   {currentCode}
                 </span>
               </div>
@@ -258,9 +257,9 @@ export function Sidebar() {
           </div>
 
           {/* Secure Institutional Badge */}
-          <div className="flex items-center justify-between px-1 text-[10px] text-[#69D7C9]">
+          <div className="flex items-center justify-between px-1 text-[10px] text-nexo-sidebar-accent">
             <span className="flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3 text-[#69D7C9]" aria-hidden="true" /> Sesión institucional
+              <ShieldCheck className="h-3 w-3 text-nexo-sidebar-accent" aria-hidden="true" /> Sesión institucional
             </span>
             <span>5.° Secundaria</span>
           </div>

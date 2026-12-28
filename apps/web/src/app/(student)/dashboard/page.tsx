@@ -33,6 +33,7 @@ import {
   isControlStudyCondition,
   STUDY_CONDITION_CHANGED_EVENT,
 } from "@/lib/study-condition";
+import { StudentThemeQuickBar } from "@/components/theme/theme-customizer";
 
 export default function StudentDashboardPage() {
   const [dashboardData, setDashboardData] =
@@ -112,7 +113,7 @@ export default function StudentDashboardPage() {
     return (
       <div className="space-y-6 pb-12 max-w-2xl mx-auto">
         <div>
-          <p className="text-xs font-semibold capitalize text-[#0A635F]">
+          <p className="text-xs font-semibold capitalize text-nexo-primary">
             {todayStr}
           </p>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 mt-1">
@@ -143,7 +144,7 @@ export default function StudentDashboardPage() {
             <Button
               type="button"
               onClick={() => void loadDashboard()}
-              className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl gap-2 min-h-[44px]"
+              className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl gap-2 min-h-[44px]"
             >
               <RefreshCw className="w-4 h-4" />
               Reintentar
@@ -198,7 +199,7 @@ export default function StudentDashboardPage() {
       {/* Cabecera mínima */}
       <div className="flex items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-[#0A635F] capitalize">
+          <p className="text-xs font-semibold text-nexo-primary capitalize">
             {todayStr}
             {primaryCourseContext ? ` · ${primaryCourseContext}` : ""}
           </p>
@@ -219,6 +220,9 @@ export default function StudentDashboardPage() {
           <span className="hidden sm:inline">Actualizar</span>
         </Button>
       </div>
+
+      {/* Personalización rápida de estilo (solo en Dashboard estudiante, fuera de estudio enfocado) */}
+      <StudentThemeQuickBar />
 
       {error && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
@@ -302,7 +306,7 @@ export default function StudentDashboardPage() {
                     </div>
 
                     {act.can_attempt ? (
-                      <Button asChild size="sm" className="bg-[#0A635F] hover:bg-[#0B2D34] text-white rounded-xl min-h-[38px]">
+                      <Button asChild size="sm" className="bg-nexo-primary hover:bg-nexo-primary-hover text-white rounded-xl min-h-[38px]">
                         <Link href={`/quiz/${act.activity_id}?origin=direct`}>
                           {act.latest_attempt_status === "in_progress"
                             ? "Continuar"
@@ -469,7 +473,7 @@ export default function StudentDashboardPage() {
               {lastActivity.lastQuizAttempt ? (
                 <p className="text-sm font-semibold text-slate-900 truncate">
                   {lastActivity.lastQuizAttempt.activityTitle}
-                  <span className="text-xs font-semibold text-[#0A635F] tabular-nums">
+                  <span className="text-xs font-semibold text-nexo-primary tabular-nums">
                     {" "}
                     ·{" "}
                     {lastActivity.lastQuizAttempt.score !== null

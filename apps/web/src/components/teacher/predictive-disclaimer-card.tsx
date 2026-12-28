@@ -120,7 +120,7 @@ export function PredictiveSummaryPanel({
 
       {/* Collapsible non-directive methodology note */}
       <details className="rounded-xl border border-indigo-200/70 bg-indigo-50/50 px-3.5 py-2 text-xs text-indigo-950">
-        <summary className="cursor-pointer list-none flex items-center justify-between gap-2 font-medium text-[11px] text-indigo-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded-md">
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-2 font-medium text-[11px] text-indigo-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded-md">
           <span className="inline-flex items-center gap-1.5">
             <Info className="h-3.5 w-3.5 text-indigo-700 flex-shrink-0" aria-hidden="true" />
             ¿Cómo interpretar estas estimaciones?
