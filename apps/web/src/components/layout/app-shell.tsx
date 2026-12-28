@@ -74,7 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main
           id="main-content"
           tabIndex={-1}
-          className="min-h-screen bg-white text-slate-900 flex flex-col focus:outline-none"
+          className="min-h-screen bg-nexo-surface text-slate-900 flex flex-col focus:outline-none"
         >
           <DemoBanner />
           {children}

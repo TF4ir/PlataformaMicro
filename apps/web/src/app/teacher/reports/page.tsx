@@ -614,20 +614,28 @@ export default function TeacherReportsPage() {
                       <CartesianGrid
                         strokeDasharray="3 3"
                         vertical={false}
-                        stroke="#f1f5f9"
+                        stroke="var(--nexo-chart-grid)"
                       />
                       <XAxis
                         dataKey="kc_name"
-                        tick={{ fontSize: 11, fill: "#64748b" }}
+                        tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }}
                         interval={0}
                         angle={-15}
                         textAnchor="end"
                       />
                       <YAxis
                         domain={[0, 100]}
-                        tick={{ fontSize: 11, fill: "#64748b" }}
+                        tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }}
                       />
                       <Tooltip
+                        contentStyle={{
+                          backgroundColor: "var(--nexo-chart-tooltip-bg)",
+                          borderColor: "var(--nexo-chart-tooltip-border)",
+                          color: "var(--nexo-chart-tooltip-text)",
+                          borderRadius: "12px",
+                        }}
+                        labelStyle={{ color: "var(--nexo-chart-tooltip-text)", fontWeight: 600 }}
+                        itemStyle={{ color: "var(--nexo-chart-tooltip-text)" }}
                         formatter={(val: unknown) => [
                           typeof val === "number" ? `${val.toFixed(1)}%` : "Sin evidencia aún",
                           "Precisión observada",
@@ -635,7 +643,7 @@ export default function TeacherReportsPage() {
                       />
                       <Bar
                         dataKey="average_accuracy"
-                        fill="rgb(var(--nexo-primary-rgb))"
+                        fill="rgb(var(--nexo-primary-text-rgb))"
                         radius={[6, 6, 0, 0]}
                       />
                     </BarChart>
@@ -671,17 +679,25 @@ export default function TeacherReportsPage() {
                       <CartesianGrid
                         strokeDasharray="3 3"
                         vertical={false}
-                        stroke="#f1f5f9"
+                        stroke="var(--nexo-chart-grid)"
                       />
                       <XAxis
                         dataKey="label"
-                        tick={{ fontSize: 11, fill: "#64748b" }}
+                        tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }}
                       />
                       <YAxis
                         allowDecimals={false}
-                        tick={{ fontSize: 11, fill: "#64748b" }}
+                        tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }}
                       />
                       <Tooltip
+                        contentStyle={{
+                          backgroundColor: "var(--nexo-chart-tooltip-bg)",
+                          borderColor: "var(--nexo-chart-tooltip-border)",
+                          color: "var(--nexo-chart-tooltip-text)",
+                          borderRadius: "12px",
+                        }}
+                        labelStyle={{ color: "var(--nexo-chart-tooltip-text)", fontWeight: 600 }}
+                        itemStyle={{ color: "var(--nexo-chart-tooltip-text)" }}
                         formatter={(val: unknown) => [
                           `${val} intento(s)`,
                           "Frecuencia",
@@ -689,7 +705,7 @@ export default function TeacherReportsPage() {
                       />
                       <Bar
                         dataKey="attempts_count"
-                        fill="rgb(var(--nexo-primary-rgb))"
+                        fill="rgb(var(--nexo-primary-text-rgb))"
                         radius={[6, 6, 0, 0]}
                       />
                     </BarChart>
@@ -971,17 +987,25 @@ export default function TeacherReportsPage() {
                     <CartesianGrid
                       strokeDasharray="3 3"
                       vertical={false}
-                      stroke="#f1f5f9"
+                      stroke="var(--nexo-chart-grid)"
                     />
                     <XAxis
                       dataKey="period"
-                      tick={{ fontSize: 11, fill: "#64748b" }}
+                      tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }}
                     />
                     <YAxis
                       domain={[0, 100]}
-                      tick={{ fontSize: 11, fill: "#64748b" }}
+                      tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }}
                     />
                     <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--nexo-chart-tooltip-bg)",
+                        borderColor: "var(--nexo-chart-tooltip-border)",
+                        color: "var(--nexo-chart-tooltip-text)",
+                        borderRadius: "12px",
+                      }}
+                      labelStyle={{ color: "var(--nexo-chart-tooltip-text)", fontWeight: 600 }}
+                      itemStyle={{ color: "var(--nexo-chart-tooltip-text)" }}
                       formatter={(value: unknown, _name, item) => {
                         const row = item?.payload as
                           | {
@@ -1005,7 +1029,7 @@ export default function TeacherReportsPage() {
                       type="monotone"
                       dataKey="historical_observed"
                       name="Precisión observada"
-                      stroke="rgb(var(--nexo-primary-rgb))"
+                      stroke="rgb(var(--nexo-primary-text-rgb))"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
                       connectNulls={false}

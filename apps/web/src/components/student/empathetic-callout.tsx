@@ -16,18 +16,18 @@ export function EmpatheticCallout({
   return (
     <div
       className={cn(
-        "flex items-start gap-3 rounded-2xl bg-[#f5f3ff] p-4 text-sm text-[#4c1d95] border border-[#ede9fe]",
+        "flex items-start gap-3 rounded-2xl bg-violet-50 p-4 text-sm text-violet-900 border border-violet-200",
         className
       )}
     >
-      <div className="mt-0.5 flex-shrink-0 text-[#7c3aed]">
+      <div className="mt-0.5 flex-shrink-0 text-violet-600">
         <Sparkles className="h-5 w-5" />
       </div>
       <div className="space-y-1">
         {title && (
-          <h4 className="font-semibold text-[#5b21b6]">{title}</h4>
+          <h4 className="font-semibold text-violet-800">{title}</h4>
         )}
-        <div className="text-xs leading-relaxed text-[#5b21b6]/90">
+        <div className="text-xs leading-relaxed text-violet-800/90">
           {children}
         </div>
       </div>

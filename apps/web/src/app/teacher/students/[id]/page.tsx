@@ -535,14 +535,24 @@ export default function TeacherStudentDetailPage() {
               <div className="h-52 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={evolution} margin={{ top: 10, right: 12, left: -20, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: "#64748b" }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "#64748b" }} />
-                    <Tooltip formatter={(val: unknown) => [`${val}%`, "Puntaje observado"]} />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--nexo-chart-grid)" />
+                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }} />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "var(--nexo-chart-tick)" }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: "var(--nexo-chart-tooltip-bg)",
+                        borderColor: "var(--nexo-chart-tooltip-border)",
+                        color: "var(--nexo-chart-tooltip-text)",
+                        borderRadius: "12px",
+                      }}
+                      labelStyle={{ color: "var(--nexo-chart-tooltip-text)", fontWeight: 600 }}
+                      itemStyle={{ color: "var(--nexo-chart-tooltip-text)" }}
+                      formatter={(val: unknown) => [`${val}%`, "Puntaje observado"]}
+                    />
                     <Line
                       type="monotone"
                       dataKey="accuracy"
-                      stroke="rgb(var(--nexo-primary-rgb))"
+                      stroke="rgb(var(--nexo-primary-text-rgb))"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
                     />

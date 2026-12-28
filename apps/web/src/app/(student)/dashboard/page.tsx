@@ -33,7 +33,6 @@ import {
   isControlStudyCondition,
   STUDY_CONDITION_CHANGED_EVENT,
 } from "@/lib/study-condition";
-import { StudentThemeQuickBar } from "@/components/theme/theme-customizer";
 
 export default function StudentDashboardPage() {
   const [dashboardData, setDashboardData] =
@@ -220,9 +219,6 @@ export default function StudentDashboardPage() {
           <span className="hidden sm:inline">Actualizar</span>
         </Button>
       </div>
-
-      {/* Personalización rápida de estilo (solo en Dashboard estudiante, fuera de estudio enfocado) */}
-      <StudentThemeQuickBar />
 
       {error && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
