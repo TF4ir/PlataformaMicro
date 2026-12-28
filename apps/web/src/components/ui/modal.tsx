@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   FOCUSABLE_SELECTOR,
   getNextTrapFocusIndex,
@@ -110,12 +111,12 @@ export function AccessibleModal({
     };
   }, [isOpen, closeDisabled]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === "undefined") return null;
 
-  return (
+  return createPortal(
     <div
       className={cn(
-        "fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs",
+        "fixed inset-0 z-50 !mt-0 m-0 flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-[2px] overscroll-contain nexo-backdrop-enter",
         backdropClassName
       )}
       onMouseDown={(e) => {
@@ -132,12 +133,13 @@ export function AccessibleModal({
         aria-describedby={describedBy}
         tabIndex={-1}
         className={cn(
-          "bg-white rounded-2xl shadow-2xl border border-slate-200 focus:outline-none",
+          "bg-white rounded-2xl shadow-2xl border border-slate-200 focus:outline-none overscroll-contain nexo-modal-enter",
           panelClassName
         )}
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

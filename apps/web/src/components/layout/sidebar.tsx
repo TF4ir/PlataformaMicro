@@ -50,14 +50,14 @@ export function Sidebar() {
   ];
 
   const teacherNavItems = [
-    { label: "Inicio", href: "/teacher/dashboard", icon: Home },
-    { label: "Cursos", href: "/teacher/courses", icon: BookOpen },
-    { label: "Microcontenidos", href: "/teacher/microcontents", icon: FileText },
-    { label: "Preguntas", href: "/teacher/questions", icon: FileQuestion },
-    { label: "Cuestionarios", href: "/teacher/activities", icon: ClipboardCheck },
-    { label: "Estudiantes", href: "/teacher/students", icon: Users },
-    { label: "Reportes", href: "/teacher/reports", icon: TrendingUp },
-    { label: "Estados del sistema", href: "/system-status", icon: Layers },
+    { label: "Inicio", href: "/teacher/dashboard", icon: Home, group: "RESUMEN" },
+    { label: "1. Cursos", href: "/teacher/courses", icon: BookOpen, group: "DISEÑO DE CLASE" },
+    { label: "2. Microcontenidos", href: "/teacher/microcontents", icon: FileText, group: "DISEÑO DE CLASE" },
+    { label: "3. Preguntas", href: "/teacher/questions", icon: FileQuestion, group: "DISEÑO DE CLASE" },
+    { label: "4. Cuestionarios", href: "/teacher/activities", icon: ClipboardCheck, group: "DISEÑO DE CLASE" },
+    { label: "Estudiantes", href: "/teacher/students", icon: Users, group: "SEGUIMIENTO" },
+    { label: "Reportes", href: "/teacher/reports", icon: TrendingUp, group: "SEGUIMIENTO" },
+    { label: "Estados del sistema", href: "/system-status", icon: Layers, group: "UTILIDAD" },
   ];
 
   const isTeacherPath = pathname.startsWith("/teacher");
@@ -87,7 +87,7 @@ export function Sidebar() {
       {/* Mobile Drawer Overlay Backdrop */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/70 z-40 lg:hidden backdrop-blur-xs transition-opacity duration-300"
+          className="fixed inset-0 bg-slate-950/70 z-40 lg:hidden backdrop-blur-xs nexo-backdrop-enter"
           onClick={() => setIsMobileMenuOpen(false)}
           aria-hidden="true"
         />
@@ -98,7 +98,7 @@ export function Sidebar() {
         aria-label="Menú lateral"
         className={cn(
           "bg-[#0B2D34] text-white flex flex-col justify-between border-r border-[#123E45] z-40",
-          "fixed top-0 bottom-0 left-0 h-full overflow-y-auto transition-transform duration-300 ease-in-out",
+          "fixed top-0 bottom-0 left-0 h-full overflow-y-auto overscroll-contain transition-transform duration-300 ease-nexo-drawer",
           "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-[#0A635F] [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-track]:bg-transparent",
           "w-72 max-w-[85vw]",
           isMobileMenuOpen ? "translate-x-0 shadow-2xl z-50" : "-translate-x-full",
@@ -153,46 +153,73 @@ export function Sidebar() {
 
           {/* Navigation Items */}
           <nav aria-label="Navegación principal" className="px-3 py-2 space-y-1">
-            {navItems.map((item) => {
+            {navItems.map((item, idx) => {
               const Icon = item.icon;
               const isActive =
                 pathname === item.href ||
                 (item.href !== "/dashboard" &&
                   item.href !== "/teacher/dashboard" &&
                   pathname.startsWith(item.href + "/"));
+              const itemGroup =
+                effectiveRole === "teacher" && "group" in item
+                  ? (item.group as string)
+                  : null;
+              const prevGroup =
+                effectiveRole === "teacher" &&
+                idx > 0 &&
+                "group" in navItems[idx - 1]
+                  ? ((navItems[idx - 1] as { group?: string }).group ?? null)
+                  : null;
+              const showGroupHeader =
+                itemGroup && itemGroup !== prevGroup && itemGroup !== "RESUMEN";
+              const isUtilityGroup = itemGroup === "UTILIDAD";
 
               return (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  aria-current={isActive ? "page" : undefined}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#69D7C9] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B2D34]",
-                    isActive
-                      ? "bg-[#0A635F] text-white shadow-inner font-semibold"
-                      : "text-slate-200 hover:bg-[#123E45]/80 hover:text-white"
+                <React.Fragment key={item.label}>
+                  {showGroupHeader && (
+                    <div
+                      className={cn(
+                        "px-3.5 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#69D7C9]/80",
+                        isUtilityGroup && "mt-2 border-t border-[#123E45]/80 pt-3"
+                      )}
+                    >
+                      {isUtilityGroup ? "Sistema" : itemGroup}
+                    </div>
                   )}
-                >
-                  <Icon
-                    aria-hidden="true"
+                  <Link
+                    href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => setIsMobileMenuOpen(false)}
                     className={cn(
-                      "h-5 w-5 flex-shrink-0",
-                      isActive ? "text-white" : "text-slate-300"
+                      "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-[background-color,color,transform] duration-150 ease-nexo-out active:scale-[0.98] touch-manipulation min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#69D7C9] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B2D34]",
+                      isActive
+                        ? "bg-[#0A635F] text-white shadow-inner font-semibold"
+                        : isUtilityGroup
+                          ? "text-slate-300 hover:bg-[#123E45]/80 hover:text-white text-xs"
+                          : "text-slate-200 hover:bg-[#123E45]/80 hover:text-white"
                     )}
-                  />
-                  <span className="flex-1 truncate">{item.label}</span>
-                  {effectiveRole === "student" &&
-                    item.href === "/recommendations" &&
-                    activeCount > 0 && (
-                      <span
-                        aria-label={`${activeCount} repasos activos`}
-                        className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-[#69D7C9] text-[#0B2D34] shadow-2xs"
-                      >
-                        {activeCount > 99 ? "99+" : activeCount}
-                      </span>
-                    )}
-                </Link>
+                  >
+                    <Icon
+                      aria-hidden="true"
+                      className={cn(
+                        "h-5 w-5 flex-shrink-0",
+                        isUtilityGroup && "h-4 w-4",
+                        isActive ? "text-white" : "text-slate-300"
+                      )}
+                    />
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {effectiveRole === "student" &&
+                      item.href === "/recommendations" &&
+                      activeCount > 0 && (
+                        <span
+                          aria-label={`${activeCount} repasos activos`}
+                          className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-[#69D7C9] text-[#0B2D34] shadow-2xs"
+                        >
+                          {activeCount > 99 ? "99+" : activeCount}
+                        </span>
+                      )}
+                  </Link>
+                </React.Fragment>
               );
             })}
           </nav>

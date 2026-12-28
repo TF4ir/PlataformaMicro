@@ -50,7 +50,7 @@ export function RejectReasonDialog({
       labelledBy={`${uid}-dialog-title`}
       closeDisabled={isSubmitting}
       backdropClassName="bg-slate-900/50"
-      panelClassName="max-w-lg w-full p-6 space-y-4"
+      panelClassName="rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto overscroll-contain p-6 space-y-4"
     >
       <div className="flex items-center justify-between pb-3 border-b border-slate-100">
         <div className="flex items-center gap-2.5 text-rose-600">

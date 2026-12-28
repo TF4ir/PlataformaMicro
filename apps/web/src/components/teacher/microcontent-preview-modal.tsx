@@ -95,7 +95,7 @@ export function MicrocontentPreviewModal({
         </div>
 
         {/* Simulated Reader Layout */}
-        <div className="flex-1 overflow-y-auto grid grid-cols-1 md:grid-cols-[260px_1fr]">
+        <div className="flex-1 overflow-y-auto overscroll-contain grid grid-cols-1 md:grid-cols-[260px_1fr]">
           {/* Left Step Sidebar */}
           <aside className="bg-[#f8fafc] border-b md:border-b-0 md:border-r border-slate-200/80 p-5 space-y-5">
             <div className="space-y-1.5">

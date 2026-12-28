@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChevronDown,
+  ChevronRight,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -12,6 +13,7 @@ import {
   User,
 } from "lucide-react";
 import { useRole } from "@/lib/role-context";
+import { resolveTeacherBreadcrumb } from "@/lib/teacher-flow";
 
 export function Header() {
   const pathname = usePathname();
@@ -65,6 +67,8 @@ export function Header() {
 
   const homeHref =
     effectiveRole === "student" ? "/dashboard" : "/teacher/dashboard";
+  const teacherBreadcrumb =
+    effectiveRole === "teacher" ? resolveTeacherBreadcrumb(pathname) : null;
 
   return (
     <header className="h-16 border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 gap-3">
@@ -89,13 +93,26 @@ export function Header() {
         </Link>
       </div>
 
-      {/* Desktop Context Subtitle */}
+      {/* Desktop Context Subtitle / Trunk-Test Breadcrumb */}
       <div className="hidden lg:flex items-center gap-2 min-w-0">
-        <span className="text-xs font-medium text-slate-500 truncate">
-          {effectiveRole === "student"
-            ? "Plataforma de Microaprendizaje Adaptativo"
-            : "Panel de Gestión Docente"}
-        </span>
+        {teacherBreadcrumb ? (
+          <nav
+            aria-label="Ubicación actual"
+            className="flex items-center gap-1.5 text-xs min-w-0"
+          >
+            <span className="font-medium text-slate-500 truncate">
+              {teacherBreadcrumb.group}
+            </span>
+            <ChevronRight className="h-3.5 w-3.5 text-slate-500 flex-shrink-0" aria-hidden="true" />
+            <span className="font-semibold text-slate-900 truncate">
+              {teacherBreadcrumb.title}
+            </span>
+          </nav>
+        ) : (
+          <span className="text-xs font-medium text-slate-500 truncate">
+            Plataforma de Microaprendizaje Adaptativo
+          </span>
+        )}
       </div>
 
       {/* User Session Menu */}
@@ -110,7 +127,7 @@ export function Header() {
           aria-expanded={menuOpen}
           aria-haspopup="menu"
           aria-label="Menú de usuario y sesión"
-          className="flex items-center gap-2 min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-colors text-left"
+          className="flex items-center gap-2 min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-[transform,background-color,border-color] duration-150 ease-nexo-out active:scale-[0.97] touch-manipulation text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
         >
           <span className="h-7 w-7 rounded-full bg-[#0B2D34] text-[#69D7C9] text-[11px] font-bold flex items-center justify-center flex-shrink-0">
             {initials}
@@ -118,13 +135,16 @@ export function Header() {
           <span className="hidden md:inline text-xs font-semibold text-slate-800 max-w-[140px] truncate">
             {userName}
           </span>
-          <ChevronDown className="h-3.5 w-3.5 text-slate-600 flex-shrink-0" />
+          <ChevronDown
+            className={`h-3.5 w-3.5 text-slate-600 flex-shrink-0 nexo-chevron ${menuOpen ? "rotate-180" : ""}`}
+            aria-hidden="true"
+          />
         </button>
 
         {menuOpen && (
           <div
             role="menu"
-            className="absolute right-0 top-14 w-64 rounded-2xl border border-slate-200 bg-white shadow-lg p-3 space-y-2 z-50"
+            className="absolute right-0 top-14 w-64 rounded-2xl border border-slate-200 bg-white shadow-lg p-3 space-y-2 z-50 origin-top-right nexo-popover-enter"
           >
             <div className="px-2 py-1.5 border-b border-slate-100 space-y-0.5">
               <p className="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">

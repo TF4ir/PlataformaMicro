@@ -58,6 +58,10 @@ const config: Config = {
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
       },
+      transitionTimingFunction: {
+        "nexo-out": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "nexo-drawer": "cubic-bezier(0.32, 0.72, 0, 1)",
+      },
     },
   },
   plugins: [require("tailwindcss-animate")],

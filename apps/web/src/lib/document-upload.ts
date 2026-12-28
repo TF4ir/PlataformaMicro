@@ -1,6 +1,98 @@
 export const MAX_INLINE_DOCUMENT_BYTES = 10 * 1024 * 1024;
 export const MIN_SOURCE_TEXT_USEFUL_CHARS = 120;
 export const MAX_SOURCE_TEXT_CHARS = 24_000;
+export const MAX_EFFECTIVE_INSTRUCTIONS_CHARS = 500;
+
+export type BloomTargetOption =
+  | "mixed"
+  | "remember"
+  | "understand"
+  | "apply"
+  | "analyze"
+  | "evaluate";
+
+export type QuestionFormatOption = "single_choice" | "true_false" | "mixed";
+
+export type PedagogicalFocusId =
+  | "practical_cases"
+  | "common_misconceptions"
+  | "data_interpretation"
+  | "key_concepts"
+  | "detailed_feedback";
+
+export interface TeacherGenerationPreferences {
+  bloomLevel: BloomTargetOption;
+  questionFormat: QuestionFormatOption;
+  optionCount: 3 | 4 | 5;
+  focusAreas: PedagogicalFocusId[];
+  scopeHint: string;
+  customInstructions: string;
+}
+
+const BLOOM_INSTRUCTION_LABELS: Record<Exclude<BloomTargetOption, "mixed">, string> = {
+  remember: "Nivel Bloom: recordar conceptos clave",
+  understand: "Nivel Bloom: comprender y explicar",
+  apply: "Nivel Bloom: aplicar en situaciones",
+  analyze: "Nivel Bloom: analizar relaciones y causas",
+  evaluate: "Nivel Bloom: evaluar y argumentar",
+};
+
+const FOCUS_INSTRUCTION_LABELS: Record<PedagogicalFocusId, string> = {
+  practical_cases: "Enfoque: casos prácticos cotidianos",
+  common_misconceptions: "Distractores basados en errores conceptuales frecuentes",
+  data_interpretation: "Priorizar interpretación de datos, tablas o esquemas",
+  key_concepts: "Priorizar definiciones y fundamentos esenciales",
+  detailed_feedback: "Explicación formativa detallada",
+};
+
+/**
+ * Compose teacher pedagogical preferences into a concise, backend-compatible
+ * instructions string capped at MAX_EFFECTIVE_INSTRUCTIONS_CHARS (500 chars,
+ * matching the LLM prompt limit in services/ml-api).
+ */
+export function composeTeacherGenerationInstructions(
+  prefs: TeacherGenerationPreferences,
+): string | undefined {
+  const parts: string[] = [];
+
+  if (prefs.bloomLevel !== "mixed") {
+    parts.push(BLOOM_INSTRUCTION_LABELS[prefs.bloomLevel]);
+  }
+
+  if (prefs.questionFormat === "true_false") {
+    parts.push("Formato: verdadero/falso (2 opciones)");
+  } else if (prefs.questionFormat === "mixed") {
+    parts.push("Formato: combinar opción múltiple y verdadero/falso");
+    if (prefs.optionCount !== 4) {
+      parts.push(`${prefs.optionCount} alternativas en opción múltiple`);
+    }
+  } else if (prefs.optionCount !== 4) {
+    parts.push(`Formato: opción múltiple con ${prefs.optionCount} alternativas`);
+  }
+
+  for (const focusId of prefs.focusAreas) {
+    const label = FOCUS_INSTRUCTION_LABELS[focusId];
+    if (label) parts.push(label);
+  }
+
+  const trimmedScope = prefs.scopeHint.trim();
+  if (trimmedScope) {
+    parts.push(`Priorizar sección/páginas: ${trimmedScope}`);
+  }
+
+  const trimmedCustom = prefs.customInstructions.trim();
+  if (trimmedCustom) {
+    parts.push(trimmedCustom);
+  }
+
+  if (parts.length === 0) return undefined;
+
+  const joined = parts.join(". ");
+  if (joined.length <= MAX_EFFECTIVE_INSTRUCTIONS_CHARS) {
+    return joined;
+  }
+  return joined.slice(0, MAX_EFFECTIVE_INSTRUCTIONS_CHARS).trimEnd();
+}
 
 export interface DocumentValidationResult {
   valid: boolean;
@@ -137,6 +229,14 @@ export function formatInlineGenerationError(err: unknown): string {
     return (
       message ||
       "La generación automática con IA no está configurada en este entorno. Usa 'Crear pregunta manual'."
+    );
+  }
+  if (
+    /failed to fetch|networkerror|load failed|econnrefused/i.test(message)
+  ) {
+    return (
+      "No se pudo conectar con el servicio de generación IA. " +
+      "Verifica tu conexión o intenta nuevamente en unos segundos; también puedes usar 'Crear pregunta manual'."
     );
   }
   if (message.trim().length > 0) {

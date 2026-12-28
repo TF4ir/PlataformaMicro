@@ -6,6 +6,7 @@ import {
   Bookmark,
   CheckCircle2,
   Eye,
+  PenLine,
   Plus,
   Save,
   Trash2,
@@ -32,9 +33,9 @@ interface ManualQuestionModalProps {
 }
 
 const DIFFICULTY_PRESETS = [
-  { label: "Básica / Inicial (0.30)", value: 0.3 },
-  { label: "Intermedia / Estándar (0.50)", value: 0.5 },
-  { label: "Desafiante / Avanzada (0.80)", value: 0.8 },
+  { label: "Básica", display: "0.30", value: 0.3 },
+  { label: "Intermedia", display: "0.50", value: 0.5 },
+  { label: "Avanzada", display: "0.80", value: 0.8 },
 ];
 
 function createDefaultOptions(): QuestionOptionDraft[] {
@@ -221,27 +222,32 @@ export function ManualQuestionModal({
       labelledBy={`${uid}-dialog-title`}
       closeDisabled={isSaving}
       backdropClassName="p-3 sm:p-5 overflow-y-auto"
-      panelClassName="max-w-5xl w-full flex flex-col max-h-[94vh] overflow-hidden my-auto"
+      panelClassName="rounded-3xl max-w-5xl w-full flex flex-col max-h-[92vh] overflow-hidden my-auto"
     >
-        {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-[#0B2D34] to-[#0A635F] text-white flex items-center justify-between shrink-0">
-          <div>
-            <h2 id={`${uid}-dialog-title`} className="text-base font-bold leading-tight">
-              {isEditMode
-                ? "Editar pregunta del banco institucional"
-                : "Crear pregunta manual"}
-            </h2>
-            <p className="text-[11px] text-teal-100">
-              {isEditMode
-                ? "Los cambios se reflejarán en el banco canónico del curso."
-                : "Se publicará directamente en el banco del curso lista para /teacher/activities."}
-            </p>
+        {/* Modern Editorial Header */}
+        <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-white via-teal-50/40 to-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#0B2D34] to-[#0D9488] flex items-center justify-center shadow-xs shrink-0">
+              <PenLine className="w-4 h-4 text-[#69D7C9]" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <h2 id={`${uid}-dialog-title`} className="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">
+                {isEditMode
+                  ? "Editar pregunta del banco institucional"
+                  : "Crear pregunta manual"}
+              </h2>
+              <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 truncate">
+                {isEditMode
+                  ? "Los cambios se reflejarán en el banco canónico del curso."
+                  : "Se publicará directamente en el banco del curso lista para Cuestionarios."}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={isSaving}
-            className="text-teal-100 hover:text-white p-1.5 rounded-lg hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] text-slate-500 hover:text-slate-900 rounded-xl hover:bg-slate-100 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] shrink-0"
             aria-label="Cerrar modal"
           >
             <X className="w-4 h-4" aria-hidden="true" />
@@ -249,7 +255,7 @@ export function ManualQuestionModal({
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 flex flex-col min-h-0">
-          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-y-auto">
+          <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 min-h-0 overflow-y-auto overscroll-contain">
             {/* Left Form */}
             <div className="lg:col-span-7 p-6 space-y-4 border-b lg:border-b-0 lg:border-r border-slate-200">
               {errorMsg && (
@@ -282,27 +288,43 @@ export function ManualQuestionModal({
                   </select>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-700" htmlFor={`${uid}-difficulty`}>
-                    Dificultad ({difficulty.toFixed(2)})
-                  </label>
-                  <select id={`${uid}-difficulty`}
-                    value={String(difficulty)}
-                    disabled={isSaving}
-                    onChange={(e) => setDifficulty(parseFloat(e.target.value))}
-                    className="w-full h-9 px-3 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                <div className="space-y-1.5">
+                  <p
+                    id={`${uid}-difficulty-label`}
+                    className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
                   >
-                    {DIFFICULTY_PRESETS.map((dp) => (
-                      <option key={dp.value} value={String(dp.value)}>
-                        {dp.label}
-                      </option>
-                    ))}
-                    {!DIFFICULTY_PRESETS.some((p) => Math.abs(p.value - difficulty) < 0.001) && (
-                      <option value={String(difficulty)}>
-                        Personalizada ({difficulty.toFixed(2)})
-                      </option>
-                    )}
-                  </select>
+                    Dificultad ({difficulty.toFixed(2)})
+                  </p>
+                  <div
+                    role="group"
+                    aria-labelledby={`${uid}-difficulty-label`}
+                    className="grid grid-cols-3 gap-1.5"
+                  >
+                    {DIFFICULTY_PRESETS.map((dp) => {
+                      const isActive = Math.abs(difficulty - dp.value) < 0.001;
+                      return (
+                        <button
+                          key={dp.value}
+                          type="button"
+                          aria-pressed={isActive}
+                          disabled={isSaving}
+                          onClick={() => setDifficulty(dp.value)}
+                          className={`min-h-[38px] px-2 rounded-xl border text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                            isActive
+                              ? "bg-[#0B2D34] border-[#0B2D34] text-white shadow-2xs"
+                              : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
+                          }`}
+                        >
+                          {dp.label} · {dp.display}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {!DIFFICULTY_PRESETS.some((p) => Math.abs(p.value - difficulty) < 0.001) && (
+                    <p className="text-[10px] font-medium text-teal-800">
+                      Valor personalizado actual: {difficulty.toFixed(2)}
+                    </p>
+                  )}
                 </div>
               </div>
 

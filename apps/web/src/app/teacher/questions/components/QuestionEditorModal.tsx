@@ -17,10 +17,8 @@ import {
   Eye,
   ChevronLeft,
   ChevronRight,
-  ZoomIn,
-  ZoomOut,
-  Maximize2,
-  GripVertical,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -43,6 +41,8 @@ interface QuestionEditorModalProps {
   onSave: (draftId: string, payload: UpdateDraftPayload) => Promise<void>;
   onApprove: (draftId: string, kcId?: string) => Promise<void>;
   onReject: (draftId: string) => void;
+  initialRightTab?: "preview" | "source";
+  sourceFilename?: string | null;
 }
 
 const BLOOM_LEVELS = [
@@ -71,6 +71,8 @@ export function QuestionEditorModal({
   onSave,
   onApprove,
   onReject,
+  initialRightTab = "preview",
+  sourceFilename = null,
 }: QuestionEditorModalProps) {
   const uid = useId();
   // Form fields
@@ -87,15 +89,15 @@ export function QuestionEditorModal({
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
 
-  // Right pane tab: "preview" (Captura 17) or "source" (Captura 18 & 19)
-  const [activeRightTab, setActiveRightTab] = useState<"preview" | "source">("preview");
+  // Right pane tab: "preview" or "source" (honest Evidence panel)
+  const [activeRightTab, setActiveRightTab] = useState<"preview" | "source">(initialRightTab);
 
   // Simulated preview interactive choice selection
   const [previewSelectedOptionIndex, setPreviewSelectedOptionIndex] = useState<number | null>(null);
 
-  // Document explorer viewer controls (Captura 18)
-  const [docZoom, setDocZoom] = useState<number>(100);
-  const [docPage, setDocPage] = useState<number>(1);
+  // Honest evidence viewer controls (reference selector + readable font size)
+  const [activeRefIndex, setActiveRefIndex] = useState<number>(0);
+  const [evidenceTextSize, setEvidenceTextSize] = useState<"sm" | "md" | "lg">("sm");
 
   useEffect(() => {
     if (draft) {
@@ -126,17 +128,13 @@ export function QuestionEditorModal({
         setSelectedKcId(knowledgeComponents[0].id);
       }
 
-      if (draft.source_references && draft.source_references.length > 0) {
-        setDocPage(draft.source_references[0].index || 1);
-      } else {
-        setDocPage(1);
-      }
-
+      setActiveRightTab(initialRightTab);
+      setActiveRefIndex(0);
       setValidationError(null);
       setSaveSuccess(false);
       setPreviewSelectedOptionIndex(null);
     }
-  }, [draft, knowledgeComponents]);
+  }, [draft, knowledgeComponents, initialRightTab]);
 
   if (!isOpen || !draft) return null;
 
@@ -173,6 +171,15 @@ export function QuestionEditorModal({
     if (isRemovingCorrect && updated.length > 0) {
       updated[0].is_correct = true;
     }
+    setOptions(updated);
+  };
+
+  const handleMoveOption = (index: number, direction: "up" | "down") => {
+    const targetIndex = direction === "up" ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= options.length) return;
+    const updated = [...options];
+    const [moved] = updated.splice(index, 1);
+    updated.splice(targetIndex, 0, moved);
     setOptions(updated);
   };
 
@@ -272,8 +279,22 @@ export function QuestionEditorModal({
   };
 
   const isTerminal = draft.status === "approved" || draft.status === "rejected";
-  const sourceRef = draft.source_references && draft.source_references.length > 0 ? draft.source_references[0] : null;
+  const sourceRefs = Array.isArray(draft.source_references) ? draft.source_references : [];
+  const safeRefIndex =
+    sourceRefs.length > 0 ? Math.min(activeRefIndex, sourceRefs.length - 1) : 0;
+  const activeSourceRef = sourceRefs.length > 0 ? sourceRefs[safeRefIndex] : null;
   const selectedKcName = knowledgeComponents.find((k) => k.id === selectedKcId)?.name || draft.suggested_kc_name;
+  const hasNextDraft =
+    onNavigate !== undefined &&
+    currentIndex !== undefined &&
+    totalDrafts !== undefined &&
+    currentIndex + 1 < totalDrafts;
+  const evidenceTextClass =
+    evidenceTextSize === "lg"
+      ? "text-base"
+      : evidenceTextSize === "md"
+        ? "text-sm"
+        : "text-xs";
 
   return (
     <AccessibleModal
@@ -372,7 +393,7 @@ export function QuestionEditorModal({
                 disabled={isTerminal}
                 rows={3}
                 placeholder="Escribe el enunciado claro y contextualizado del reactivo..."
-                className="w-full text-xs sm:text-sm p-3.5 border border-slate-200 rounded-xl font-medium text-slate-900 focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 focus:outline-none resize-none transition-all disabled:bg-slate-100 disabled:text-slate-500"
+                className="w-full text-xs sm:text-sm p-3.5 border border-slate-200 rounded-xl font-medium text-slate-900 focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 focus:outline-none resize-none transition-[border-color,box-shadow,background-color] duration-150 disabled:bg-slate-100 disabled:text-slate-500"
               />
             </div>
 
@@ -408,16 +429,37 @@ export function QuestionEditorModal({
                 {options.map((opt, idx) => (
                   <div
                     key={idx}
-                    className={`p-3 rounded-xl border transition-all ${
+                    className={`p-3 rounded-xl border transition-colors duration-150 ${
                       opt.is_correct
                         ? "bg-teal-50/50 border-teal-300 ring-1 ring-teal-300/40"
                         : "bg-white border-slate-200 hover:border-slate-300"
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-slate-300 cursor-grab" title="Reordenar">
-                        <GripVertical className="w-3.5 h-3.5" />
-                      </span>
+                    <div className="flex items-center gap-2">
+                      {!isTerminal && (
+                        <div className="flex flex-col gap-0.5 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveOption(idx, "up")}
+                            aria-label={`Subir alternativa ${String.fromCharCode(65 + idx)}`}
+                            className="p-0.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                            title="Subir alternativa"
+                          >
+                            <ArrowUp className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === options.length - 1}
+                            onClick={() => handleMoveOption(idx, "down")}
+                            aria-label={`Bajar alternativa ${String.fromCharCode(65 + idx)}`}
+                            className="p-0.5 rounded text-slate-500 hover:text-slate-900 hover:bg-slate-100 disabled:opacity-30 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                            title="Bajar alternativa"
+                          >
+                            <ArrowDown className="w-3 h-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      )}
 
                       <input
                         type="radio"
@@ -572,34 +614,36 @@ export function QuestionEditorModal({
             <div className="flex items-center gap-1.5 p-1 bg-slate-200/60 rounded-xl shrink-0">
               <button
                 type="button"
+                aria-pressed={activeRightTab === "preview"}
                 onClick={() => setActiveRightTab("preview")}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-[background-color,color,box-shadow] duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] min-h-[36px] ${
                   activeRightTab === "preview"
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <Eye className="w-3.5 h-3.5 text-teal-600" />
-                <span>Vista Estudiante</span>
+                <Eye className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
+                <span>Vista estudiante</span>
               </button>
 
               <button
                 type="button"
+                aria-pressed={activeRightTab === "source"}
                 onClick={() => setActiveRightTab("source")}
-                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                className={`flex-1 py-1.5 px-3 rounded-lg text-xs font-bold transition-[background-color,color,box-shadow] duration-150 flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] min-h-[36px] ${
                   activeRightTab === "source"
                     ? "bg-white text-slate-900 shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                <BookOpen className="w-3.5 h-3.5 text-amber-700" />
-                <span>Explorar Fuente PDF</span>
+                <BookOpen className="w-3.5 h-3.5 text-[#0D9488]" aria-hidden="true" />
+                <span>Evidencia documental</span>
               </button>
             </div>
 
-            {/* TAB CONTENT A: Real-time Student Preview (Captura 17) */}
+            {/* TAB CONTENT A: Real-time Student Preview */}
             {activeRightTab === "preview" && (
-              <div className="flex-1 space-y-3.5 animate-in fade-in">
+              <div className="flex-1 space-y-3.5 nexo-backdrop-enter">
                 <div className="flex items-center justify-between text-xs text-slate-500">
                   <span className="font-semibold uppercase tracking-wider text-[10px]">
                     Simulación Interactiva
@@ -608,7 +652,7 @@ export function QuestionEditorModal({
                     <span className="text-[10px] bg-teal-50 text-teal-800 font-bold px-2 py-0.5 rounded-full border border-teal-200">
                       KC: {selectedKcName}
                     </span>
-                    <span className="text-[10px] bg-slate-100 text-slate-700 font-bold px-1.5 py-0.5 rounded border border-slate-200">
+                    <span className="text-[10px] bg-slate-100 text-slate-700 font-bold px-1.5 py-0.5 rounded border border-slate-200 tabular-nums">
                       {difficulty.toFixed(2)}
                     </span>
                   </div>
@@ -624,10 +668,11 @@ export function QuestionEditorModal({
                     {options.map((opt, i) => {
                       const isSelected = previewSelectedOptionIndex === i;
                       return (
-                        <div
+                        <button
                           key={i}
+                          type="button"
                           onClick={() => setPreviewSelectedOptionIndex(i)}
-                          className={`text-xs p-3 rounded-xl border flex items-center gap-3 cursor-pointer transition-all ${
+                          className={`w-full text-left text-xs p-3 rounded-xl border flex items-center gap-3 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] min-h-[44px] ${
                             isSelected
                               ? opt.is_correct
                                 ? "bg-emerald-50 border-emerald-300 ring-1 ring-emerald-300 text-emerald-950 font-semibold"
@@ -635,11 +680,11 @@ export function QuestionEditorModal({
                               : "bg-slate-50/80 border-slate-200 hover:bg-slate-100 text-slate-700"
                           }`}
                         >
-                          <span className="w-4 h-4 rounded-full border border-slate-400 flex items-center justify-center shrink-0 text-[10px] font-bold">
+                          <span className="w-5 h-5 rounded-full border border-slate-400 flex items-center justify-center shrink-0 text-[10px] font-bold">
                             {isSelected ? (opt.is_correct ? "✓" : "✗") : String.fromCharCode(65 + i)}
                           </span>
                           <span className="flex-1">{opt.text || `Alternativa ${String.fromCharCode(65 + i)}`}</span>
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -647,7 +692,7 @@ export function QuestionEditorModal({
                   {/* Immediate Formative Feedback preview */}
                   {previewSelectedOptionIndex !== null && (
                     <div
-                      className={`p-3 rounded-xl text-xs space-y-1 animate-in fade-in border ${
+                      className={`p-3 rounded-xl text-xs space-y-1 nexo-backdrop-enter border ${
                         options[previewSelectedOptionIndex]?.is_correct
                           ? "bg-emerald-50 text-emerald-900 border-emerald-200"
                           : "bg-amber-50 text-amber-900 border-amber-200"
@@ -656,12 +701,12 @@ export function QuestionEditorModal({
                       <div className="font-bold flex items-center gap-1.5">
                         {options[previewSelectedOptionIndex]?.is_correct ? (
                           <>
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                             <span>¡Respuesta Correcta!</span>
                           </>
                         ) : (
                           <>
-                            <HelpCircle className="w-4 h-4 text-amber-700" />
+                            <HelpCircle className="w-4 h-4 text-amber-700" aria-hidden="true" />
                             <span>Observación Pedagógica:</span>
                           </>
                         )}
@@ -678,90 +723,107 @@ export function QuestionEditorModal({
               </div>
             )}
 
-            {/* TAB CONTENT B: Document Source Explorer (Captura 18 & 19) */}
+            {/* TAB CONTENT B: Honest Editorial Evidence Card */}
             {activeRightTab === "source" && (
-              <div className="flex-1 space-y-3.5 animate-in fade-in">
-                {/* Explorer Toolbar */}
-                <div className="flex items-center justify-between text-xs bg-white p-2.5 rounded-xl border border-slate-200">
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setDocPage((p) => Math.max(1, p - 1))}
-                      className="h-7 w-7 p-0 rounded-lg"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </Button>
-                    <span className="text-[11px] font-bold text-slate-700">
-                      {sourceRef?.type === "page" ? "Página" : "Diapositiva"} {docPage}
+              <div className="flex-1 space-y-3.5 nexo-backdrop-enter">
+                {/* Document Metadata & Font Size Controls */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-white p-3 rounded-xl border border-slate-200">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-4 h-4 text-[#0D9488] shrink-0" aria-hidden="true" />
+                    <span className="font-semibold text-slate-800 truncate max-w-[180px]" title={sourceFilename || "Material curricular"}>
+                      {sourceFilename || "Material curricular"}
                     </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setDocPage((p) => p + 1)}
-                      className="h-7 w-7 p-0 rounded-lg"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Button>
+                    {activeSourceRef && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                        {activeSourceRef.type === "slide"
+                          ? `Diap. ${activeSourceRef.index}`
+                          : `Pág. ${activeSourceRef.index}`}
+                      </span>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-slate-500">
+                  <div className="flex items-center gap-1" role="group" aria-label="Tamaño de lectura de la cita">
                     <button
                       type="button"
-                      onClick={() => setDocZoom((z) => Math.max(80, z - 10))}
-                      className="p-1 hover:text-slate-800 rounded"
-                      title="Reducir zoom"
+                      disabled={evidenceTextSize === "sm"}
+                      onClick={() =>
+                        setEvidenceTextSize((s) => (s === "lg" ? "md" : "sm"))
+                      }
+                      aria-label="Reducir tamaño de texto"
+                      className="px-2 py-1 text-[11px] font-bold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
                     >
-                      <ZoomOut className="w-3.5 h-3.5" />
+                      A-
                     </button>
-                    <span className="text-[11px] font-bold font-mono">{docZoom}%</span>
                     <button
                       type="button"
-                      onClick={() => setDocZoom((z) => Math.min(150, z + 10))}
-                      className="p-1 hover:text-slate-800 rounded"
-                      title="Aumentar zoom"
+                      disabled={evidenceTextSize === "lg"}
+                      onClick={() =>
+                        setEvidenceTextSize((s) => (s === "sm" ? "md" : "lg"))
+                      }
+                      aria-label="Aumentar tamaño de texto"
+                      className="px-2 py-1 text-[11px] font-bold rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
                     >
-                      <ZoomIn className="w-3.5 h-3.5" />
+                      A+
                     </button>
                   </div>
                 </div>
 
-                {/* Rendered Document View (Captura 18 & 19) */}
-                <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
-                  <div className="flex items-center justify-between text-[11px] text-slate-600 border-b pb-2">
-                    <span className="font-bold text-slate-700 truncate max-w-[200px]">
-                      {draft.suggested_kc_name || "Material Curricular"}
+                {/* Real selector across actual extracted references */}
+                {sourceRefs.length > 1 ? (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {sourceRefs.map((refItem, rIdx) => (
+                      <button
+                        key={rIdx}
+                        type="button"
+                        aria-pressed={safeRefIndex === rIdx}
+                        onClick={() => setActiveRefIndex(rIdx)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                          safeRefIndex === rIdx
+                            ? "bg-[#0A635F] text-white border-[#0A635F]"
+                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                        }`}
+                      >
+                        Cita {rIdx + 1} de {sourceRefs.length} ·{" "}
+                        {refItem.type === "slide"
+                          ? `Diap. ${refItem.index}`
+                          : `Pág. ${refItem.index}`}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  sourceRefs.length === 1 && (
+                    <p className="text-[11px] font-medium text-slate-500">
+                      1 cita documental vinculada a este reactivo
+                    </p>
+                  )
+                )}
+
+                {/* Editorial Pull-Quote Card (no amber alert styling) */}
+                <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-3">
+                  <div className="flex items-center justify-between text-[11px] text-slate-600 border-b border-slate-100 pb-2.5">
+                    <span className="font-semibold text-slate-700">
+                      Extracto del material fuente
                     </span>
-                    <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-800 border-amber-300">
-                      Evidencia Documental
-                    </Badge>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200">
+                      Evidencia documental
+                    </span>
                   </div>
 
-                  {/* Document Page Simulation with Highlighted Excerpt */}
-                  <div
-                    style={{ transform: `scale(${docZoom / 100})`, transformOrigin: "top left" }}
-                    className="p-3 bg-amber-50/20 rounded-xl border border-amber-200/50 space-y-2 text-xs transition-transform"
-                  >
-                    <p className="text-[11px] text-slate-600 italic">
-                      Fragmento curricular extraído por el pipeline de generación:
+                  {activeSourceRef?.snippet ? (
+                    <blockquote
+                      className={`p-4 bg-slate-50/90 border border-slate-200/80 border-l-[3px] border-l-[#0D9488] text-slate-800 font-serif italic rounded-r-xl leading-relaxed ${evidenceTextClass}`}
+                    >
+                      &ldquo;{activeSourceRef.snippet}&rdquo;
+                    </blockquote>
+                  ) : (
+                    <p className="text-slate-500 italic text-xs py-2">
+                      No se registraron citas textuales para este reactivo.
                     </p>
+                  )}
 
-                    {sourceRef?.snippet ? (
-                      <blockquote className="p-3 bg-amber-100/70 border-l-4 border-amber-500 text-amber-950 font-serif text-xs rounded-r-lg leading-relaxed shadow-2xs">
-                        &ldquo;{sourceRef.snippet}&rdquo;
-                      </blockquote>
-                    ) : (
-                      <p className="text-slate-500 italic text-xs">
-                        No se registraron citas textuales para este reactivo.
-                      </p>
-                    )}
-
-                    <div className="pt-2 text-[10px] text-slate-600 flex items-center justify-between">
-                      <span>Fundamento: {selectedKcName}</span>
-                      <span>Índice: #{docPage}</span>
-                    </div>
+                  <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+                    <span>Tema vinculado: <strong className="text-slate-700">{selectedKcName}</strong></span>
+                    <span>Extraído de material docente</span>
                   </div>
                 </div>
               </div>
@@ -853,8 +915,12 @@ export function QuestionEditorModal({
                   disabled={isSaving || isApproving}
                   className="bg-[#0A635F] hover:bg-[#0B2D34] text-white font-semibold rounded-xl text-xs gap-1.5 shadow-xs"
                 >
-                  <CheckCircle2 className="w-4 h-4" />
-                  {isApproving ? "Publicando..." : "Aprobar y publicar en banco"}
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  {isApproving
+                    ? "Publicando..."
+                    : hasNextDraft
+                      ? "Aprobar y siguiente"
+                      : "Aprobar y publicar en banco"}
                 </Button>
               </>
             )}
