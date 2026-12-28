@@ -675,7 +675,7 @@ function TeacherCoursesWorkspace() {
         labelledBy="section-pilot-dialog-title"
         closeDisabled={savingSection}
         backdropClassName="bg-slate-950/50"
-        panelClassName="rounded-3xl max-w-lg w-full p-6 space-y-5"
+        panelClassName="rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto overscroll-contain p-6 space-y-5"
       >
         <div className="flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
@@ -806,7 +806,7 @@ function TeacherCoursesWorkspace() {
         onClose={() => setKcRelCourseId(null)}
         labelledBy="kc-rel-dialog-title"
         backdropClassName="bg-slate-950/50"
-        panelClassName="rounded-3xl max-w-xl w-full p-6 space-y-5"
+        panelClassName="rounded-3xl max-w-xl w-full max-h-[92vh] overflow-y-auto overscroll-contain p-6 space-y-5"
       >
         {(() => {
           const course = courses.find((c) => c.course_id === kcRelCourseId);

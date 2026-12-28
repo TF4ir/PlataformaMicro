@@ -11,6 +11,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import {
+  MAX_EFFECTIVE_INSTRUCTIONS_CHARS,
+  composeTeacherGenerationInstructions,
+} from "../lib/document-upload.ts";
+import {
   TEACHER_WORKFLOW_STEPS,
   buildTeacherFlowHref,
   formatCitationMeta,
@@ -294,5 +298,72 @@ describe("Phase A & B: Motion system & UI contracts", () => {
     assert.match(modal, /nexo-progress-shimmer/);
     assert.match(modal, /Reintentar carga/);
     assert.doesNotMatch(modal, /role="tablist"/);
+  });
+
+  test("15. AccessibleModal usa Portal sin franja blanca y todos los modales docentes contienen overflow", () => {
+    const modal = source("../components/ui/modal.tsx");
+    assert.match(modal, /createPortal/);
+    assert.match(modal, /document\.body/);
+    assert.match(modal, /!mt-0/);
+    assert.match(modal, /backdrop-blur-\[2px\]/);
+
+    const activities = source("../app/teacher/activities/page.tsx");
+    assert.match(activities, /max-h-\[90vh\] flex flex-col overflow-hidden/);
+
+    const courses = source("../app/teacher/courses/page.tsx");
+    assert.match(courses, /max-w-lg w-full max-h-\[92vh\] overflow-y-auto overscroll-contain/);
+    assert.match(courses, /max-w-xl w-full max-h-\[92vh\] overflow-y-auto overscroll-contain/);
+
+    const reject = source("../app/teacher/questions/components/RejectReasonDialog.tsx");
+    assert.match(reject, /max-h-\[92vh\] overflow-y-auto overscroll-contain/);
+  });
+
+  test("16. composeTeacherGenerationInstructions y controles pedagógicos adaptables en GenerateQuestionsModal", () => {
+    const empty = composeTeacherGenerationInstructions({
+      bloomLevel: "mixed",
+      questionFormat: "single_choice",
+      optionCount: 4,
+      focusAreas: [],
+      scopeHint: "   ",
+      customInstructions: "",
+    });
+    assert.equal(empty, undefined);
+
+    const combined = composeTeacherGenerationInstructions({
+      bloomLevel: "apply",
+      questionFormat: "mixed",
+      optionCount: 5,
+      focusAreas: ["practical_cases", "common_misconceptions"],
+      scopeHint: "Págs. 4–8",
+      customInstructions: "Usar contexto cotidiano de 5.° de secundaria.",
+    });
+    assert.ok(combined);
+    assert.match(combined, /Nivel Bloom: aplicar/);
+    assert.match(combined, /combinar opción múltiple y verdadero\/falso/);
+    assert.match(combined, /5 alternativas en opción múltiple/);
+    assert.match(combined, /casos prácticos cotidianos/);
+    assert.match(combined, /errores conceptuales frecuentes/);
+    assert.match(combined, /Págs\. 4–8/);
+    assert.match(combined, /contexto cotidiano/);
+
+    const clipped = composeTeacherGenerationInstructions({
+      bloomLevel: "analyze",
+      questionFormat: "true_false",
+      optionCount: 3,
+      focusAreas: ["data_interpretation", "detailed_feedback"],
+      scopeHint: "Bloque final",
+      customInstructions: "x".repeat(700),
+    });
+    assert.ok(clipped);
+    assert.ok(clipped.length <= MAX_EFFECTIVE_INSTRUCTIONS_CHARS);
+
+    const modal = source("../app/teacher/questions/components/GenerateQuestionsModal.tsx");
+    assert.match(modal, /composeTeacherGenerationInstructions/);
+    assert.match(modal, /Disminuir cantidad de preguntas/);
+    assert.match(modal, /Aumentar cantidad de preguntas/);
+    assert.match(modal, /Taxonomía de Bloom/);
+    assert.match(modal, /Personalización pedagógica/);
+    assert.match(modal, /Alternativas por pregunta/);
+    assert.match(modal, /Enfoque pedagógico/);
   });
 });

@@ -870,7 +870,7 @@ function CreateActivityModal({
       labelledBy="create-activity-dialog-title"
       closeDisabled={isSubmitting}
       backdropClassName="bg-slate-950/50"
-      panelClassName="rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col"
+      panelClassName="rounded-3xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden"
     >
         {/* Modal Header */}
         <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between">
@@ -893,7 +893,7 @@ function CreateActivityModal({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto overscroll-contain p-6 space-y-6">
           {formError && (
             <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-600 flex-shrink-0" />

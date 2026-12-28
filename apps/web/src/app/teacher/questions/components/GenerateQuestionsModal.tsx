@@ -10,7 +10,11 @@ import {
   ChevronDown,
   FileText,
   Loader2,
+  Minus,
+  Plus,
   RefreshCw,
+  RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Type,
@@ -26,11 +30,16 @@ import {
   type KnowledgeComponentItem,
 } from "@/lib/api/content-generation";
 import {
+  composeTeacherGenerationInstructions,
   formatInlineGenerationError,
+  MAX_EFFECTIVE_INSTRUCTIONS_CHARS,
   MAX_SOURCE_TEXT_CHARS,
   MIN_SOURCE_TEXT_USEFUL_CHARS,
   validateInlineDocumentFile,
   validateSourceTextInput,
+  type BloomTargetOption,
+  type PedagogicalFocusId,
+  type QuestionFormatOption,
 } from "@/lib/document-upload";
 
 interface GenerateQuestionsModalProps {
@@ -94,11 +103,59 @@ const QUESTION_COUNT_OPTIONS = [
 ] as const;
 
 const DIFFICULTY_OPTIONS = [
-  { value: "", label: "Automática" },
-  { value: "0.3", label: "Básica" },
-  { value: "0.5", label: "Intermedia" },
-  { value: "0.8", label: "Avanzada" },
+  {
+    value: "",
+    label: "Automática",
+    description: "Se ajusta al nivel del material adjunto.",
+  },
+  {
+    value: "0.3",
+    label: "Básica",
+    description: "Familiaridad conceptual y recuerdo directo (0.30).",
+  },
+  {
+    value: "0.5",
+    label: "Intermedia",
+    description: "Comprensión y aplicación guiada (0.50).",
+  },
+  {
+    value: "0.8",
+    label: "Avanzada",
+    description: "Análisis profundo y resolución de problemas (0.80).",
+  },
 ] as const;
+
+const BLOOM_OPTIONS: Array<{ value: BloomTargetOption; label: string }> = [
+  { value: "mixed", label: "Mixto" },
+  { value: "remember", label: "Recordar" },
+  { value: "understand", label: "Comprender" },
+  { value: "apply", label: "Aplicar" },
+  { value: "analyze", label: "Analizar" },
+  { value: "evaluate", label: "Evaluar" },
+];
+
+const QUESTION_FORMAT_OPTIONS: Array<{
+  value: QuestionFormatOption;
+  label: string;
+}> = [
+  { value: "single_choice", label: "Opción múltiple" },
+  { value: "true_false", label: "Verdadero / Falso" },
+  { value: "mixed", label: "Mixto" },
+];
+
+const OPTION_COUNT_OPTIONS: Array<{ value: 3 | 4 | 5; label: string }> = [
+  { value: 3, label: "3" },
+  { value: 4, label: "4 (Est.)" },
+  { value: 5, label: "5" },
+];
+
+const FOCUS_AREA_OPTIONS: Array<{ id: PedagogicalFocusId; label: string }> = [
+  { id: "practical_cases", label: "Casos prácticos" },
+  { id: "common_misconceptions", label: "Errores frecuentes" },
+  { id: "data_interpretation", label: "Interpretación de datos" },
+  { id: "key_concepts", label: "Conceptos clave" },
+  { id: "detailed_feedback", label: "Explicación detallada" },
+];
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024 * 1024) {
@@ -142,6 +199,12 @@ export function GenerateQuestionsModal({
   const [sourceText, setSourceText] = useState<string>("");
   const [questionCount, setQuestionCount] = useState<number>(5);
   const [difficultyOption, setDifficultyOption] = useState<string>("");
+  const [bloomLevel, setBloomLevel] = useState<BloomTargetOption>("mixed");
+  const [questionFormat, setQuestionFormat] =
+    useState<QuestionFormatOption>("single_choice");
+  const [optionCount, setOptionCount] = useState<3 | 4 | 5>(4);
+  const [focusAreas, setFocusAreas] = useState<PedagogicalFocusId[]>([]);
+  const [scopeHint, setScopeHint] = useState<string>("");
   const [instructions, setInstructions] = useState<string>("");
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -322,6 +385,40 @@ export function GenerateQuestionsModal({
   const usefulTextCount = sourceText.trim().replace(/\s+/g, "").length;
   const textValidation = validateSourceTextInput(sourceText);
   const parsedDifficulty = difficultyOption ? Number(difficultyOption) : undefined;
+  const activeDifficultyMeta =
+    DIFFICULTY_OPTIONS.find((opt) => opt.value === difficultyOption) ||
+    DIFFICULTY_OPTIONS[0];
+  const composedInstructions = composeTeacherGenerationInstructions({
+    bloomLevel,
+    questionFormat,
+    optionCount,
+    focusAreas,
+    scopeHint,
+    customInstructions: instructions,
+  });
+  const activeCustomizationCount =
+    (bloomLevel !== "mixed" ? 1 : 0) +
+    (questionFormat !== "single_choice" ? 1 : 0) +
+    (questionFormat !== "true_false" && optionCount !== 4 ? 1 : 0) +
+    focusAreas.length +
+    (scopeHint.trim() ? 1 : 0) +
+    (instructions.trim() ? 1 : 0);
+
+  const toggleFocusArea = (id: PedagogicalFocusId) => {
+    setFocusAreas((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const resetPedagogicalSettings = () => {
+    setBloomLevel("mixed");
+    setQuestionFormat("single_choice");
+    setOptionCount(4);
+    setFocusAreas([]);
+    setScopeHint("");
+    setInstructions("");
+  };
+
   const fileExtBadge = selectedFile?.name.toLowerCase().endsWith(".pptx")
     ? "PPTX"
     : "PDF";
@@ -407,7 +504,7 @@ export function GenerateQuestionsModal({
               courseId: targetCourseId || undefined,
               questionCount,
               difficulty: parsedDifficulty,
-              instructions: instructions.trim() || undefined,
+              instructions: composedInstructions,
             })
           : await contentGenerationApi.generateQuestionsFromText({
               knowledge_component_id: selectedKcId,
@@ -415,7 +512,7 @@ export function GenerateQuestionsModal({
               source_text: sourceText.trim(),
               question_count: questionCount,
               difficulty: parsedDifficulty,
-              instructions: instructions.trim() || undefined,
+              instructions: composedInstructions,
             });
 
       setProgressComplete(true);
@@ -423,7 +520,7 @@ export function GenerateQuestionsModal({
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       setSourceText("");
-      setInstructions("");
+      resetPedagogicalSettings();
       onClose();
     } catch (err: unknown) {
       const code =
@@ -832,76 +929,148 @@ export function GenerateQuestionsModal({
             </div>
           )}
 
-          {/* Tactile Pill Controls: Question Count + Difficulty */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Tactile Controls: Question Count (1-10) + Difficulty + Bloom */}
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p
+                    id={`${uid}-count-label`}
+                    className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                  >
+                    Cantidad de reactivos
+                  </p>
+                  <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      disabled={isSubmitting || questionCount <= 1}
+                      onClick={() =>
+                        setQuestionCount((prev) => Math.max(1, prev - 1))
+                      }
+                      aria-label="Disminuir cantidad de preguntas"
+                      className="inline-flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                    >
+                      <Minus className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                    <span className="min-w-[28px] text-center text-xs font-extrabold text-[#0B2D34] tabular-nums">
+                      {questionCount}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isSubmitting || questionCount >= 10}
+                      onClick={() =>
+                        setQuestionCount((prev) => Math.min(10, prev + 1))
+                      }
+                      aria-label="Aumentar cantidad de preguntas"
+                      className="inline-flex h-7 w-7 items-center justify-center text-slate-600 hover:bg-slate-100 disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]"
+                    >
+                      <Plus className="w-3 h-3" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+                <div
+                  role="group"
+                  aria-labelledby={`${uid}-count-label`}
+                  className="grid grid-cols-4 gap-1.5"
+                >
+                  {QUESTION_COUNT_OPTIONS.map((opt) => {
+                    const isActive = questionCount === opt.value;
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        aria-pressed={isActive}
+                        disabled={isSubmitting}
+                        onClick={() => setQuestionCount(opt.value)}
+                        className={`min-h-[40px] rounded-xl border px-2 py-1.5 text-xs font-bold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation flex flex-col items-center justify-center leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                          isActive
+                            ? "bg-[#0A635F] border-[#0A635F] text-white shadow-xs"
+                            : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
+                        }`}
+                      >
+                        <span>{opt.label}</span>
+                        {"tag" in opt && (
+                          <span
+                            className={`text-[9px] font-semibold ${
+                              isActive ? "text-teal-100" : "text-teal-700"
+                            }`}
+                          >
+                            {opt.tag}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Elige cualquier cantidad del 1 al 10 con los botones rápidos o el contador.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <p
+                  id={`${uid}-diff-label`}
+                  className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                >
+                  Dificultad sugerida
+                </p>
+                <div
+                  role="group"
+                  aria-labelledby={`${uid}-diff-label`}
+                  className="grid grid-cols-2 gap-1.5"
+                >
+                  {DIFFICULTY_OPTIONS.map((opt) => {
+                    const isActive = difficultyOption === opt.value;
+                    return (
+                      <button
+                        key={opt.value || "auto"}
+                        type="button"
+                        aria-pressed={isActive}
+                        disabled={isSubmitting}
+                        onClick={() => setDifficultyOption(opt.value)}
+                        className={`min-h-[38px] rounded-xl border px-2.5 text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                          isActive
+                            ? "bg-[#0B2D34] border-[#0B2D34] text-white shadow-2xs"
+                            : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  {activeDifficultyMeta.description}
+                </p>
+              </div>
+            </div>
+
+            {/* Cognitive level (Bloom Taxonomy) */}
             <div className="space-y-2">
               <p
-                id={`${uid}-count-label`}
+                id={`${uid}-bloom-label`}
                 className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
               >
-                Cantidad de reactivos
+                Nivel cognitivo (Taxonomía de Bloom)
               </p>
               <div
                 role="group"
-                aria-labelledby={`${uid}-count-label`}
-                className="grid grid-cols-4 gap-1.5"
+                aria-labelledby={`${uid}-bloom-label`}
+                className="flex flex-wrap gap-1.5"
               >
-                {QUESTION_COUNT_OPTIONS.map((opt) => {
-                  const isActive = questionCount === opt.value;
+                {BLOOM_OPTIONS.map((opt) => {
+                  const isActive = bloomLevel === opt.value;
                   return (
                     <button
                       key={opt.value}
                       type="button"
                       aria-pressed={isActive}
                       disabled={isSubmitting}
-                      onClick={() => setQuestionCount(opt.value)}
-                      className={`min-h-[40px] rounded-xl border px-2 py-1.5 text-xs font-bold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation flex flex-col items-center justify-center leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                      onClick={() => setBloomLevel(opt.value)}
+                      className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
                         isActive
-                          ? "bg-[#0A635F] border-[#0A635F] text-white shadow-xs"
-                          : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
-                      }`}
-                    >
-                      <span>{opt.label}</span>
-                      {"tag" in opt && (
-                        <span
-                          className={`text-[9px] font-semibold ${
-                            isActive ? "text-teal-100" : "text-teal-700"
-                          }`}
-                        >
-                          {opt.tag}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <p
-                id={`${uid}-diff-label`}
-                className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
-              >
-                Dificultad sugerida
-              </p>
-              <div
-                role="group"
-                aria-labelledby={`${uid}-diff-label`}
-                className="grid grid-cols-2 gap-1.5"
-              >
-                {DIFFICULTY_OPTIONS.map((opt) => {
-                  const isActive = difficultyOption === opt.value;
-                  return (
-                    <button
-                      key={opt.value || "auto"}
-                      type="button"
-                      aria-pressed={isActive}
-                      disabled={isSubmitting}
-                      onClick={() => setDifficultyOption(opt.value)}
-                      className={`min-h-[38px] rounded-xl border px-2.5 text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
-                        isActive
-                          ? "bg-[#0B2D34] border-[#0B2D34] text-white shadow-2xs"
-                          : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
+                          ? "bg-teal-50 border-[#0D9488] text-[#0B2D34] shadow-2xs"
+                          : "bg-white border-slate-200 text-slate-600 hover:border-teal-300 hover:text-slate-900"
                       }`}
                     >
                       {opt.label}
@@ -912,32 +1081,215 @@ export function GenerateQuestionsModal({
             </div>
           </div>
 
-          {/* Collapsible Optional Pedagogical Instructions */}
-          <details className="group rounded-2xl border border-slate-200/80 bg-slate-50/60 px-4 py-2.5">
-            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 select-none py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded">
-              <span>Indicaciones pedagógicas (opcional)</span>
+          {/* Collapsible Rich Pedagogical Customization */}
+          <details className="group rounded-2xl border border-slate-200/90 bg-slate-50/70 px-4 py-3">
+            <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-bold text-slate-800 select-none py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded">
+              <span className="flex flex-wrap items-center gap-2 min-w-0">
+                <SlidersHorizontal
+                  className="w-3.5 h-3.5 text-[#0D9488] shrink-0"
+                  aria-hidden="true"
+                />
+                <span>Personalización pedagógica</span>
+                {activeCustomizationCount > 0 ? (
+                  <span className="inline-flex items-center rounded-full bg-teal-100 text-[#0B2D34] px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                    {activeCustomizationCount}{" "}
+                    {activeCustomizationCount === 1
+                      ? "ajuste activo"
+                      : "ajustes activos"}
+                  </span>
+                ) : (
+                  <span className="text-[11px] font-normal text-slate-500">
+                    (formato, alternativas, enfoque y alcance)
+                  </span>
+                )}
+              </span>
               <ChevronDown
-                className="w-4 h-4 text-slate-500 nexo-chevron group-open:rotate-180"
+                className="w-4 h-4 text-slate-500 nexo-chevron group-open:rotate-180 shrink-0"
                 aria-hidden="true"
               />
             </summary>
-            <div className="pt-2.5 space-y-1.5">
-              <label
-                className="text-[11px] font-semibold text-slate-600"
-                htmlFor={`${uid}-instructions`}
-              >
-                Enfoque o criterios adicionales para la redacción
-              </label>
-              <textarea
-                id={`${uid}-instructions`}
-                value={instructions}
-                disabled={isSubmitting}
-                rows={2}
-                maxLength={1000}
-                onChange={(e) => setInstructions(e.target.value)}
-                placeholder="Ej.: Prioriza interpretación de resultados y errores conceptuales frecuentes..."
-                className="w-full p-2.5 text-xs bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 resize-none"
-              />
+
+            <div className="pt-3.5 mt-3 border-t border-slate-200/80 space-y-4">
+              {activeCustomizationCount > 0 && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    disabled={isSubmitting}
+                    onClick={resetPedagogicalSettings}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:text-[#0B2D34] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded"
+                  >
+                    <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                    Restablecer
+                  </button>
+                </div>
+              )}
+
+              {/* Question Format + Option Count */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1.5">
+                  <p
+                    id={`${uid}-format-label`}
+                    className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                  >
+                    Tipo de pregunta
+                  </p>
+                  <div
+                    role="group"
+                    aria-labelledby={`${uid}-format-label`}
+                    className="grid grid-cols-3 gap-1.5"
+                  >
+                    {QUESTION_FORMAT_OPTIONS.map((opt) => {
+                      const isActive = questionFormat === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={isActive}
+                          disabled={isSubmitting}
+                          onClick={() => setQuestionFormat(opt.value)}
+                          className={`min-h-[36px] rounded-xl border px-1.5 text-[11px] font-semibold leading-tight transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                            isActive
+                              ? "bg-[#0A635F] border-[#0A635F] text-white"
+                              : "bg-white border-slate-200 text-slate-700 hover:border-teal-300"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {questionFormat !== "true_false" && (
+                  <div className="space-y-1.5">
+                    <p
+                      id={`${uid}-options-label`}
+                      className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                    >
+                      Alternativas por pregunta
+                    </p>
+                    <div
+                      role="group"
+                      aria-labelledby={`${uid}-options-label`}
+                      className="grid grid-cols-3 gap-1.5"
+                    >
+                      {OPTION_COUNT_OPTIONS.map((opt) => {
+                        const isActive = optionCount === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            aria-pressed={isActive}
+                            disabled={isSubmitting}
+                            onClick={() => setOptionCount(opt.value)}
+                            className={`min-h-[36px] rounded-xl border px-2 text-[11px] font-semibold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                              isActive
+                                ? "bg-[#0B2D34] border-[#0B2D34] text-white"
+                                : "bg-white border-slate-200 text-slate-700 hover:border-teal-300"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Pedagogical Focus Chips */}
+              <div className="space-y-1.5">
+                <p
+                  id={`${uid}-focus-label`}
+                  className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                >
+                  Enfoque pedagógico
+                </p>
+                <div
+                  role="group"
+                  aria-labelledby={`${uid}-focus-label`}
+                  className="flex flex-wrap gap-1.5"
+                >
+                  {FOCUS_AREA_OPTIONS.map((opt) => {
+                    const isActive = focusAreas.includes(opt.id);
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        disabled={isSubmitting}
+                        onClick={() => toggleFocusArea(opt.id)}
+                        className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold inline-flex items-center gap-1 transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] ${
+                          isActive
+                            ? "bg-[#0A635F] border-[#0A635F] text-white"
+                            : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
+                        }`}
+                      >
+                        {isActive && (
+                          <Check className="w-3 h-3 stroke-[3]" aria-hidden="true" />
+                        )}
+                        <span>{opt.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Scope Hint */}
+              <div className="space-y-1">
+                <label
+                  className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                  htmlFor={`${uid}-scope`}
+                >
+                  Páginas o sección específica (opcional)
+                </label>
+                <input
+                  id={`${uid}-scope`}
+                  type="text"
+                  value={scopeHint}
+                  disabled={isSubmitting}
+                  maxLength={120}
+                  onChange={(e) => setScopeHint(e.target.value)}
+                  placeholder="Ej.: Págs. 3–7 o sección de ejercicios aplicados"
+                  className="w-full h-9 px-3 text-xs bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600"
+                />
+              </div>
+
+              {/* Custom Teacher Instructions */}
+              <div className="space-y-1">
+                <label
+                  className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                  htmlFor={`${uid}-instructions`}
+                >
+                  Indicaciones adicionales del docente (opcional)
+                </label>
+                <textarea
+                  id={`${uid}-instructions`}
+                  value={instructions}
+                  disabled={isSubmitting}
+                  rows={2}
+                  maxLength={MAX_EFFECTIVE_INSTRUCTIONS_CHARS}
+                  onChange={(e) => setInstructions(e.target.value)}
+                  placeholder="Ej.: Evita preguntas memorísticas y usa situaciones cercanas a 5.° de secundaria..."
+                  className="w-full p-2.5 text-xs bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 resize-none"
+                />
+              </div>
+
+              {/* Live preview of composed prompt directive */}
+              {composedInstructions && (
+                <div className="rounded-xl border border-teal-200/80 bg-white px-3 py-2 space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase tracking-wider text-teal-800">
+                    <span>Directiva enviada a la IA</span>
+                    <span className="tabular-nums text-slate-600">
+                      {composedInstructions.length} /{" "}
+                      {MAX_EFFECTIVE_INSTRUCTIONS_CHARS}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    {composedInstructions}
+                  </p>
+                </div>
+              )}
             </div>
           </details>
 
