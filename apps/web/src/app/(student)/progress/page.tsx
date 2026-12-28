@@ -260,16 +260,18 @@ export default function StudentProgressPage() {
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Actualizar
           </Button>
-          <Button asChild
-            variant="outline"
-            size="sm"
-            className="rounded-xl text-xs gap-1.5 border-teal-200 text-teal-800 hover:bg-teal-50 min-h-[40px]"
-          >
-            <Link href="/recommendations">
-              <Sparkles className="w-3.5 h-3.5 text-teal-600" />
-              Mis repasos
-            </Link>
-          </Button>
+          {!isControlGroup && (
+            <Button asChild
+              variant="outline"
+              size="sm"
+              className="rounded-xl text-xs gap-1.5 border-teal-200 text-teal-800 hover:bg-teal-50 min-h-[40px]"
+            >
+              <Link href="/recommendations">
+                <Sparkles className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
+                Mis repasos
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -297,11 +299,11 @@ export default function StudentProgressPage() {
           <p className="text-xs font-medium text-slate-500">
             Evaluaciones completadas
           </p>
-          <p className="text-2xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
             {completedActivitiesText}
           </p>
           <p className="text-[11px] font-medium text-emerald-700 flex items-center gap-1">
-            <CheckCircle className="w-3 h-3" />
+            <CheckCircle className="w-3 h-3" aria-hidden="true" />
             Observado
           </p>
         </Card>
@@ -310,10 +312,10 @@ export default function StudentProgressPage() {
           <p className="text-xs font-medium text-slate-500">
             Precisión observada
           </p>
-          <p className="text-2xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
             {accuracyMetric.display}
           </p>
-          <p className="text-[11px] text-slate-600">
+          <p className="text-[11px] text-slate-600 tabular-nums">
             {accuracyMetric.isObserved
               ? `${analytics?.total_answers ?? 0} respuestas`
               : "Sin respuestas aún"}
@@ -324,7 +326,7 @@ export default function StudentProgressPage() {
           <p className="text-xs font-medium text-slate-500">
             Temas consolidados
           </p>
-          <p className="text-2xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
             {conceptsAreObserved ? (
               <>
                 {consolidatedText}
@@ -338,7 +340,7 @@ export default function StudentProgressPage() {
               </span>
             )}
           </p>
-          <p className="text-[11px] text-teal-700">
+          <p className="text-[11px] text-teal-700 tabular-nums">
             Meta ≥ {MASTERY_THRESHOLDS.consolidated}%
           </p>
         </Card>
@@ -347,11 +349,11 @@ export default function StudentProgressPage() {
           <p className="text-xs font-medium text-slate-500">
             Tiempo semanal
           </p>
-          <p className="text-2xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
             {weeklyMinutesText}
           </p>
           <p className="text-[11px] text-slate-600 flex items-center gap-1">
-            <Clock className="w-3 h-3 text-teal-600" />
+            <Clock className="w-3 h-3 text-teal-600" aria-hidden="true" />
             Últimos 7 días
           </p>
         </Card>
@@ -514,7 +516,7 @@ export default function StudentProgressPage() {
                         <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
                           Tu rendimiento observado
                         </h4>
-                        <span className="text-sm font-bold text-slate-900">
+                        <span className="text-sm font-bold text-slate-900 tabular-nums">
                           {kc.observed.accuracyPercentage !== null
                             ? `${kc.observed.accuracyPercentage}%`
                             : "Sin evidencia"}
@@ -580,14 +582,23 @@ export default function StudentProgressPage() {
                         </p>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
-                          <span className="inline-flex items-center gap-1">
-                            <CalendarClock className="w-3 h-3 text-teal-700" />
+                          <span className="inline-flex items-center gap-1 tabular-nums">
+                            <CalendarClock className="w-3 h-3 text-teal-700" aria-hidden="true" />
                             {estimatedAtFormatted || "Pendiente de evaluación"}
                           </span>
-                          {kc.predictive.modelVersion && (
-                            <span className="font-mono text-[10px] text-slate-500">
-                              {kc.predictive.modelVersion}
-                            </span>
+                          {(bandInfo.band === "suggested_reinforcement" ||
+                            bandInfo.band === "ideal_review") && (
+                            <Button
+                              asChild
+                              variant="outline"
+                              size="sm"
+                              className="h-8 rounded-lg text-[11px] font-semibold border-teal-300 bg-white text-teal-900 hover:bg-teal-50 gap-1"
+                            >
+                              <Link href="/recommendations">
+                                Repasar tema
+                                <ChevronRight className="w-3 h-3" aria-hidden="true" />
+                              </Link>
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -610,74 +621,125 @@ export default function StudentProgressPage() {
 
         {activityHistory.length === 0 ? (
           <div className="py-5 text-center space-y-2">
-            <BookOpen className="w-7 h-7 text-slate-300 mx-auto" />
+            <BookOpen className="w-7 h-7 text-slate-500 mx-auto" aria-hidden="true" />
             <p className="text-xs text-slate-500">
               Aún no has completado evaluaciones en tus cursos.
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 text-slate-600 uppercase font-bold tracking-wider text-[10px]">
-                  <th className="py-2.5 px-3 font-semibold">Cuestionario</th>
-                  <th className="py-2.5 px-3 font-semibold">Curso</th>
-                  <th className="py-2.5 px-3 font-semibold">Fecha</th>
-                  <th className="py-2.5 px-3 font-semibold">Puntaje</th>
-                  <th className="py-2.5 px-3 text-right font-semibold">
-                    Acciones
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {activityHistory.map((item) => {
-                  const formattedDate =
-                    formatStudentDateTime(item.completed_at) || "—";
-                  return (
-                    <tr
-                      key={item.attempt_id}
-                      className="hover:bg-slate-50/60 transition-colors"
-                    >
-                      <td className="py-3 px-3 font-semibold text-slate-900">
-                        {item.activity_title}
-                      </td>
-                      <td className="py-3 px-3 text-slate-500">
-                        {item.course_name}
-                      </td>
-                      <td className="py-3 px-3 text-slate-500">
-                        {formattedDate}
-                      </td>
-                      <td className="py-3 px-3">
-                        <span className="font-bold text-slate-900">
-                          {Math.round(item.score * 10) / 10}%
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        {item.activity_id && item.attempt_id ? (
-                          <Button asChild
-                            variant="ghost"
-                            size="sm"
-                            className="text-xs text-teal-700 hover:text-teal-900 min-h-[34px]"
-                          >
-                            <Link
-                              href={buildQuizResultsUrl(
-                              item.activity_id,
-                              item.attempt_id
-                              )}
+          <>
+            {/* Mobile Stacked Cards (no horizontal scroll) */}
+            <div className="space-y-2.5 md:hidden">
+              {activityHistory.map((item) => {
+                const formattedDate =
+                  formatStudentDateTime(item.completed_at) || "—";
+                return (
+                  <div
+                    key={item.attempt_id}
+                    className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 leading-snug">
+                          {item.activity_title}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {item.course_name} ·{" "}
+                          <span className="tabular-nums">{formattedDate}</span>
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-xs font-extrabold text-slate-900 tabular-nums shrink-0">
+                        {Math.round(item.score * 10) / 10}%
+                      </span>
+                    </div>
+
+                    {item.activity_id && item.attempt_id && (
+                      <Button
+                        asChild
+                        variant="outline"
+                        size="sm"
+                        className="w-full rounded-xl text-xs font-semibold border-teal-200 bg-white text-teal-800 hover:bg-teal-50 min-h-[40px]"
+                      >
+                        <Link
+                          href={buildQuizResultsUrl(
+                            item.activity_id,
+                            item.attempt_id
+                          )}
+                        >
+                          Revisar resultados
+                          <ChevronRight className="w-3.5 h-3.5 ml-1" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Clean Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-100 text-slate-600 uppercase font-bold tracking-wider text-[10px]">
+                    <th className="py-2.5 px-3 font-semibold">Cuestionario</th>
+                    <th className="py-2.5 px-3 font-semibold">Curso</th>
+                    <th className="py-2.5 px-3 font-semibold">Fecha</th>
+                    <th className="py-2.5 px-3 font-semibold">Puntaje</th>
+                    <th className="py-2.5 px-3 text-right font-semibold">
+                      Acciones
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {activityHistory.map((item) => {
+                    const formattedDate =
+                      formatStudentDateTime(item.completed_at) || "—";
+                    return (
+                      <tr
+                        key={item.attempt_id}
+                        className="hover:bg-slate-50/60 transition-colors"
+                      >
+                        <td className="py-3 px-3 font-semibold text-slate-900">
+                          {item.activity_title}
+                        </td>
+                        <td className="py-3 px-3 text-slate-500">
+                          {item.course_name}
+                        </td>
+                        <td className="py-3 px-3 text-slate-500 tabular-nums">
+                          {formattedDate}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="font-bold text-slate-900 tabular-nums">
+                            {Math.round(item.score * 10) / 10}%
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right">
+                          {item.activity_id && item.attempt_id ? (
+                            <Button asChild
+                              variant="ghost"
+                              size="sm"
+                              className="text-xs text-teal-700 hover:text-teal-900 min-h-[34px]"
                             >
-                              Revisar
-                            </Link>
-                          </Button>
-                        ) : (
-                          <span className="text-[11px] text-slate-600">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                              <Link
+                                href={buildQuizResultsUrl(
+                                item.activity_id,
+                                item.attempt_id
+                                )}
+                              >
+                                Revisar
+                              </Link>
+                            </Button>
+                          ) : (
+                            <span className="text-[11px] text-slate-600">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
     </div>

@@ -162,10 +162,10 @@ export function RecommendationCard({
   return (
     <Card
       className={cn(
-        "rounded-2xl border p-5 shadow-2xs flex flex-col justify-between gap-4 transition-all",
+        "rounded-2xl border p-5 shadow-2xs flex flex-col justify-between gap-4",
         statusInfo.isActive
-          ? "border-slate-200/90 bg-white hover:border-teal-300"
-          : "border-slate-200/70 bg-slate-50/70"
+          ? "nexo-interactive-card border-slate-200/90 bg-white hover:border-teal-300 hover:shadow-xs"
+          : "border-slate-200/70 bg-slate-50/70 transition-colors duration-150"
       )}
     >
       <div className="space-y-2.5">

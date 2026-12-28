@@ -63,7 +63,7 @@ function SecondaryQueueList({
         </span>
         <Link
           href="/recommendations"
-          className="text-xs font-semibold text-teal-700 hover:text-teal-900 inline-flex items-center gap-1"
+          className="text-xs font-semibold text-teal-700 hover:text-teal-900 inline-flex items-center gap-1 tabular-nums"
         >
           Ver todo mi plan ({totalActiveCount}) →
         </Link>
@@ -80,7 +80,7 @@ function SecondaryQueueList({
         return (
           <div
             key={rec.id}
-            className="px-4 py-3 flex items-center justify-between gap-3"
+            className="px-4 py-3 flex items-center justify-between gap-3 transition-colors duration-150 hover:bg-slate-50/70"
           >
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-900 truncate">
@@ -102,7 +102,7 @@ function SecondaryQueueList({
               variant="outline"
               disabled={Boolean(startingRecommendationId)}
               onClick={() => onStartRecommendation(rec.id)}
-              className="rounded-xl text-xs font-semibold border-slate-200 text-slate-700 hover:text-teal-800 hover:border-teal-300 min-h-[36px] shrink-0"
+              className="rounded-xl text-xs font-semibold border-slate-200 text-slate-700 hover:text-teal-800 hover:border-teal-300 min-h-[38px] active:scale-[0.98] touch-manipulation shrink-0"
             >
               {isStarting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />

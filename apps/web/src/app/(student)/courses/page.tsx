@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -8,11 +8,14 @@ import {
   Award,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
+  ClipboardList,
   Clock,
   Info,
   Loader2,
   RefreshCw,
+  Search,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,17 +31,28 @@ import {
   listStudentCatalogMicrocontents,
   type StudentCatalogMicrocontentItem,
 } from "@/lib/api/microcontents";
+import { useStudentReviewAnnouncements } from "@/components/student/review-announcements-provider";
 import { formatDurationMinutes } from "@/lib/student-plan";
 import {
   buildCatalogLearnUrl,
   buildCatalogQuizUrl,
   buildQuizResultsUrl,
+  filterStudentCatalogItems,
+  type CatalogActivityStatusFilter,
 } from "@/lib/student-flow";
 
+type CatalogTab = "quizzes" | "microcontents";
+
 export default function CoursesPage() {
-  const [filter, setFilter] = useState<"todos" | "en_curso" | "completados">(
-    "todos"
-  );
+  const { isControlGroup } = useStudentReviewAnnouncements();
+  const [activeCatalogTab, setActiveCatalogTab] =
+    useState<CatalogTab>("quizzes");
+  const [selectedCourseKey, setSelectedCourseKey] = useState<string>("all");
+  const [selectedKcFilter, setSelectedKcFilter] = useState<string>("all");
+  const [activityStatusFilter, setActivityStatusFilter] =
+    useState<CatalogActivityStatusFilter>("todos");
+  const [searchTerm, setSearchTerm] = useState<string>("");
+
   const [activities, setActivities] = useState<StudentActivityListItem[]>([]);
   const [loadingActivities, setLoadingActivities] = useState<boolean>(true);
   const [courses, setCourses] = useState<StudentCourseItem[]>([]);
@@ -113,19 +127,64 @@ export default function CoursesPage() {
     void loadData();
   }, [loadData]);
 
-  const filteredActivities = activities.filter((act) => {
-    if (filter === "todos") return true;
-    if (filter === "en_curso") {
-      return (
-        act.latest_attempt_status === "in_progress" ||
-        (act.can_attempt && act.attempts_count === 0)
-      );
+  // Deduplicate enrolled course pills so multi-section courses don't duplicate
+  const courseFilterOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const options: Array<{ key: string; label: string; section?: string }> = [];
+
+    for (const c of courses) {
+      const key = (c.course_name || c.course_id).trim();
+      const norm = key.toLowerCase();
+      if (!key || seen.has(norm)) continue;
+      seen.add(norm);
+      options.push({ key, label: c.course_name, section: c.section_name });
     }
-    if (filter === "completados") {
-      return act.latest_attempt_status === "completed" || act.attempts_count > 0;
+
+    if (options.length === 0) {
+      for (const act of activities) {
+        const key = (act.course_name || "").trim();
+        const norm = key.toLowerCase();
+        if (!key || seen.has(norm)) continue;
+        seen.add(norm);
+        options.push({ key, label: key });
+      }
+      for (const mc of catalogMicrocontents) {
+        const key = (mc.course_name || "").trim();
+        const norm = key.toLowerCase();
+        if (!key || seen.has(norm)) continue;
+        seen.add(norm);
+        options.push({ key, label: key });
+      }
     }
-    return true;
-  });
+
+    return options;
+  }, [courses, activities, catalogMicrocontents]);
+
+  const { filteredActivities, filteredMicrocontents, availableKcNames } =
+    useMemo(
+      () =>
+        filterStudentCatalogItems({
+          activities,
+          microcontents: catalogMicrocontents,
+          selectedCourseKey,
+          selectedKcName: selectedKcFilter,
+          activityStatusFilter,
+          searchTerm,
+        }),
+      [
+        activities,
+        catalogMicrocontents,
+        selectedCourseKey,
+        selectedKcFilter,
+        activityStatusFilter,
+        searchTerm,
+      ]
+    );
+
+  const handleSelectCourse = (courseKey: string) => {
+    setSelectedCourseKey(courseKey);
+    setSelectedKcFilter("all");
+  };
 
   return (
     <div className="space-y-6 pb-12 max-w-6xl">
@@ -133,43 +192,60 @@ export default function CoursesPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            Mis cursos y contenidos
+            Mis cursos
           </h1>
           <p className="text-slate-500 text-sm">
-            Explora lecturas y cuestionarios disponibles sin alterar tu plan adaptativo.
+            Explora lecturas y cuestionarios de tus cursos a tu ritmo.
           </p>
         </div>
 
-        <Button asChild
+        <Button
+          asChild
           variant="outline"
           size="sm"
           className="rounded-xl text-xs gap-1 min-h-[40px]"
         >
           <Link href="/dashboard">
-            Mi plan adaptativo
-            <ChevronRight className="w-3.5 h-3.5" />
+            Mi plan de estudio
+            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
           </Link>
         </Button>
       </div>
 
-      <details className="text-xs text-slate-600 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
+      <details className="group text-xs text-slate-600 rounded-xl bg-slate-50 border border-slate-200/80 px-3.5 py-2.5">
         <summary className="cursor-pointer list-none inline-flex items-center gap-1.5 font-semibold text-teal-800 hover:text-teal-950 select-none">
-          <Info className="w-3.5 h-3.5" />
-          ¿En qué se diferencia de Mis repasos?
+          <Info className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>¿Cómo funciona el catálogo?</span>
+          <ChevronDown
+            className="w-3.5 h-3.5 text-teal-700 nexo-chevron group-open:rotate-180"
+            aria-hidden="true"
+          />
         </summary>
         <p className="mt-2 text-slate-600 leading-relaxed">
-          Exploración voluntaria del catálogo escolar sin alterar tu plan. Tus repasos personalizados y en curso siguen en{" "}
-          <Link href="/recommendations" className="font-semibold text-teal-700 underline">
-            Mis repasos sugeridos
-          </Link>
-          .
+          Exploración voluntaria del catálogo escolar sin alterar tu plan.
+          {!isControlGroup && (
+            <>
+              {" "}
+              Tus repasos personalizados y en curso siguen disponibles en{" "}
+              <Link
+                href="/recommendations"
+                className="font-semibold text-teal-700 underline hover:text-teal-900"
+              >
+                Mis repasos sugeridos
+              </Link>
+              .
+            </>
+          )}
         </p>
       </details>
 
       {loadError && (
         <div className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+            <AlertCircle
+              className="w-4 h-4 text-amber-600 flex-shrink-0"
+              aria-hidden="true"
+            />
             <span>{loadError}</span>
           </div>
           <Button
@@ -177,395 +253,482 @@ export default function CoursesPage() {
             size="sm"
             variant="outline"
             onClick={() => void loadData()}
-            className="rounded-lg text-xs gap-1.5"
+            className="rounded-lg text-xs gap-1.5 bg-white"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
             Reintentar
           </Button>
         </div>
       )}
 
-      {/* Filter Tabs & Counter */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200/80">
-          <button
-            type="button"
-            onClick={() => setFilter("todos")}
-            className={cn(
-              "px-4 py-1.5 text-xs font-semibold rounded-lg transition-all min-h-[36px]",
-              filter === "todos"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            )}
-          >
-            Todos
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("en_curso")}
-            className={cn(
-              "px-4 py-1.5 text-xs font-semibold rounded-lg transition-all min-h-[36px]",
-              filter === "en_curso"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            )}
-          >
-            En curso / Pendientes
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("completados")}
-            className={cn(
-              "px-4 py-1.5 text-xs font-semibold rounded-lg transition-all min-h-[36px]",
-              filter === "completados"
-                ? "bg-white text-slate-900 shadow-xs"
-                : "text-slate-600 hover:text-slate-900"
-            )}
-          >
-            Completados
-          </button>
-        </div>
-
-        <p className="text-xs font-medium text-slate-500">
-          {filteredActivities.length}{" "}
-          {filteredActivities.length === 1
-            ? "actividad encontrada"
-            : "actividades encontradas"}
-        </p>
-      </div>
-
-      {/* Assigned Activities Section */}
-      <div className="space-y-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Cuestionarios disponibles en tus cursos
-          </h2>
-          <p className="text-xs text-slate-500">
-            Acceso directo desde catálogo (exploración del curso)
-          </p>
-        </div>
-
-        {loadingActivities ? (
-          <div className="p-8 rounded-2xl border border-slate-200/80 bg-white flex items-center justify-center gap-3 text-slate-500 text-xs">
-            <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
-            Cargando cuestionarios de tu sección...
-          </div>
-        ) : filteredActivities.length === 0 ? (
-          <Card className="p-8 rounded-3xl border-slate-200/80 text-center space-y-2 bg-slate-50/50">
-            <BookOpen className="w-8 h-8 text-slate-600 mx-auto" />
-            <h3 className="text-sm font-bold text-slate-800">
-              No hay cuestionarios en este filtro
-            </h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Tus docentes publicarán cuestionarios formativos a medida que avancen en el plan de estudios.
-            </p>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {filteredActivities.map((act) => {
-              const isCompleted = act.latest_attempt_status === "completed";
-              const isInProgress = act.latest_attempt_status === "in_progress";
-
+      {/* Unified Course Selector & Search */}
+      <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-2xs">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+            <button
+              type="button"
+              aria-pressed={selectedCourseKey === "all"}
+              onClick={() => handleSelectCourse("all")}
+              className={cn(
+                "whitespace-nowrap rounded-full px-3.5 min-h-[38px] text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                selectedCourseKey === "all"
+                  ? "bg-[#0B2D34] text-white border-[#0B2D34]"
+                  : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
+              )}
+            >
+              Todos mis cursos
+            </button>
+            {courseFilterOptions.map((c) => {
+              const isSelected =
+                selectedCourseKey.toLowerCase() === c.key.toLowerCase();
               return (
-                <Card
-                  key={act.activity_id}
-                  className="rounded-3xl border-slate-200/80 p-6 shadow-xs hover:border-teal-300 hover:shadow-sm transition-all flex flex-col justify-between space-y-5 bg-white"
+                <button
+                  key={c.key}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => handleSelectCourse(c.key)}
+                  className={cn(
+                    "whitespace-nowrap rounded-full px-3.5 min-h-[38px] text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                    isSelected
+                      ? "bg-[#0A635F] text-white border-[#0A635F]"
+                      : "bg-white text-slate-700 border-slate-200 hover:border-teal-300 hover:bg-teal-50/40"
+                  )}
                 >
-                  <div className="space-y-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] text-teal-800 bg-teal-50 border-teal-200"
-                        >
-                          {act.course_name}
-                        </Badge>
-                        <Badge
-                          variant="secondary"
-                          className="text-[10px] text-slate-600"
-                        >
-                          Exploración de curso
-                        </Badge>
-                      </div>
-
-                      {isCompleted ? (
-                        <Badge variant="success" className="text-[10px]">
-                          Completado
-                        </Badge>
-                      ) : isInProgress ? (
-                        <Badge
-                          variant="info"
-                          className="text-[10px]"
-                        >
-                          En curso
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-[10px] text-slate-600">
-                          Disponible
-                        </Badge>
+                  {c.label}
+                  {c.section ? (
+                    <span
+                      className={cn(
+                        "ml-1.5 text-[10px] font-medium",
+                        isSelected ? "text-teal-100" : "text-slate-500"
                       )}
-                    </div>
-
-                    <div>
-                      <h3 className="text-lg font-bold text-slate-900 leading-snug">
-                        {act.title}
-                      </h3>
-                      {act.description && (
-                        <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                          {act.description}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 pt-1">
-                      <div className="flex items-center gap-1">
-                        <BookOpen className="w-3.5 h-3.5 text-slate-600" />
-                        <span>
-                          Intentos: {act.attempts_count}/{act.max_attempts}
-                        </span>
-                      </div>
-                      {act.time_limit_minutes && (
-                        <div className="flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-slate-600" />
-                          <span>{act.time_limit_minutes} min</span>
-                        </div>
-                      )}
-                      {act.latest_score !== null &&
-                        act.latest_score !== undefined && (
-                          <div className="flex items-center gap-1 text-emerald-700 font-bold">
-                            <Award className="w-3.5 h-3.5" />
-                            <span>Nota: {Math.round(act.latest_score)}%</span>
-                          </div>
-                        )}
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-slate-600 font-medium">
-                      {act.section_name}
+                    >
+                      · {c.section}
                     </span>
-
-                    {isCompleted && act.latest_attempt_id && !act.can_attempt ? (
-                      <Button asChild
-                        variant="outline"
-                        size="sm"
-                        className="rounded-xl font-semibold text-xs border-teal-200 text-teal-800 hover:bg-teal-50 gap-1.5 min-h-[40px]"
-                      >
-                        <Link
-                          href={buildQuizResultsUrl(
-                          act.activity_id,
-                          act.latest_attempt_id
-                          )}
-                        >
-                          Ver resultados
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </Link>
-                      </Button>
-                    ) : act.can_attempt || isInProgress ? (
-                      <div className="flex items-center gap-2">
-                        {isCompleted && act.latest_attempt_id && (
-                          <Button asChild
-                            variant="ghost"
-                            size="sm"
-                            className="rounded-xl text-xs text-teal-800 min-h-[40px]"
-                          >
-                            <Link
-                              href={buildQuizResultsUrl(
-                              act.activity_id,
-                              act.latest_attempt_id
-                              )}
-                            >
-                              Ver último
-                            </Link>
-                          </Button>
-                        )}
-                        <Button asChild
-                          size="sm"
-                          variant="outline"
-                          className="border-teal-300 text-teal-900 hover:bg-teal-50 bg-white font-semibold rounded-xl text-xs gap-1.5 min-h-[40px]"
-                        >
-                          <Link href={buildCatalogQuizUrl(act.activity_id)}>
-                            {isInProgress
-                              ? "Continuar intento"
-                              : act.attempts_count > 0
-                              ? "Practicar de nuevo"
-                              : "Iniciar cuestionario"}
-                            <ArrowRight className="w-3.5 h-3.5" />
-                          </Link>
-                        </Button>
-                      </div>
-                    ) : (
-                      <span className="text-xs text-slate-600 font-medium">
-                        Intentos agotados
-                      </span>
-                    )}
-                  </div>
-                </Card>
+                  ) : null}
+                </button>
               );
             })}
           </div>
-        )}
-      </div>
 
-      {/* Microcontents Catalog Section */}
-      <div className="space-y-4 pt-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Microlecciones del catálogo
-          </h2>
-          <p className="text-xs text-slate-500">
-            Materiales de lectura organizados por curso y tema para explorar a tu ritmo
-          </p>
+          <div className="relative w-full md:w-72 shrink-0">
+            <Search
+              className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              aria-label="Buscar por título o tema en mis cursos"
+              placeholder="Buscar por título o tema…"
+              className="w-full h-10 pl-9 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-600 text-slate-800"
+            />
+          </div>
         </div>
 
-        {loadingCatalogMicros ? (
-          <div className="p-8 rounded-2xl border border-slate-200/80 bg-white flex items-center justify-center gap-3 text-slate-500 text-xs">
-            <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
-            Cargando contenidos publicados...
-          </div>
-        ) : catalogMicrocontents.length === 0 ? (
-          <Card className="p-8 rounded-3xl border-slate-200/80 text-center space-y-2 bg-slate-50/50">
-            <BookOpen className="w-8 h-8 text-slate-600 mx-auto" />
-            <h3 className="text-sm font-bold text-slate-800">
-              No hay microlecciones publicadas en catálogo aún
-            </h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Cuando tus docentes publiquen contenidos de lectura aparecerán aquí para exploración libre.
-            </p>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {catalogMicrocontents.map((mc) => (
-              <Card
-                key={mc.id}
-                className="rounded-3xl border-slate-200/80 p-5 shadow-xs hover:border-teal-300 hover:shadow-sm transition-all flex flex-col justify-between space-y-4 bg-white"
+        {/* Segmented Content Switch + Contextual Filter */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+          <div className="grid grid-cols-2 sm:inline-flex gap-1 rounded-xl bg-slate-100 p-1 border border-slate-200/80">
+            <button
+              type="button"
+              aria-pressed={activeCatalogTab === "quizzes"}
+              onClick={() => setActiveCatalogTab("quizzes")}
+              className={cn(
+                "px-3.5 py-2 text-xs font-semibold rounded-lg min-h-[38px] inline-flex items-center justify-center gap-2 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                activeCatalogTab === "quizzes"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              )}
+            >
+              <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Cuestionarios</span>
+              <span
+                className={cn(
+                  "text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums",
+                  activeCatalogTab === "quizzes"
+                    ? "bg-teal-50 text-[#0A635F]"
+                    : "bg-slate-200/80 text-slate-600"
+                )}
               >
-                <div className="space-y-2.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] text-teal-800 bg-teal-50 border-teal-200"
-                    >
-                      {mc.course_name}
-                    </Badge>
-                    <Badge variant="secondary" className="text-[10px]">
-                      Exploración del catálogo
-                    </Badge>
-                  </div>
+                {filteredActivities.length}
+              </span>
+            </button>
 
-                  <div>
-                    <p className="text-[11px] font-semibold text-teal-700">
-                      {mc.knowledge_component_name}
-                    </p>
-                    <h3 className="text-base font-bold text-slate-900 leading-snug mt-0.5">
-                      {mc.title}
-                    </h3>
-                    {mc.unit_title && (
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        {mc.unit_title}
-                      </p>
+            <button
+              type="button"
+              aria-pressed={activeCatalogTab === "microcontents"}
+              onClick={() => setActiveCatalogTab("microcontents")}
+              className={cn(
+                "px-3.5 py-2 text-xs font-semibold rounded-lg min-h-[38px] inline-flex items-center justify-center gap-2 transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                activeCatalogTab === "microcontents"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              )}
+            >
+              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Microlecciones</span>
+              <span
+                className={cn(
+                  "text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums",
+                  activeCatalogTab === "microcontents"
+                    ? "bg-teal-50 text-[#0A635F]"
+                    : "bg-slate-200/80 text-slate-600"
+                )}
+              >
+                {filteredMicrocontents.length}
+              </span>
+            </button>
+          </div>
+
+          {activeCatalogTab === "quizzes" ? (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: "todos", label: "Todos" },
+                  { id: "en_curso", label: "Pendientes / En curso" },
+                  { id: "completados", label: "Completados" },
+                ] as const
+              ).map((item) => {
+                const isSelected = activityStatusFilter === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={isSelected}
+                    onClick={() => setActivityStatusFilter(item.id)}
+                    className={cn(
+                      "rounded-full px-3 min-h-[34px] text-[11px] font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F]",
+                      isSelected
+                        ? "bg-slate-900 text-white border-slate-900"
+                        : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                     )}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-xs text-slate-500 inline-flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-slate-600" />
-                    {formatDurationMinutes(mc.estimated_duration_seconds)}
-                  </span>
-
-                  <Button asChild
-                    size="sm"
-                    variant="outline"
-                    className="rounded-xl text-xs font-semibold border-teal-200 text-teal-900 hover:bg-teal-50 gap-1.5 min-h-[40px]"
                   >
-                    <Link href={buildCatalogLearnUrl(mc.id)}>
-                      Explorar lectura
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </Link>
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <select
+              aria-label="Filtrar por tema"
+              value={selectedKcFilter}
+              onChange={(e) => setSelectedKcFilter(e.target.value)}
+              className="h-9 px-3 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/25 w-full sm:w-auto min-w-[200px]"
+            >
+              <option value="all">Todos los temas (KC)</option>
+              {availableKcNames.map((kc) => (
+                <option key={kc} value={kc}>
+                  {kc}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
       </div>
 
-      {/* Enrolled Courses Section */}
-      <div className="space-y-4 pt-4">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">
-            Mis cursos matriculados
-          </h2>
-          <p className="text-xs text-slate-500">
-            Asignaturas y secciones escolares en las que te encuentras formalmente inscrito
-          </p>
-        </div>
+      {/* Tab Content: Quizzes */}
+      {activeCatalogTab === "quizzes" && (
+        <section className="space-y-4" aria-label="Cuestionarios disponibles">
+          {loadingActivities ? (
+            <div className="p-8 rounded-2xl border border-slate-200/80 bg-white flex items-center justify-center gap-3 text-slate-500 text-xs">
+              <Loader2
+                className="w-4 h-4 animate-spin text-teal-700"
+                aria-hidden="true"
+              />
+              Cargando cuestionarios de tu sección...
+            </div>
+          ) : filteredActivities.length === 0 ? (
+            <Card className="p-8 rounded-3xl border-slate-200/80 text-center space-y-2 bg-slate-50/50">
+              <ClipboardList
+                className="w-8 h-8 text-slate-500 mx-auto"
+                aria-hidden="true"
+              />
+              <h2 className="text-sm font-bold text-slate-800">
+                No hay cuestionarios para este filtro
+              </h2>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Prueba con otro curso o revisa la pestaña de Microlecciones para seguir practicando.
+              </p>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredActivities.map((act) => {
+                const isCompleted = act.latest_attempt_status === "completed";
+                const isInProgress = act.latest_attempt_status === "in_progress";
 
-        {loadingCourses ? (
-          <div className="p-8 rounded-2xl border border-slate-200/80 bg-white flex items-center justify-center gap-3 text-slate-500 text-xs">
-            <Loader2 className="w-4 h-4 animate-spin text-teal-700" />
-            Cargando tus cursos matriculados...
-          </div>
-        ) : courses.length === 0 ? (
-          <Card className="p-8 rounded-3xl border-slate-200/80 text-center space-y-2 bg-slate-50/50">
-            <BookOpen className="w-8 h-8 text-slate-600 mx-auto" />
-            <h3 className="text-sm font-bold text-slate-800">
-              No tienes cursos matriculados
-            </h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              Comunícate con tu docente o administración escolar para verificar tu matrícula en las secciones correspondientes.
+                return (
+                  <Card
+                    key={act.activity_id}
+                    className="nexo-interactive-card rounded-2xl border-slate-200/80 p-5 shadow-2xs hover:border-teal-300 hover:shadow-xs flex flex-col justify-between gap-4 bg-white"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] text-teal-800 bg-teal-50 border-teal-200 font-semibold"
+                        >
+                          {act.course_name}
+                        </Badge>
+
+                        {isCompleted ? (
+                          <Badge variant="success" className="text-[10px]">
+                            Completado
+                          </Badge>
+                        ) : isInProgress ? (
+                          <Badge variant="info" className="text-[10px]">
+                            En curso
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] text-slate-600"
+                          >
+                            Disponible
+                          </Badge>
+                        )}
+                      </div>
+
+                      <div>
+                        <h2 className="text-base font-bold text-slate-900 leading-snug">
+                          {act.title}
+                        </h2>
+                        {act.description && (
+                          <p className="text-xs text-slate-500 mt-1 line-clamp-2">
+                            {act.description}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 tabular-nums">
+                        <span className="inline-flex items-center gap-1">
+                          <BookOpen className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                          {act.attempts_count}/{act.max_attempts} intentos
+                        </span>
+                        {act.time_limit_minutes && (
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                            {act.time_limit_minutes} min
+                          </span>
+                        )}
+                        {act.latest_score !== null &&
+                          act.latest_score !== undefined && (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
+                              <Award className="w-3.5 h-3.5" aria-hidden="true" />
+                              {Math.round(act.latest_score)}%
+                            </span>
+                          )}
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                      {isCompleted && act.latest_attempt_id && !act.can_attempt ? (
+                        <Button
+                          asChild
+                          variant="outline"
+                          size="sm"
+                          className="w-full rounded-xl font-semibold text-xs border-teal-200 text-teal-800 hover:bg-teal-50 gap-1.5 min-h-[44px] sm:min-h-[40px]"
+                        >
+                          <Link
+                            href={buildQuizResultsUrl(
+                              act.activity_id,
+                              act.latest_attempt_id
+                            )}
+                          >
+                            Ver resultados
+                            <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                          </Link>
+                        </Button>
+                      ) : act.can_attempt || isInProgress ? (
+                        <div className="flex items-center gap-2 w-full">
+                          {isCompleted && act.latest_attempt_id && (
+                            <Button
+                              asChild
+                              variant="ghost"
+                              size="sm"
+                              className="rounded-xl text-xs text-teal-800 min-h-[44px] sm:min-h-[40px]"
+                            >
+                              <Link
+                                href={buildQuizResultsUrl(
+                                  act.activity_id,
+                                  act.latest_attempt_id
+                                )}
+                              >
+                                Último
+                              </Link>
+                            </Button>
+                          )}
+                          <Button
+                            asChild
+                            size="sm"
+                            variant="outline"
+                            className="flex-1 border-teal-300 text-teal-900 hover:bg-teal-50 bg-white font-semibold rounded-xl text-xs gap-1.5 min-h-[44px] sm:min-h-[40px]"
+                          >
+                            <Link href={buildCatalogQuizUrl(act.activity_id)}>
+                              {isInProgress
+                                ? "Continuar"
+                                : act.attempts_count > 0
+                                  ? "Practicar"
+                                  : "Iniciar"}
+                              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            </Link>
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-500 font-medium">
+                          Intentos agotados
+                        </span>
+                      )}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Tab Content: Microcontents */}
+      {activeCatalogTab === "microcontents" && (
+        <section className="space-y-4" aria-label="Microlecciones disponibles">
+          {loadingCatalogMicros ? (
+            <div className="p-8 rounded-2xl border border-slate-200/80 bg-white flex items-center justify-center gap-3 text-slate-500 text-xs">
+              <Loader2
+                className="w-4 h-4 animate-spin text-teal-700"
+                aria-hidden="true"
+              />
+              Cargando microlecciones publicadas...
+            </div>
+          ) : filteredMicrocontents.length === 0 ? (
+            <Card className="p-8 rounded-3xl border-slate-200/80 text-center space-y-2 bg-slate-50/50">
+              <BookOpen
+                className="w-8 h-8 text-slate-500 mx-auto"
+                aria-hidden="true"
+              />
+              <h2 className="text-sm font-bold text-slate-800">
+                No hay microlecciones para este filtro
+              </h2>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Cuando tus docentes publiquen lecturas para este tema aparecerán aquí.
+              </p>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {filteredMicrocontents.map((mc) => (
+                <Card
+                  key={mc.id}
+                  className="nexo-interactive-card rounded-2xl border-slate-200/80 p-5 shadow-2xs hover:border-teal-300 hover:shadow-xs flex flex-col justify-between gap-4 bg-white"
+                >
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] text-teal-800 bg-teal-50 border-teal-200 font-semibold"
+                      >
+                        {mc.course_name}
+                      </Badge>
+                      <span className="text-[11px] text-slate-500 inline-flex items-center gap-1 tabular-nums">
+                        <Clock className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
+                        {formatDurationMinutes(mc.estimated_duration_seconds)}
+                      </span>
+                    </div>
+
+                    <div>
+                      <p className="text-[11px] font-semibold text-purple-700">
+                        {mc.knowledge_component_name}
+                      </p>
+                      <h2 className="text-base font-bold text-slate-900 leading-snug mt-0.5">
+                        {mc.title}
+                      </h2>
+                      {mc.unit_title && (
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          {mc.unit_title}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-slate-100">
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="outline"
+                      className="w-full rounded-xl text-xs font-semibold border-teal-200 text-teal-900 hover:bg-teal-50 gap-1.5 min-h-[44px] sm:min-h-[40px]"
+                    >
+                      <Link href={buildCatalogLearnUrl(mc.id)}>
+                        Abrir lectura
+                        <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                      </Link>
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Collapsible Enrolled Courses Detail */}
+      <details className="group rounded-2xl border border-slate-200/80 bg-white px-4 py-3 shadow-2xs">
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-xs font-semibold text-slate-700 py-1 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A635F] rounded">
+          <span className="flex items-center gap-2">
+            <BookOpen className="w-4 h-4 text-teal-700" aria-hidden="true" />
+            <span>
+              Ver detalle de mis cursos matriculados (
+              <span className="tabular-nums">{courses.length}</span>)
+            </span>
+          </span>
+          <ChevronDown
+            className="w-4 h-4 text-slate-500 nexo-chevron group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+
+        <div className="pt-4 mt-3 border-t border-slate-100">
+          {loadingCourses ? (
+            <div className="py-6 flex items-center justify-center gap-2 text-xs text-slate-500">
+              <Loader2 className="w-4 h-4 animate-spin text-teal-700" aria-hidden="true" />
+              Cargando cursos matriculados...
+            </div>
+          ) : courses.length === 0 ? (
+            <p className="text-xs text-slate-500 text-center py-4">
+              No tienes cursos matriculados en este momento.
             </p>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {courses.map((course) => (
-              <Card
-                key={`${course.course_id}-${course.section_id}`}
-                className="rounded-3xl border-slate-200/80 p-6 shadow-xs flex flex-col justify-between space-y-4 bg-white"
-              >
-                <div className="space-y-3">
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {courses.map((course) => (
+                <div
+                  key={`${course.course_id}-${course.section_id}`}
+                  className="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 space-y-2.5"
+                >
                   <div className="flex items-center justify-between gap-2">
                     <Badge
                       variant="outline"
-                      className="text-[10px] text-teal-800 bg-teal-50 border-teal-200 font-mono"
+                      className="text-[10px] text-teal-800 bg-white border-teal-200 font-mono"
                     >
                       {course.course_code || "CURSO"}
                     </Badge>
-                    <Badge
-                      variant="success"
-                      className="text-[10px]"
-                    >
+                    <Badge variant="success" className="text-[10px]">
                       {course.section_name}
                     </Badge>
                   </div>
-
-                  <div>
-                    <h3 className="text-lg font-bold text-slate-900 leading-snug">
-                      {course.course_name}
-                    </h3>
-                    {course.description && (
-                      <p className="text-xs text-slate-500 mt-1 line-clamp-2">
-                        {course.description}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                  <span className="text-[11px] font-medium text-slate-600">
-                    Sección: {course.section_name}
-                  </span>
-                  <div className="flex items-center gap-1 font-semibold text-teal-800">
+                  <p className="text-sm font-bold text-slate-900 leading-snug">
+                    {course.course_name}
+                  </p>
+                  {course.description && (
+                    <p className="text-[11px] text-slate-600 line-clamp-2">
+                      {course.description}
+                    </p>
+                  )}
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-teal-800 pt-1">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
                     <span>Inscrito</span>
-                    <CheckCircle2 className="w-3.5 h-3.5 text-teal-600" />
                   </div>
                 </div>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </details>
     </div>
   );
 }

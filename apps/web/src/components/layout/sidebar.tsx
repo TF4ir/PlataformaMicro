@@ -40,13 +40,13 @@ export function Sidebar() {
   }, [isMobileMenuOpen, setIsMobileMenuOpen]);
 
   const studentNavItems = [
-    { label: "Inicio / Mi plan", href: "/dashboard", icon: Home },
-    { label: "Mis cursos", href: "/courses", icon: BookOpen },
+    { label: "Inicio / Mi plan", href: "/dashboard", icon: Home, group: "MI APRENDIZAJE" },
+    { label: "Mis cursos", href: "/courses", icon: BookOpen, group: "MI APRENDIZAJE" },
     ...(!isControlGroup
-      ? [{ label: "Mis repasos", href: "/recommendations", icon: Sparkles }]
+      ? [{ label: "Mis repasos", href: "/recommendations", icon: Sparkles, group: "MI APRENDIZAJE" }]
       : []),
-    { label: "Mi progreso", href: "/progress", icon: BarChart2 },
-    { label: "Estados del sistema", href: "/system-status", icon: Layers },
+    { label: "Mi progreso", href: "/progress", icon: BarChart2, group: "MI APRENDIZAJE" },
+    { label: "Estados del sistema", href: "/system-status", icon: Layers, group: "SOPORTE" },
   ];
 
   const teacherNavItems = [
@@ -87,7 +87,7 @@ export function Sidebar() {
       {/* Mobile Drawer Overlay Backdrop */}
       {isMobileMenuOpen && (
         <div
-          className="fixed inset-0 bg-slate-950/70 z-40 lg:hidden backdrop-blur-xs nexo-backdrop-enter"
+          className="fixed inset-0 bg-slate-950/70 z-40 lg:hidden backdrop-blur-[2px] nexo-backdrop-enter"
           onClick={() => setIsMobileMenuOpen(false)}
           aria-hidden="true"
         />
@@ -137,7 +137,7 @@ export function Sidebar() {
           {/* Role Status Tag */}
           <div className="px-5 pt-4 pb-2 flex items-center justify-between">
             <span className="text-[11px] font-semibold uppercase tracking-wider text-[#69D7C9]">
-              {effectiveRole === "student" ? "MI ESPACIO" : "GESTIÓN DOCENTE"}
+              {effectiveRole === "student" ? "MI APRENDIZAJE" : "GESTIÓN DOCENTE"}
             </span>
             <span
               className={cn(
@@ -161,18 +161,18 @@ export function Sidebar() {
                   item.href !== "/teacher/dashboard" &&
                   pathname.startsWith(item.href + "/"));
               const itemGroup =
-                effectiveRole === "teacher" && "group" in item
-                  ? (item.group as string)
-                  : null;
+                "group" in item ? (item.group as string) : null;
               const prevGroup =
-                effectiveRole === "teacher" &&
-                idx > 0 &&
-                "group" in navItems[idx - 1]
+                idx > 0 && "group" in navItems[idx - 1]
                   ? ((navItems[idx - 1] as { group?: string }).group ?? null)
                   : null;
               const showGroupHeader =
-                itemGroup && itemGroup !== prevGroup && itemGroup !== "RESUMEN";
-              const isUtilityGroup = itemGroup === "UTILIDAD";
+                itemGroup &&
+                itemGroup !== prevGroup &&
+                itemGroup !== "RESUMEN" &&
+                itemGroup !== "MI APRENDIZAJE";
+              const isUtilityGroup =
+                itemGroup === "UTILIDAD" || itemGroup === "SOPORTE";
 
               return (
                 <React.Fragment key={item.label}>
@@ -183,7 +183,11 @@ export function Sidebar() {
                         isUtilityGroup && "mt-2 border-t border-[#123E45]/80 pt-3"
                       )}
                     >
-                      {isUtilityGroup ? "Sistema" : itemGroup}
+                      {itemGroup === "UTILIDAD"
+                        ? "Sistema"
+                        : itemGroup === "SOPORTE"
+                          ? "Soporte"
+                          : itemGroup}
                     </div>
                   )}
                   <Link
@@ -213,7 +217,7 @@ export function Sidebar() {
                       activeCount > 0 && (
                         <span
                           aria-label={`${activeCount} repasos activos`}
-                          className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold bg-[#69D7C9] text-[#0B2D34] shadow-2xs"
+                          className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums bg-[#69D7C9] text-[#0B2D34] shadow-2xs"
                         >
                           {activeCount > 99 ? "99+" : activeCount}
                         </span>
