@@ -94,10 +94,30 @@ Parameters:
       Keep 'false' in real production so missing API keys fail cleanly with 503
       instead of serving mock questions.
 
+  LambdaArchitecture:
+    Type: String
+    Default: x86_64
+    AllowedValues:
+      - x86_64
+      - arm64
+    Description: >
+      Lambda CPU architecture. Default x86_64 matches local Docker builds;
+      switch to arm64 (Graviton2, ~20% cheaper per GB-s) when building
+      linux/arm64 images via buildx/QEMU or an ARM CI runner.
+
+  LogRetentionDays:
+    Type: Number
+    Default: 14
+    AllowedValues:
+      - 7
+      - 14
+      - 30
+      - 60
+      - 90
+    Description: CloudWatch Logs retention window in days.
+
 Globals:
   Function:
-    Architectures:
-      - x86_64
     Tags:
       Project: PlataformaMicro
       Component: ml-api
@@ -107,7 +127,7 @@ Resources:
     Type: AWS::Logs::LogGroup
     Properties:
       LogGroupName: !Sub "/aws/lambda/${AWS::StackName}"
-      RetentionInDays: 30
+      RetentionInDays: !Ref LogRetentionDays
       Tags:
         - Key: Project
           Value: PlataformaMicro
@@ -155,6 +175,8 @@ Resources:
       Role: !GetAtt MlApiFunctionRole.Arn
       PackageType: Image
       ImageUri: !Ref ImageUri
+      Architectures:
+        - !Ref LambdaArchitecture
       MemorySize: !Ref MemorySize
       Timeout: !Ref Timeout
       Environment:
