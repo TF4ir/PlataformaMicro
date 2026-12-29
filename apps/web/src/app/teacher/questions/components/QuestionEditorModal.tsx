@@ -308,7 +308,7 @@ export function QuestionEditorModal({
         {/* Modal Header (Captura 17 & 19) */}
         <div className="px-6 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-xl bg-teal-600/10 text-teal-700 flex items-center justify-center font-bold">
+            <div className="w-8 h-8 rounded-xl bg-brand-50 text-teal-700 flex items-center justify-center font-bold">
               <Sparkles className="w-4 h-4" aria-hidden="true" />
             </div>
             <div>
@@ -486,7 +486,7 @@ export function QuestionEditorModal({
                       />
 
                       {opt.is_correct && (
-                        <Badge className="bg-teal-600 hover:bg-teal-600 text-[10px] text-white">
+                        <Badge className="bg-nexo-primary hover:bg-nexo-primary text-[10px] text-white">
                           Correcta
                         </Badge>
                       )}

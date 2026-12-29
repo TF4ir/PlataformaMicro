@@ -216,7 +216,7 @@ function LoginFormContent() {
         )}
         style={{
           background:
-            "radial-gradient(circle at 75% 48%, rgb(var(--nexo-primary-rgb) / 0.35), transparent 34%), linear-gradient(145deg, rgb(var(--nexo-sidebar-rgb)) 0%, rgb(var(--nexo-sidebar-hover-rgb)) 56%, rgb(var(--nexo-primary-rgb)) 100%)",
+            "radial-gradient(circle at 75% 48%, rgb(var(--nexo-primary-rgb) / 0.35), transparent 34%), linear-gradient(145deg, rgb(var(--nexo-sidebar-rgb)) 0%, rgb(var(--nexo-sidebar-hover-rgb)) 68%, rgb(var(--nexo-primary-rgb)) 100%)",
         }}
       >
         {/* Subtle engineering coordinate grid overlay */}
@@ -299,7 +299,7 @@ function LoginFormContent() {
           <Button
             type="button"
             onClick={() => setMobileTab("login")}
-            className="w-full bg-nexo-sidebar-accent hover:bg-white text-nexo-sidebar font-bold rounded-xl h-12 shadow-lg gap-2 text-sm"
+            className="w-full bg-nexo-sidebar-accent hover:brightness-110 text-nexo-sidebar font-bold rounded-xl h-12 shadow-lg gap-2 text-sm"
           >
             <span>Ir a Iniciar Sesión</span>
             <ArrowRight className="w-4 h-4 stroke-[2.5]" />
@@ -336,7 +336,7 @@ function LoginFormContent() {
               className={cn(
                 "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between",
                 selectedRole === "student"
-                  ? "border-nexo-primary bg-[#f0fdfa]/40 shadow-xs"
+                  ? "border-nexo-primary bg-brand-50/70 shadow-xs"
                   : "border-slate-200/90 bg-white hover:border-slate-300"
               )}
             >
@@ -380,7 +380,7 @@ function LoginFormContent() {
               className={cn(
                 "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between",
                 selectedRole === "teacher"
-                  ? "border-nexo-primary bg-[#f0fdfa]/40 shadow-xs"
+                  ? "border-nexo-primary bg-brand-50/70 shadow-xs"
                   : "border-slate-200/90 bg-white hover:border-slate-300"
               )}
             >
@@ -615,7 +615,7 @@ function LoginFormContent() {
         <button
           type="button"
           aria-label="Ayuda"
-          className="fixed bottom-5 right-5 h-9 w-9 rounded-full bg-slate-900 text-white flex items-center justify-center shadow-lg hover:bg-slate-800 transition-colors z-30 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus-visible:ring-offset-2"
+          className="fixed bottom-5 right-5 h-9 w-9 rounded-full bg-nexo-primary text-white flex items-center justify-center shadow-lg hover:bg-nexo-primary-hover border border-white/15 transition-colors z-30 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring focus-visible:ring-offset-2"
         >
           ?
         </button>
@@ -628,7 +628,7 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#072422] flex items-center justify-center text-teal-200 text-sm font-semibold">
+        <div className="min-h-screen bg-nexo-sidebar flex items-center justify-center text-nexo-sidebar-accent text-sm font-semibold">
           Cargando portal institucional...
         </div>
       }

@@ -222,7 +222,7 @@ export default function StudentRecommendationsPage() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Mis repasos sugeridos
           </h1>
-          <p className="text-slate-500 text-sm">
+          <p className="text-slate-600 text-sm">
             Retoma repasos activos o revisa sesiones completadas.
           </p>
         </div>
@@ -273,7 +273,7 @@ export default function StudentRecommendationsPage() {
               id: "expired",
               label: "Expiradas",
               count: expiredItems.length,
-              activeClass: "bg-slate-900 text-white border-slate-900",
+              activeClass: "bg-nexo-primary text-white border-nexo-primary",
             },
           ] as const
         ).map((tab) => {

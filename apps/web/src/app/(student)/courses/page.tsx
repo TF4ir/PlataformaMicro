@@ -194,7 +194,7 @@ export default function CoursesPage() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Mis cursos
           </h1>
-          <p className="text-slate-500 text-sm">
+          <p className="text-slate-600 text-sm">
             Explora lecturas y cuestionarios de tus cursos a tu ritmo.
           </p>
         </div>
@@ -272,7 +272,7 @@ export default function CoursesPage() {
               className={cn(
                 "whitespace-nowrap rounded-full px-3.5 min-h-[38px] text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                 selectedCourseKey === "all"
-                  ? "bg-nexo-sidebar text-white border-nexo-sidebar"
+                  ? "bg-nexo-primary text-white border-nexo-primary"
                   : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
               )}
             >
@@ -299,7 +299,7 @@ export default function CoursesPage() {
                     <span
                       className={cn(
                         "ml-1.5 text-[10px] font-medium",
-                        isSelected ? "text-teal-100" : "text-slate-500"
+                        isSelected ? "text-white/85" : "text-slate-500"
                       )}
                     >
                       · {c.section}
@@ -321,7 +321,7 @@ export default function CoursesPage() {
               onChange={(e) => setSearchTerm(e.target.value)}
               aria-label="Buscar por título o tema en mis cursos"
               placeholder="Buscar por título o tema…"
-              className="w-full h-10 pl-9 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/25 focus:border-teal-600 text-slate-800"
+              className="w-full h-10 pl-9 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring focus:border-nexo-primary text-slate-800"
             />
           </div>
         </div>
@@ -399,7 +399,7 @@ export default function CoursesPage() {
                     className={cn(
                       "rounded-full px-3 min-h-[34px] text-[11px] font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                       isSelected
-                        ? "bg-slate-900 text-white border-slate-900"
+                        ? "bg-nexo-primary text-white border-nexo-primary"
                         : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                     )}
                   >
@@ -413,7 +413,7 @@ export default function CoursesPage() {
               aria-label="Filtrar por tema"
               value={selectedKcFilter}
               onChange={(e) => setSelectedKcFilter(e.target.value)}
-              className="h-9 px-3 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-600/25 w-full sm:w-auto min-w-[200px]"
+              className="h-9 px-3 text-xs font-semibold bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring w-full sm:w-auto min-w-[200px]"
             >
               <option value="all">Todos los temas (KC)</option>
               {availableKcNames.map((kc) => (
@@ -633,7 +633,7 @@ export default function CoursesPage() {
                     </div>
 
                     <div>
-                      <p className="text-[11px] font-semibold text-purple-700">
+                      <p className="text-[11px] font-semibold text-violet-700">
                         {mc.knowledge_component_name}
                       </p>
                       <h2 className="text-base font-bold text-slate-900 leading-snug mt-0.5">

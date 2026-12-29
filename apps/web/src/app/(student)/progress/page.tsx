@@ -243,7 +243,7 @@ export default function StudentProgressPage() {
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Mi progreso
           </h1>
-          <p className="text-slate-500 text-sm">
+          <p className="text-slate-600 text-sm">
             Tu rendimiento observado separado de las estimaciones de apoyo para planificar repasos.
           </p>
         </div>

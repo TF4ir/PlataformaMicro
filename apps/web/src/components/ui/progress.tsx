@@ -18,7 +18,7 @@ const Progress = React.forwardRef<HTMLDivElement, ProgressProps>(
     >
       <div
         className={cn(
-          "h-full w-full flex-1 bg-nexo-primary transition-all duration-500 ease-out",
+          "h-full w-full flex-1 bg-nexo-primary dark:bg-nexo-ring transition-all duration-500 ease-out",
           indicatorClassName
         )}
         style={{ transform: `translateX(-${100 - (value || 0)}%)` }}

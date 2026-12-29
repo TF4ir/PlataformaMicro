@@ -384,13 +384,13 @@ export function LearningPlanSection({
             <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
               {planView.diagnosticTitle}
             </h3>
-            <p className="text-xs sm:text-sm text-teal-100/90">
+            <p className="text-xs sm:text-sm text-white/90">
               Diagnóstico breve para personalizar tu plan de repasos.
             </p>
             <div className="pt-1">
               <Button asChild
                 size="lg"
-                className="bg-nexo-sidebar-accent hover:bg-[#52c7b8] text-nexo-sidebar font-bold rounded-xl gap-2 min-h-[44px]"
+                className="bg-nexo-sidebar-accent hover:opacity-90 text-nexo-sidebar font-bold rounded-xl gap-2 min-h-[44px]"
               >
                 <Link href={planView.ctaHref}>
                   {planView.ctaLabel}

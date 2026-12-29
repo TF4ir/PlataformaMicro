@@ -207,7 +207,7 @@ export function MicrocontentPreviewModal({
                     </h4>
                   )}
                   {(currentSection.analogy.text || currentSection.analogy.body) && (
-                    <p className="text-xs text-[#134e4a]/90">
+                    <p className="text-xs text-brand-800">
                       {currentSection.analogy.text || currentSection.analogy.body}
                     </p>
                   )}

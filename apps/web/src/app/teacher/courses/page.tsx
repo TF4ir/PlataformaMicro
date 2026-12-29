@@ -340,7 +340,7 @@ function TeacherCoursesWorkspace() {
                   <span>{c.name}</span>
                   <span
                     className={`ml-2 font-mono text-[10px] ${
-                      isSelected ? "text-teal-100" : "text-slate-500"
+                      isSelected ? "text-white/85" : "text-slate-500"
                     }`}
                   >
                     {c.code}
@@ -361,7 +361,7 @@ function TeacherCoursesWorkspace() {
               onChange={(e) => setSearchTerm(e.target.value)}
               aria-label="Buscar unidad o tema"
               placeholder="Buscar unidad o tema…"
-              className="w-full h-10 pl-9 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 text-slate-800"
+              className="w-full h-10 pl-9 pr-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-nexo-card focus:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring text-slate-800"
             />
           </div>
         </div>

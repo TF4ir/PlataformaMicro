@@ -740,7 +740,7 @@ function TeacherQuestionsWorkspace() {
               aria-hidden="true"
             />
             <span>Generar con IA</span>
-            <span className="hidden sm:inline-flex items-center rounded-md bg-white/15 border border-white/20 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-teal-50">
+            <span className="hidden sm:inline-flex items-center rounded-md bg-white/15 border border-white/20 px-1.5 py-0.5 text-[10px] font-semibold tracking-wide text-white/95">
               PDF · PPTX
             </span>
           </button>
@@ -770,7 +770,7 @@ function TeacherQuestionsWorkspace() {
             onChange={(e) => setSearchTerm(e.target.value)}
             aria-label="Buscar preguntas por enunciado, tema o justificación"
             placeholder="Buscar por enunciado, tema o justificación…"
-            className="w-full h-10 pl-10 pr-4 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-teal-600/30 focus:border-teal-600 transition-[background-color,border-color,box-shadow] duration-150 text-slate-800"
+            className="w-full h-10 pl-10 pr-4 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-nexo-card focus:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring focus:border-nexo-primary transition-[background-color,border-color,box-shadow] duration-150 text-slate-800"
           />
         </div>
 
@@ -973,7 +973,7 @@ function TeacherQuestionsWorkspace() {
                   onClick={() => setDraftStatusFilter(st.id)}
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation border min-h-[36px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                     isSelected
-                      ? "bg-slate-900 text-white border-slate-900"
+                      ? "bg-nexo-primary text-white border-nexo-primary"
                       : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
                   }`}
                 >
