@@ -103,7 +103,7 @@ export default function SystemStatusPage() {
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 mt-1">
             Estado del sistema
           </h1>
-          <p className="text-slate-500 text-sm mt-1">
+          <p className="text-slate-600 text-sm mt-1">
             Estado medido del servicio de inferencia y verificación explícita de
             los controles de seguridad.
           </p>
@@ -201,7 +201,7 @@ export default function SystemStatusPage() {
           {/* Pillar 2: Predictive Model / Adaptive Fallback */}
           <div className="p-5 rounded-2xl bg-slate-50 border border-slate-100 space-y-3">
             <div className="flex items-center justify-between">
-              <Cpu className="w-5 h-5 text-purple-700" />
+              <Cpu className="w-5 h-5 text-violet-700" />
               <Badge variant="outline" className="text-[10px]">
                 No reportado
               </Badge>

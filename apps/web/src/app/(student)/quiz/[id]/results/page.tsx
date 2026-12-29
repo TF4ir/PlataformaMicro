@@ -247,7 +247,7 @@ export default function QuizResultsFeedbackPage() {
                 className={cn(
                   "h-12 w-12 rounded-2xl flex items-center justify-center flex-shrink-0",
                   isHighMastery
-                    ? "bg-[#d1fae5] text-[#059669]"
+                    ? "bg-emerald-100 text-emerald-700"
                     : isMediumMastery
                     ? "bg-teal-50 text-nexo-primary"
                     : "bg-amber-50 text-amber-700"

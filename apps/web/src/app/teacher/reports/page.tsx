@@ -504,7 +504,7 @@ export default function TeacherReportsPage() {
           className="space-y-5 focus:outline-none"
         >
           {aiInsight ? (
-            <div className="rounded-2xl p-5 bg-gradient-to-r from-brand-900 via-nexo-sidebar to-nexo-sidebar-hover text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="rounded-2xl p-5 bg-gradient-to-r from-nexo-sidebar-deep via-nexo-sidebar to-nexo-sidebar-hover border border-nexo-sidebar-border/60 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5 max-w-2xl">
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-nexo-sidebar-accent">
                   <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -513,12 +513,12 @@ export default function TeacherReportsPage() {
                 <h2 className="text-base sm:text-lg font-bold tracking-tight text-white">
                   {aiInsight.title}
                 </h2>
-                <p className="text-teal-100/90 text-xs leading-relaxed">
+                <p className="text-white/90 text-xs leading-relaxed">
                   {aiInsight.message}
                 </p>
               </div>
               {aiInsight.recommended_focus_kc && (
-                <Button asChild className="bg-nexo-sidebar-accent hover:bg-[#52c4b5] text-nexo-sidebar font-bold text-xs rounded-xl min-h-[40px]">
+                <Button asChild className="bg-nexo-sidebar-accent hover:opacity-90 text-nexo-sidebar font-bold text-xs rounded-xl min-h-[40px]">
                   <Link href="/teacher/activities" className="flex-shrink-0">
                     Programar repaso ({aiInsight.recommended_focus_kc})
                   </Link>
@@ -1094,7 +1094,7 @@ export default function TeacherReportsPage() {
                               : null;
                           if (acc === null) {
                             return (
-                              <td key={kc.id} className="py-2.5 px-3 text-slate-300">
+                              <td key={kc.id} className="py-2.5 px-3 text-slate-500">
                                 —
                               </td>
                             );

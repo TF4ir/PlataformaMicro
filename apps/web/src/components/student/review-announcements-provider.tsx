@@ -330,7 +330,7 @@ export function StudentReviewAnnouncementBanner() {
             onClick={dismissBanner}
             aria-label="Ocultar aviso durante esta sesión"
             title="Ocultar aviso durante esta sesión"
-            className="p-1.5 text-slate-600 hover:text-slate-700 hover:bg-white rounded-lg transition-colors min-h-[32px] min-w-[32px] flex items-center justify-center"
+            className="p-1.5 text-slate-600 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors min-h-[32px] min-w-[32px] flex items-center justify-center"
           >
             <X className="w-3.5 h-3.5" />
           </button>

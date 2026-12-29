@@ -225,7 +225,7 @@ export function ManualQuestionModal({
       panelClassName="rounded-3xl max-w-5xl w-full flex flex-col max-h-[92vh] overflow-hidden my-auto"
     >
         {/* Modern Editorial Header */}
-        <div className="px-5 sm:px-6 py-4 bg-gradient-to-r from-white via-teal-50/40 to-white border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 sm:px-6 py-4 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-nexo-sidebar to-nexo-primary flex items-center justify-center shadow-xs shrink-0">
               <PenLine className="w-4 h-4 text-nexo-sidebar-accent" aria-hidden="true" />
@@ -311,7 +311,7 @@ export function ManualQuestionModal({
                           onClick={() => setDifficulty(dp.value)}
                           className={`min-h-[38px] px-2 rounded-xl border text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                             isActive
-                              ? "bg-nexo-sidebar border-nexo-sidebar text-white shadow-2xs"
+                              ? "bg-nexo-primary border-nexo-primary text-white shadow-2xs"
                               : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
                           }`}
                         >
@@ -397,7 +397,7 @@ export function ManualQuestionModal({
                         className="flex-1 text-xs sm:text-sm bg-transparent border-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary text-slate-900"
                       />
                       {opt.is_correct && (
-                        <Badge className="bg-teal-600 hover:bg-teal-600 text-[10px] text-white shrink-0">
+                        <Badge className="bg-nexo-primary hover:bg-nexo-primary text-[10px] text-white shrink-0">
                           Correcta
                         </Badge>
                       )}

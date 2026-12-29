@@ -56,17 +56,17 @@ export function StudentFlowStepper({
                     : isCompleted
                     ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
                     : tone === "subtle"
-                    ? "text-slate-500 bg-slate-100/80"
-                    : "text-slate-500 bg-slate-100"
+                    ? "text-slate-600 bg-slate-100/80"
+                    : "text-slate-600 bg-slate-100"
                 )}
               >
                 <span
                   className={cn(
                     "inline-flex items-center justify-center h-4 w-4 rounded-full text-[10px] font-bold flex-shrink-0",
                     isCurrent
-                      ? "bg-white/20 text-white"
+                      ? "bg-black/25 text-white"
                       : isCompleted
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-emerald-700 text-white"
                       : "bg-slate-200 text-slate-600"
                   )}
                 >

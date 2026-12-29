@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import colors from "tailwindcss/colors";
 
 const brandScale = {
   50: "rgb(var(--nexo-brand-50) / <alpha-value>)",
@@ -13,6 +14,12 @@ const brandScale = {
   900: "rgb(var(--nexo-brand-900) / <alpha-value>)",
   950: "rgb(var(--nexo-brand-950) / <alpha-value>)",
 };
+
+const adaptiveTint = (base: Record<string, string>, hue: string) => ({
+  ...base,
+  50: `rgb(var(--nexo-tint-${hue}-50) / <alpha-value>)`,
+  100: `rgb(var(--nexo-tint-${hue}-100) / <alpha-value>)`,
+});
 
 const config: Config = {
   darkMode: ["class"],
@@ -36,17 +43,39 @@ const config: Config = {
         nexo: {
           primary: "rgb(var(--nexo-primary-rgb) / <alpha-value>)",
           "primary-hover": "rgb(var(--nexo-primary-hover-rgb) / <alpha-value>)",
+          "primary-text": "rgb(var(--nexo-primary-text-rgb) / <alpha-value>)",
           sidebar: "rgb(var(--nexo-sidebar-rgb) / <alpha-value>)",
           "sidebar-hover": "rgb(var(--nexo-sidebar-hover-rgb) / <alpha-value>)",
           "sidebar-border": "rgb(var(--nexo-sidebar-border-rgb) / <alpha-value>)",
           "sidebar-deep": "rgb(var(--nexo-sidebar-deep-rgb) / <alpha-value>)",
           "sidebar-accent": "rgb(var(--nexo-sidebar-accent-rgb) / <alpha-value>)",
           surface: "rgb(var(--nexo-surface-rgb) / <alpha-value>)",
+          card: "rgb(var(--nexo-card-rgb) / <alpha-value>)",
+          elevated: "rgb(var(--nexo-elevated-rgb) / <alpha-value>)",
+          muted: "rgb(var(--nexo-muted-rgb) / <alpha-value>)",
+          ring: "rgb(var(--nexo-ring-rgb) / <alpha-value>)",
           spark: "rgb(var(--nexo-spark-rgb) / <alpha-value>)",
         },
         brand: brandScale,
         // Alias existing teal-* brand accents across the app to the active curated theme scale
         teal: brandScale,
+        // Adaptive surface neutrals (50/100 only; 200..950 stay fixed for sidebar & backdrops)
+        slate: {
+          ...colors.slate,
+          50: "rgb(var(--nexo-elevated-rgb) / <alpha-value>)",
+          100: "rgb(var(--nexo-muted-rgb) / <alpha-value>)",
+        },
+        // Adaptive semantic tint surfaces (50/100 only; 200..950 preserved natively)
+        emerald: adaptiveTint(colors.emerald, "emerald"),
+        amber: adaptiveTint(colors.amber, "amber"),
+        rose: adaptiveTint(colors.rose, "rose"),
+        red: adaptiveTint(colors.red, "red"),
+        sky: adaptiveTint(colors.sky, "sky"),
+        blue: adaptiveTint(colors.blue, "blue"),
+        indigo: adaptiveTint(colors.indigo, "indigo"),
+        violet: adaptiveTint(colors.violet, "violet"),
+        purple: adaptiveTint(colors.purple, "purple"),
+        orange: adaptiveTint(colors.orange, "orange"),
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

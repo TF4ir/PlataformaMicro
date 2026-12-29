@@ -546,7 +546,7 @@ export function GenerateQuestionsModal({
       panelClassName="rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden my-auto"
     >
       {/* Modern Editorial Header */}
-      <div className="shrink-0 px-5 sm:px-6 py-4 bg-gradient-to-r from-white via-teal-50/40 to-white border-b border-slate-200/80 flex items-center justify-between gap-3">
+      <div className="shrink-0 px-5 sm:px-6 py-4 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-nexo-sidebar to-nexo-primary flex items-center justify-center shadow-xs shrink-0">
             <Sparkles className="w-5 h-5 text-nexo-sidebar-accent" aria-hidden="true" />
@@ -799,7 +799,7 @@ export function GenerateQuestionsModal({
                     <div className="w-12 h-12 rounded-2xl bg-nexo-primary text-white flex items-center justify-center mx-auto shadow-sm nexo-dropzone-icon-float">
                       <UploadCloud className="w-6 h-6" aria-hidden="true" />
                     </div>
-                    <p className="text-sm font-bold text-nexo-sidebar">
+                    <p className="text-sm font-bold text-slate-900">
                       ¡Suelta tu documento aquí!
                     </p>
                     <p className="text-[11px] text-teal-800 font-medium">
@@ -952,7 +952,7 @@ export function GenerateQuestionsModal({
                     >
                       <Minus className="w-3 h-3" aria-hidden="true" />
                     </button>
-                    <span className="min-w-[28px] text-center text-xs font-extrabold text-nexo-sidebar tabular-nums">
+                    <span className="min-w-[28px] text-center text-xs font-extrabold text-slate-900 tabular-nums">
                       {questionCount}
                     </span>
                     <button
@@ -992,7 +992,7 @@ export function GenerateQuestionsModal({
                         {"tag" in opt && (
                           <span
                             className={`text-[9px] font-semibold ${
-                              isActive ? "text-teal-100" : "text-teal-700"
+                              isActive ? "text-white/85" : "text-teal-700"
                             }`}
                           >
                             {opt.tag}
@@ -1030,7 +1030,7 @@ export function GenerateQuestionsModal({
                         onClick={() => setDifficultyOption(opt.value)}
                         className={`min-h-[38px] rounded-xl border px-2.5 text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                           isActive
-                            ? "bg-nexo-sidebar border-nexo-sidebar text-white shadow-2xs"
+                            ? "bg-nexo-primary border-nexo-primary text-white shadow-2xs"
                             : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
                         }`}
                       >
@@ -1069,7 +1069,7 @@ export function GenerateQuestionsModal({
                       onClick={() => setBloomLevel(opt.value)}
                       className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                         isActive
-                          ? "bg-teal-50 border-nexo-primary text-nexo-sidebar shadow-2xs"
+                          ? "bg-teal-50 border-nexo-primary text-teal-900 shadow-2xs"
                           : "bg-white border-slate-200 text-slate-600 hover:border-teal-300 hover:text-slate-900"
                       }`}
                     >
@@ -1091,7 +1091,7 @@ export function GenerateQuestionsModal({
                 />
                 <span>Personalización pedagógica</span>
                 {activeCustomizationCount > 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-teal-100 text-nexo-sidebar px-2 py-0.5 text-[10px] font-bold tabular-nums">
+                  <span className="inline-flex items-center rounded-full bg-teal-100 text-teal-900 px-2 py-0.5 text-[10px] font-bold tabular-nums">
                     {activeCustomizationCount}{" "}
                     {activeCustomizationCount === 1
                       ? "ajuste activo"
@@ -1184,7 +1184,7 @@ export function GenerateQuestionsModal({
                             onClick={() => setOptionCount(opt.value)}
                             className={`min-h-[36px] rounded-xl border px-2 text-[11px] font-semibold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                               isActive
-                                ? "bg-nexo-sidebar border-nexo-sidebar text-white"
+                                ? "bg-nexo-primary border-nexo-primary text-white"
                                 : "bg-white border-slate-200 text-slate-700 hover:border-teal-300"
                             }`}
                           >
@@ -1298,7 +1298,7 @@ export function GenerateQuestionsModal({
             <div
               role="status"
               aria-live="polite"
-              className="rounded-2xl border border-teal-200 bg-gradient-to-br from-teal-50/90 to-white p-4 space-y-3 nexo-file-chip-enter"
+              className="rounded-2xl border border-teal-200 bg-teal-50/70 p-4 space-y-3 nexo-file-chip-enter"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 min-w-0">
@@ -1306,7 +1306,7 @@ export function GenerateQuestionsModal({
                     className="w-4 h-4 animate-spin text-nexo-primary shrink-0"
                     aria-hidden="true"
                   />
-                  <p className="text-xs font-bold text-nexo-sidebar truncate">
+                  <p className="text-xs font-bold text-slate-900 truncate">
                     {stages[Math.min(activeStageIndex, stages.length - 1)].title}
                   </p>
                 </div>

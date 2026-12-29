@@ -79,7 +79,7 @@ export function ThemeSwitcherPopover() {
         className={cn(
           "flex items-center gap-2 min-h-[44px] px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50",
           "transition-[transform,background-color,border-color] duration-150 ease-nexo-out active:scale-[0.97] touch-manipulation",
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus-visible:ring-offset-2",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring focus-visible:ring-offset-2",
         )}
       >
         <TriggerIcon
@@ -91,11 +91,11 @@ export function ThemeSwitcherPopover() {
         </span>
         <span className="flex items-center -space-x-1" aria-hidden="true">
           <span
-            className="h-3 w-3 rounded-full ring-1 ring-white"
+            className="h-3 w-3 rounded-full ring-1 ring-nexo-card"
             style={{ backgroundColor: activeSwatches.primary }}
           />
           <span
-            className="h-3 w-3 rounded-full ring-1 ring-white"
+            className="h-3 w-3 rounded-full ring-1 ring-nexo-card"
             style={{ backgroundColor: activeSwatches.spark }}
           />
         </span>
@@ -139,9 +139,9 @@ export function ThemeSwitcherPopover() {
                     className={cn(
                       "flex items-center justify-center gap-1.5 rounded-lg min-h-[36px] px-2 text-xs font-semibold",
                       "transition-[transform,background-color,color,box-shadow] duration-150 ease-nexo-out active:scale-[0.97] touch-manipulation",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring",
                       isSelected
-                        ? "bg-white text-slate-900 shadow-xs border border-slate-200/80"
+                        ? "bg-nexo-primary text-white shadow-xs border border-nexo-primary"
                         : "text-slate-600 hover:text-slate-900 border border-transparent",
                     )}
                   >
@@ -177,7 +177,7 @@ export function ThemeSwitcherPopover() {
                     className={cn(
                       "w-full flex items-center gap-3 p-2.5 rounded-xl border text-left min-h-[56px]",
                       "transition-[transform,background-color,border-color,box-shadow] duration-150 ease-nexo-out active:scale-[0.985] touch-manipulation",
-                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus-visible:ring-offset-1",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring focus-visible:ring-offset-1",
                       isSelected
                         ? "border-nexo-primary bg-nexo-primary/10 ring-1 ring-nexo-primary/25 shadow-xs"
                         : "border-slate-200 bg-white hover:bg-slate-50",
@@ -255,7 +255,7 @@ export function ThemeSwitcherPopover() {
               <button
                 type="button"
                 onClick={resetTheme}
-                className="inline-flex items-center gap-1 font-semibold text-nexo-primary hover:underline rounded-md px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
+                className="inline-flex items-center gap-1 font-semibold text-nexo-primary hover:underline rounded-md px-1 py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring"
               >
                 <RotateCcw className="h-3 w-3" aria-hidden="true" />
                 <span>Restablecer</span>

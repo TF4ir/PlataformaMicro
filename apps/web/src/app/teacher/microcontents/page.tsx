@@ -739,7 +739,7 @@ function TeacherMicrocontentsWorkspace() {
             <button
               type="button"
               onClick={() => setBanner(null)}
-              className="p-1.5 rounded-md hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
+              className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring"
               aria-label="Cerrar notificación"
             >
               <X className="w-4 h-4" aria-hidden="true" />

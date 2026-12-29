@@ -3,10 +3,10 @@ import { Sparkles, Sun } from "lucide-react";
 
 export function PhotosynthesisDiagram() {
   return (
-    <div className="relative w-full rounded-2xl bg-[#edf8f5] p-6 md:p-10 flex flex-col items-center justify-center border border-[#d1fae5]/60 overflow-hidden">
+    <div className="relative w-full rounded-2xl bg-emerald-50 p-6 md:p-10 flex flex-col items-center justify-center border border-emerald-200 overflow-hidden">
       {/* Top Tag: CO2 */}
       <div className="mb-4">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f3e8ff] px-3.5 py-1 text-xs font-medium text-[#7e22ce] shadow-xs border border-purple-200/60">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-50 px-3.5 py-1 text-xs font-medium text-purple-800 shadow-xs border border-purple-200/60">
           <span className="h-1.5 w-1.5 rounded-full bg-[#a855f7]" />
           CO₂ · Dióxido de carbono
         </span>
@@ -16,8 +16,8 @@ export function PhotosynthesisDiagram() {
       <div className="flex w-full max-w-lg items-center justify-between gap-4 py-2">
         {/* Left: Solar light */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#fde68a] text-[#b45309] shadow-sm ring-4 ring-amber-100">
-            <Sun className="h-7 w-7 text-[#d97706] animate-pulse" />
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-800 shadow-sm ring-4 ring-amber-200/60">
+            <Sun className="h-7 w-7 text-amber-700 animate-pulse" />
           </div>
           <span className="mt-2 text-xs font-semibold text-slate-700">Luz solar</span>
         </div>
@@ -82,7 +82,7 @@ export function PhotosynthesisDiagram() {
 
       {/* Bottom Tag: H2O */}
       <div className="mt-4">
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#e0f2fe] px-3.5 py-1 text-xs font-medium text-[#0369a1] shadow-xs border border-sky-200/60">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3.5 py-1 text-xs font-medium text-sky-800 shadow-xs border border-sky-200/60">
           <span className="h-1.5 w-1.5 rounded-full bg-[#0284c7]" />
           H₂O · Agua
         </span>

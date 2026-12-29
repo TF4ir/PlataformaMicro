@@ -45,7 +45,33 @@
     --nexo-sidebar-deep-rgb: 12 14 30;
     --nexo-sidebar-accent-rgb: 165 180 252;
     --nexo-surface-rgb: 248 250 255;
+    --nexo-card-rgb: 255 255 255;
+    --nexo-elevated-rgb: 248 250 252;
+    --nexo-muted-rgb: 241 245 249;
+    --nexo-ring-rgb: 67 56 202;
     --nexo-spark-rgb: 255 122 89;
+
+    /* Adaptive semantic tint surfaces (light = standard Tailwind 50/100) */
+    --nexo-tint-emerald-50: 236 253 245;
+    --nexo-tint-emerald-100: 209 250 229;
+    --nexo-tint-amber-50: 255 251 235;
+    --nexo-tint-amber-100: 254 243 199;
+    --nexo-tint-rose-50: 255 241 242;
+    --nexo-tint-rose-100: 255 228 230;
+    --nexo-tint-red-50: 254 242 242;
+    --nexo-tint-red-100: 254 226 226;
+    --nexo-tint-sky-50: 240 249 255;
+    --nexo-tint-sky-100: 224 242 254;
+    --nexo-tint-blue-50: 239 246 255;
+    --nexo-tint-blue-100: 219 234 254;
+    --nexo-tint-indigo-50: 238 242 255;
+    --nexo-tint-indigo-100: 224 231 255;
+    --nexo-tint-violet-50: 245 243 255;
+    --nexo-tint-violet-100: 237 233 254;
+    --nexo-tint-purple-50: 250 245 255;
+    --nexo-tint-purple-100: 243 232 255;
+    --nexo-tint-orange-50: 255 247 237;
+    --nexo-tint-orange-100: 255 237 213;
 
     --nexo-brand-50: 238 242 255;
     --nexo-brand-100: 224 231 255;
@@ -61,7 +87,7 @@
 
     --nexo-ai-start: #13162B;
     --nexo-ai-mid: #4338CA;
-    --nexo-ai-end: #6366F1;
+    --nexo-ai-end: #5B54EB;
     --nexo-ai-shadow: rgba(67, 56, 202, 0.36);
     --nexo-dropzone-ring: rgba(67, 56, 202, 0.16);
 
@@ -101,10 +127,12 @@
     --accent: 20 88% 95%;
     --accent-foreground: 13 65% 32%;
     --ring: 13 62% 45%;
+    --muted-foreground: 215 19% 43%;
 
     --nexo-primary-rgb: 185 74 44;
     --nexo-primary-hover-rgb: 146 55 30;
-    --nexo-primary-text-rgb: 185 74 44;
+    --nexo-primary-text-rgb: 154 58 33;
+    --nexo-ring-rgb: 185 74 44;
     --nexo-sidebar-rgb: 31 36 33;
     --nexo-sidebar-hover-rgb: 45 52 47;
     --nexo-sidebar-border-rgb: 57 66 60;
@@ -127,7 +155,7 @@
 
     --nexo-ai-start: #1F2421;
     --nexo-ai-mid: #B94A2C;
-    --nexo-ai-end: #E07A2B;
+    --nexo-ai-end: #C2410C;
     --nexo-ai-shadow: rgba(185, 74, 44, 0.34);
     --nexo-dropzone-ring: rgba(185, 74, 44, 0.16);
   }
@@ -143,6 +171,7 @@
     --nexo-primary-rgb: 4 120 87;
     --nexo-primary-hover-rgb: 6 95 70;
     --nexo-primary-text-rgb: 4 120 87;
+    --nexo-ring-rgb: 4 120 87;
     --nexo-sidebar-rgb: 13 38 32;
     --nexo-sidebar-hover-rgb: 22 59 50;
     --nexo-sidebar-border-rgb: 29 78 66;
@@ -157,7 +186,7 @@
     --nexo-brand-300: 110 231 183;
     --nexo-brand-400: 52 211 153;
     --nexo-brand-500: 16 185 129;
-    --nexo-brand-600: 5 150 105;
+    --nexo-brand-600: 4 132 95;
     --nexo-brand-700: 4 120 87;
     --nexo-brand-800: 6 95 70;
     --nexo-brand-900: 6 78 59;
@@ -181,6 +210,7 @@
     --nexo-primary-rgb: 124 58 237;
     --nexo-primary-hover-rgb: 91 33 182;
     --nexo-primary-text-rgb: 124 58 237;
+    --nexo-ring-rgb: 124 58 237;
     --nexo-sidebar-rgb: 24 19 38;
     --nexo-sidebar-hover-rgb: 39 31 61;
     --nexo-sidebar-border-rgb: 53 42 82;
@@ -203,7 +233,7 @@
 
     --nexo-ai-start: #181326;
     --nexo-ai-mid: #7C3AED;
-    --nexo-ai-end: #0D9488;
+    --nexo-ai-end: #0F766E;
     --nexo-ai-shadow: rgba(124, 58, 237, 0.38);
     --nexo-dropzone-ring: rgba(124, 58, 237, 0.16);
   }
@@ -217,6 +247,19 @@
     @apply bg-nexo-surface text-foreground antialiased min-h-screen selection:bg-brand-100 selection:text-brand-900;
     font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  html.dark * {
+    --tw-ring-offset-color: rgb(var(--nexo-dark-card));
+  }
+  :where(html.dark)
+    :where(
+      input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+      textarea,
+      select
+    ) {
+    background-color: rgb(var(--nexo-dark-elevated));
+    border-color: rgb(var(--nexo-dark-border) / 0.62);
+    color: #f1f5f9;
   }
 }
 
@@ -242,10 +285,49 @@
    ========================================================================== */
 html.dark {
   color-scheme: dark;
+  --background: 228 41% 7%;
   --foreground: 210 40% 96%;
+  --card: 228 39% 12%;
   --card-foreground: 210 40% 96%;
+  --popover: 228 39% 12%;
   --popover-foreground: 210 40% 96%;
-  --muted-foreground: 215 20% 72%;
+  --secondary: 226 37% 21%;
+  --secondary-foreground: 210 40% 96%;
+  --muted: 226 37% 21%;
+  --muted-foreground: 215 22% 72%;
+  --accent: 228 40% 24%;
+  --accent-foreground: 226 100% 90%;
+  --border: 215 25% 28%;
+  --input: 215 25% 36%;
+  --ring: 234 89% 74%;
+
+  --nexo-card-rgb: var(--nexo-dark-card);
+  --nexo-elevated-rgb: var(--nexo-dark-elevated);
+  --nexo-muted-rgb: var(--nexo-dark-muted);
+  --nexo-ring-rgb: var(--nexo-brand-400);
+
+  /* Adaptive semantic tint surfaces (dark, AAA >= 7.6:1 with pastel semantic ink) */
+  --nexo-tint-emerald-50: 15 42 36;
+  --nexo-tint-emerald-100: 18 55 46;
+  --nexo-tint-amber-50: 49 36 16;
+  --nexo-tint-amber-100: 64 46 18;
+  --nexo-tint-rose-50: 52 22 32;
+  --nexo-tint-rose-100: 68 26 40;
+  --nexo-tint-red-50: 52 22 24;
+  --nexo-tint-red-100: 68 26 29;
+  --nexo-tint-sky-50: 17 38 56;
+  --nexo-tint-sky-100: 20 49 72;
+  --nexo-tint-blue-50: 20 34 62;
+  --nexo-tint-blue-100: 25 44 80;
+  --nexo-tint-indigo-50: 28 30 64;
+  --nexo-tint-indigo-100: 36 39 82;
+  --nexo-tint-violet-50: 35 26 62;
+  --nexo-tint-violet-100: 46 34 82;
+  --nexo-tint-purple-50: 40 24 62;
+  --nexo-tint-purple-100: 52 31 80;
+  --nexo-tint-orange-50: 52 31 18;
+  --nexo-tint-orange-100: 68 40 22;
+
   --nexo-chart-grid: rgba(148, 163, 184, 0.14);
   --nexo-chart-tick: #b0bdd0;
   --nexo-chart-tooltip-bg: #1e253d;
@@ -261,6 +343,13 @@ html.dark {
 /* Dark Theme A: Sinapsis Viva (Default) */
 html.dark,
 html.dark[data-nexo-theme="sinapsis"] {
+  --background: 228 41% 7%;
+  --card: 228 39% 12%;
+  --popover: 228 39% 12%;
+  --secondary: 226 37% 21%;
+  --muted: 226 37% 21%;
+  --ring: 234 89% 74%;
+
   --nexo-surface-rgb: 11 14 26;
   --nexo-dark-card: 19 24 43;
   --nexo-dark-elevated: 27 34 60;
@@ -275,7 +364,7 @@ html.dark[data-nexo-theme="sinapsis"] {
   --nexo-sidebar-accent-rgb: 165 180 252;
 
   --nexo-primary-rgb: 79 70 229;
-  --nexo-primary-hover-rgb: 99 102 241;
+  --nexo-primary-hover-rgb: 67 56 202;
   --nexo-primary-text-rgb: 165 180 252;
   --nexo-spark-rgb: 255 138 107;
 
@@ -293,7 +382,7 @@ html.dark[data-nexo-theme="sinapsis"] {
 
   --nexo-ai-start: #1e2444;
   --nexo-ai-mid: #4f46e5;
-  --nexo-ai-end: #6366f1;
+  --nexo-ai-end: #5B54EB;
   --nexo-ai-shadow: rgba(99, 102, 241, 0.32);
   --nexo-dropzone-ring: rgba(129, 140, 248, 0.24);
   --nexo-chart-tooltip-bg: #1e253d;
@@ -301,6 +390,13 @@ html.dark[data-nexo-theme="sinapsis"] {
 
 /* Dark Theme B: Editorial Cálido */
 html.dark[data-nexo-theme="editorial"] {
+  --background: 20 9% 7%;
+  --card: 24 10% 10%;
+  --popover: 24 10% 10%;
+  --secondary: 20 10% 17%;
+  --muted: 20 10% 17%;
+  --ring: 14 78% 65%;
+
   --nexo-surface-rgb: 19 17 16;
   --nexo-dark-card: 28 25 23;
   --nexo-dark-elevated: 38 34 32;
@@ -315,7 +411,7 @@ html.dark[data-nexo-theme="editorial"] {
   --nexo-sidebar-accent-rgb: 253 186 116;
 
   --nexo-primary-rgb: 185 74 44;
-  --nexo-primary-hover-rgb: 210 89 56;
+  --nexo-primary-hover-rgb: 154 58 33;
   --nexo-primary-text-rgb: 253 186 116;
   --nexo-spark-rgb: 245 158 11;
 
@@ -333,7 +429,7 @@ html.dark[data-nexo-theme="editorial"] {
 
   --nexo-ai-start: #29221e;
   --nexo-ai-mid: #b94a2c;
-  --nexo-ai-end: #e07a2b;
+  --nexo-ai-end: #C2410C;
   --nexo-ai-shadow: rgba(224, 122, 43, 0.28);
   --nexo-dropzone-ring: rgba(235, 131, 98, 0.24);
   --nexo-chart-tooltip-bg: #262220;
@@ -341,6 +437,13 @@ html.dark[data-nexo-theme="editorial"] {
 
 /* Dark Theme C: Pulso Botánico */
 html.dark[data-nexo-theme="botanico"] {
+  --background: 162 36% 5%;
+  --card: 160 32% 9%;
+  --popover: 160 32% 9%;
+  --secondary: 161 29% 17%;
+  --muted: 161 29% 17%;
+  --ring: 158 64% 52%;
+
   --nexo-surface-rgb: 9 19 16;
   --nexo-dark-card: 16 31 26;
   --nexo-dark-elevated: 23 43 36;
@@ -355,7 +458,7 @@ html.dark[data-nexo-theme="botanico"] {
   --nexo-sidebar-accent-rgb: 110 231 183;
 
   --nexo-primary-rgb: 4 120 87;
-  --nexo-primary-hover-rgb: 5 150 105;
+  --nexo-primary-hover-rgb: 6 95 70;
   --nexo-primary-text-rgb: 110 231 183;
   --nexo-spark-rgb: 163 230 53;
 
@@ -373,7 +476,7 @@ html.dark[data-nexo-theme="botanico"] {
 
   --nexo-ai-start: #122a22;
   --nexo-ai-mid: #047857;
-  --nexo-ai-end: #6d28d9;
+  --nexo-ai-end: #6D28D9;
   --nexo-ai-shadow: rgba(16, 185, 129, 0.28);
   --nexo-dropzone-ring: rgba(52, 211, 153, 0.24);
   --nexo-chart-tooltip-bg: #172b24;
@@ -381,6 +484,13 @@ html.dark[data-nexo-theme="botanico"] {
 
 /* Dark Theme D: Prisma Cinético */
 html.dark[data-nexo-theme="prisma"] {
+  --background: 256 33% 6%;
+  --card: 257 33% 11%;
+  --popover: 257 33% 11%;
+  --secondary: 256 32% 20%;
+  --muted: 256 32% 20%;
+  --ring: 255 92% 76%;
+
   --nexo-surface-rgb: 14 11 22;
   --nexo-dark-card: 23 18 36;
   --nexo-dark-elevated: 33 26 52;
@@ -395,7 +505,7 @@ html.dark[data-nexo-theme="prisma"] {
   --nexo-sidebar-accent-rgb: 196 181 253;
 
   --nexo-primary-rgb: 124 58 237;
-  --nexo-primary-hover-rgb: 139 92 246;
+  --nexo-primary-hover-rgb: 109 40 217;
   --nexo-primary-text-rgb: 196 181 253;
   --nexo-spark-rgb: 251 191 36;
 
@@ -413,226 +523,354 @@ html.dark[data-nexo-theme="prisma"] {
 
   --nexo-ai-start: #24193d;
   --nexo-ai-mid: #7c3aed;
-  --nexo-ai-end: #0d9488;
+  --nexo-ai-end: #0F766E;
   --nexo-ai-shadow: rgba(139, 92, 246, 0.34);
   --nexo-dropzone-ring: rgba(167, 139, 250, 0.25);
   --nexo-chart-tooltip-bg: #211a34;
 }
 
-/* Dark Elevation Surfaces */
-html.dark .bg-white {
-  background-color: rgb(var(--nexo-dark-card));
-}
-html.dark .bg-white\/95 {
-  background-color: rgb(var(--nexo-dark-card) / 0.94);
-}
-html.dark .bg-white\/90 {
-  background-color: rgb(var(--nexo-dark-card) / 0.90);
-}
-html.dark .bg-white\/80 {
-  background-color: rgb(var(--nexo-dark-card) / 0.82);
-}
-html.dark .bg-slate-50,
-html.dark .bg-slate-50\/90,
-html.dark .bg-slate-50\/80,
-html.dark .bg-slate-50\/70,
-html.dark .bg-slate-50\/60,
-html.dark .bg-slate-50\/50 {
-  background-color: rgb(var(--nexo-dark-elevated));
-}
-html.dark .bg-slate-100,
-html.dark .bg-slate-100\/80,
-html.dark .bg-slate-100\/70 {
-  background-color: rgb(var(--nexo-dark-muted));
-}
-html.dark .bg-slate-200,
-html.dark .bg-slate-200\/60,
-html.dark .bg-slate-200\/80 {
-  background-color: rgb(var(--nexo-dark-hover));
-}
-html.dark .hover\:bg-slate-50:hover,
-html.dark .hover\:bg-slate-50\/70:hover,
-html.dark .hover\:bg-slate-50\/80:hover,
-html.dark .hover\:bg-slate-100:hover,
-html.dark .hover\:bg-slate-100\/80:hover,
-html.dark .hover\:bg-slate-200:hover,
-html.dark .hover\:bg-slate-200\/60:hover {
-  background-color: rgb(var(--nexo-dark-hover));
-}
+/* ==========================================================================
+   Low-Specificity Dark Mode Compatibility Layer (`html:where(.dark)`)
+   Adaptive 50/100 surfaces & tints live natively in tailwind.config.ts;
+   keeping specificity at (0,1,1) ensures hover/focus/dark:* utilities always win.
+   ========================================================================== */
+@layer utilities {
+  /* Dark Elevation Surfaces (white & slate-200; slate-50/100 are native CSS vars) */
+  html:where(.dark) .bg-white {
+    background-color: rgb(var(--nexo-dark-card));
+  }
+  html:where(.dark) .bg-white\/95 {
+    background-color: rgb(var(--nexo-dark-card) / 0.94);
+  }
+  html:where(.dark) .bg-white\/90 {
+    background-color: rgb(var(--nexo-dark-card) / 0.9);
+  }
+  html:where(.dark) .bg-white\/80 {
+    background-color: rgb(var(--nexo-dark-card) / 0.82);
+  }
+  html:where(.dark) .bg-slate-200,
+  html:where(.dark) .bg-slate-200\/60,
+  html:where(.dark) .bg-slate-200\/80 {
+    background-color: rgb(var(--nexo-dark-hover));
+  }
+  html:where(.dark) .hover\:bg-slate-200:hover,
+  html:where(.dark) .hover\:bg-slate-200\/60:hover,
+  html:where(.dark) .hover\:bg-slate-200\/70:hover,
+  html:where(.dark) .hover\:bg-white\/80:hover,
+  html:where(.dark) .hover\:bg-white\/70:hover,
+  html:where(.dark) .focus\:bg-white:focus {
+    background-color: rgb(var(--nexo-dark-hover));
+  }
+  html:where(.dark) .disabled\:bg-slate-50:disabled,
+  html:where(.dark) .disabled\:bg-slate-100:disabled {
+    background-color: rgb(var(--nexo-dark-muted));
+  }
+  html:where(.dark) .disabled\:text-slate-500:disabled {
+    color: #94a3b8;
+  }
 
-/* Soft Off-White Typography (zero harsh pure-white halation, AA >= 4.5:1) */
-html.dark .text-slate-900,
-html.dark .text-slate-950 {
-  color: #f1f5f9;
-}
-html.dark .text-slate-800 {
-  color: #e2e8f0;
-}
-html.dark .text-slate-700 {
-  color: #cbd5e1;
-}
-html.dark .text-slate-600 {
-  color: #b0bdd0;
-}
-html.dark .text-slate-500 {
-  color: #9aa8be;
-}
-html.dark .hover\:text-slate-900:hover,
-html.dark .hover\:text-slate-800:hover,
-html.dark .hover\:text-slate-700:hover {
-  color: #f8fafc;
-}
-html.dark .placeholder\:text-slate-500::placeholder,
-html.dark input::placeholder,
-html.dark textarea::placeholder {
-  color: #8896ad;
-}
-html.dark .text-nexo-primary,
-html.dark .hover\:text-nexo-primary:hover {
-  color: rgb(var(--nexo-primary-text-rgb));
-}
-html.dark .hover\:text-nexo-primary-hover:hover {
-  color: rgb(var(--nexo-brand-800));
-}
+  /* White gradient stops -> dark card surface */
+  html:where(.dark) .from-white {
+    --tw-gradient-from: rgb(var(--nexo-dark-card)) var(--tw-gradient-from-position);
+    --tw-gradient-to: rgb(var(--nexo-dark-card) / 0) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
+  }
+  html:where(.dark) .via-white {
+    --tw-gradient-to: rgb(var(--nexo-dark-card) / 0) var(--tw-gradient-to-position);
+    --tw-gradient-stops: var(--tw-gradient-from), rgb(var(--nexo-dark-card)) var(--tw-gradient-via-position), var(--tw-gradient-to);
+  }
+  html:where(.dark) .to-white {
+    --tw-gradient-to: rgb(var(--nexo-dark-card)) var(--tw-gradient-to-position);
+  }
 
-/* Low-Glare Translucent Borders & Dividers */
-html.dark .border-slate-100,
-html.dark .border-slate-100\/80 {
-  border-color: rgb(var(--nexo-dark-border) / 0.14);
-}
-html.dark .border-slate-200,
-html.dark .border-slate-200\/80,
-html.dark .border-slate-200\/90,
-html.dark .border-slate-200\/70 {
-  border-color: rgb(var(--nexo-dark-border) / 0.22);
-}
-html.dark .border-slate-300,
-html.dark .border-slate-300\/80 {
-  border-color: rgb(var(--nexo-dark-border) / 0.32);
-}
-html.dark .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-html.dark .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
-  border-color: rgb(var(--nexo-dark-border) / 0.16);
-}
+  /* Soft Off-White Typography (zero pure-white halation, AA >= 4.5:1 on all tiers) */
+  html:where(.dark) .text-slate-900,
+  html:where(.dark) .text-slate-950 {
+    color: #f1f5f9;
+  }
+  html:where(.dark) .text-slate-800 {
+    color: #e2e8f0;
+  }
+  html:where(.dark) .text-slate-700 {
+    color: #cbd5e1;
+  }
+  html:where(.dark) .text-slate-600 {
+    color: #b6c3d6;
+  }
+  html:where(.dark) .text-slate-500 {
+    color: #a6b4c9;
+  }
+  html:where(.dark) .hover\:text-slate-900:hover,
+  html:where(.dark) .hover\:text-slate-800:hover,
+  html:where(.dark) .hover\:text-slate-700:hover {
+    color: #f8fafc;
+  }
+  html:where(.dark) .placeholder\:text-slate-500::placeholder,
+  html:where(.dark) input::placeholder,
+  html:where(.dark) textarea::placeholder {
+    color: #8e9cb3;
+  }
+  html:where(.dark) .text-nexo-primary,
+  html:where(.dark) .hover\:text-nexo-primary:hover {
+    color: rgb(var(--nexo-primary-text-rgb));
+  }
+  html:where(.dark) .hover\:text-nexo-primary-hover:hover {
+    color: rgb(var(--nexo-brand-800));
+  }
 
-/* Form Controls in Dark Mode */
-html.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-html.dark textarea,
-html.dark select {
-  background-color: rgb(var(--nexo-dark-elevated));
-  border-color: rgb(var(--nexo-dark-border) / 0.26);
-  color: #f1f5f9;
-}
+  /* Low-Glare Translucent Borders & SC 1.4.11 Interactive Control Borders */
+  html:where(.dark) .border-slate-100,
+  html:where(.dark) .border-slate-100\/80 {
+    border-color: rgb(var(--nexo-dark-border) / 0.16);
+  }
+  html:where(.dark) .border-slate-200,
+  html:where(.dark) .border-slate-200\/60,
+  html:where(.dark) .border-slate-200\/70,
+  html:where(.dark) .border-slate-200\/80,
+  html:where(.dark) .border-slate-200\/90 {
+    border-color: rgb(var(--nexo-dark-border) / 0.24);
+  }
+  html:where(.dark) .border-slate-300,
+  html:where(.dark) .border-slate-300\/80,
+  html:where(.dark) .hover\:border-slate-300:hover {
+    border-color: rgb(var(--nexo-dark-border) / 0.62);
+  }
+  html:where(.dark) .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
+  html:where(.dark) .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+    border-color: rgb(var(--nexo-dark-border) / 0.18);
+  }
 
-/* Semantic Status Tints (Amber, Emerald, Rose, Violet, Indigo, Sky, Blue) */
-html.dark .bg-amber-50,
-html.dark .bg-amber-50\/50,
-html.dark .bg-amber-50\/60,
-html.dark .bg-amber-50\/70,
-html.dark .bg-amber-50\/80,
-html.dark .bg-amber-100 {
-  background-color: rgba(245, 158, 11, 0.14);
-}
-html.dark .border-amber-200,
-html.dark .border-amber-200\/80,
-html.dark .border-amber-300 {
-  border-color: rgba(251, 191, 36, 0.32);
-}
-html.dark .text-amber-950,
-html.dark .text-amber-900,
-html.dark .text-amber-900\/90,
-html.dark .text-amber-800,
-html.dark .text-amber-700,
-html.dark .text-amber-600 {
-  color: #fcd34d;
-}
+  /* Semantic Status Borders, Dividers & Text (ALL 10 hues, including -950 & /opacity) */
+  html:where(.dark) .border-amber-200,
+  html:where(.dark) .border-amber-200\/60,
+  html:where(.dark) .border-amber-200\/70,
+  html:where(.dark) .border-amber-200\/80,
+  html:where(.dark) .border-amber-200\/90,
+  html:where(.dark) .border-amber-300 {
+    border-color: rgba(251, 191, 36, 0.34);
+  }
+  html:where(.dark) .divide-amber-200\/70 > :not([hidden]) ~ :not([hidden]) {
+    border-color: rgba(251, 191, 36, 0.28);
+  }
+  html:where(.dark) .text-amber-600,
+  html:where(.dark) .text-amber-700,
+  html:where(.dark) .text-amber-800,
+  html:where(.dark) .text-amber-800\/80,
+  html:where(.dark) .text-amber-900,
+  html:where(.dark) .text-amber-900\/90,
+  html:where(.dark) .text-amber-950 {
+    color: #fcd34d;
+  }
+  html:where(.dark) .hover\:text-amber-600:hover,
+  html:where(.dark) .hover\:text-amber-700:hover,
+  html:where(.dark) .hover\:text-amber-800:hover,
+  html:where(.dark) .hover\:text-amber-950:hover {
+    color: #fde68a;
+  }
 
-html.dark .bg-emerald-50,
-html.dark .bg-emerald-50\/60,
-html.dark .bg-emerald-50\/70,
-html.dark .bg-emerald-100 {
-  background-color: rgba(16, 185, 129, 0.14);
-}
-html.dark .border-emerald-200,
-html.dark .border-emerald-300 {
-  border-color: rgba(52, 211, 153, 0.32);
-}
-html.dark .text-emerald-900,
-html.dark .text-emerald-800,
-html.dark .text-emerald-700,
-html.dark .text-emerald-600 {
-  color: #6ee7b7;
-}
+  html:where(.dark) .border-emerald-200,
+  html:where(.dark) .border-emerald-200\/60,
+  html:where(.dark) .border-emerald-200\/70,
+  html:where(.dark) .border-emerald-200\/80,
+  html:where(.dark) .border-emerald-200\/90,
+  html:where(.dark) .border-emerald-300 {
+    border-color: rgba(52, 211, 153, 0.34);
+  }
+  html:where(.dark) .text-emerald-600,
+  html:where(.dark) .text-emerald-700,
+  html:where(.dark) .text-emerald-800,
+  html:where(.dark) .text-emerald-800\/80,
+  html:where(.dark) .text-emerald-900,
+  html:where(.dark) .text-emerald-900\/90,
+  html:where(.dark) .text-emerald-950 {
+    color: #6ee7b7;
+  }
+  html:where(.dark) .hover\:text-emerald-600:hover,
+  html:where(.dark) .hover\:text-emerald-700:hover,
+  html:where(.dark) .hover\:text-emerald-800:hover,
+  html:where(.dark) .hover\:text-emerald-950:hover {
+    color: #a7f3d0;
+  }
 
-html.dark .bg-rose-50,
-html.dark .bg-rose-50\/60,
-html.dark .bg-rose-100 {
-  background-color: rgba(244, 63, 94, 0.14);
-}
-html.dark .hover\:bg-rose-50:hover {
-  background-color: rgba(244, 63, 94, 0.22);
-}
-html.dark .border-rose-200,
-html.dark .border-rose-300 {
-  border-color: rgba(251, 113, 133, 0.32);
-}
-html.dark .text-rose-900,
-html.dark .text-rose-800,
-html.dark .text-rose-700,
-html.dark .text-rose-600 {
-  color: #fda4af;
-}
+  html:where(.dark) .border-rose-200,
+  html:where(.dark) .border-rose-200\/60,
+  html:where(.dark) .border-rose-200\/70,
+  html:where(.dark) .border-rose-200\/80,
+  html:where(.dark) .border-rose-200\/90,
+  html:where(.dark) .border-rose-300,
+  html:where(.dark) .border-red-200,
+  html:where(.dark) .border-red-200\/60,
+  html:where(.dark) .border-red-200\/70,
+  html:where(.dark) .border-red-200\/80,
+  html:where(.dark) .border-red-200\/90,
+  html:where(.dark) .border-red-300 {
+    border-color: rgba(251, 113, 133, 0.34);
+  }
+  html:where(.dark) .text-rose-600,
+  html:where(.dark) .text-rose-700,
+  html:where(.dark) .text-rose-800,
+  html:where(.dark) .text-rose-800\/80,
+  html:where(.dark) .text-rose-900,
+  html:where(.dark) .text-rose-900\/90,
+  html:where(.dark) .text-rose-950,
+  html:where(.dark) .text-red-600,
+  html:where(.dark) .text-red-700,
+  html:where(.dark) .text-red-800,
+  html:where(.dark) .text-red-800\/80,
+  html:where(.dark) .text-red-900,
+  html:where(.dark) .text-red-900\/90,
+  html:where(.dark) .text-red-950 {
+    color: #fda4af;
+  }
+  html:where(.dark) .hover\:text-rose-600:hover,
+  html:where(.dark) .hover\:text-rose-700:hover,
+  html:where(.dark) .hover\:text-rose-800:hover,
+  html:where(.dark) .hover\:text-rose-950:hover,
+  html:where(.dark) .hover\:text-red-600:hover,
+  html:where(.dark) .hover\:text-red-700:hover,
+  html:where(.dark) .hover\:text-red-800:hover,
+  html:where(.dark) .hover\:text-red-950:hover {
+    color: #fecdd3;
+  }
 
-html.dark .bg-violet-50,
-html.dark .bg-violet-100,
-html.dark .bg-indigo-50,
-html.dark .bg-indigo-100 {
-  background-color: rgba(139, 92, 246, 0.15);
-}
-html.dark .border-violet-200,
-html.dark .border-indigo-200 {
-  border-color: rgba(167, 139, 250, 0.32);
-}
-html.dark .text-violet-900,
-html.dark .text-violet-800,
-html.dark .text-violet-800\/90,
-html.dark .text-violet-700,
-html.dark .text-violet-600,
-html.dark .text-indigo-900,
-html.dark .text-indigo-800,
-html.dark .text-indigo-700 {
-  color: #c4b5fd;
-}
+  html:where(.dark) .border-violet-200,
+  html:where(.dark) .border-violet-200\/60,
+  html:where(.dark) .border-violet-200\/70,
+  html:where(.dark) .border-violet-200\/80,
+  html:where(.dark) .border-violet-200\/90,
+  html:where(.dark) .border-violet-300,
+  html:where(.dark) .border-indigo-200,
+  html:where(.dark) .border-indigo-200\/60,
+  html:where(.dark) .border-indigo-200\/70,
+  html:where(.dark) .border-indigo-200\/80,
+  html:where(.dark) .border-indigo-200\/90,
+  html:where(.dark) .border-indigo-300,
+  html:where(.dark) .border-purple-200,
+  html:where(.dark) .border-purple-200\/60,
+  html:where(.dark) .border-purple-200\/70,
+  html:where(.dark) .border-purple-200\/80,
+  html:where(.dark) .border-purple-200\/90,
+  html:where(.dark) .border-purple-300 {
+    border-color: rgba(167, 139, 250, 0.34);
+  }
+  html:where(.dark) .text-violet-600,
+  html:where(.dark) .text-violet-700,
+  html:where(.dark) .text-violet-800,
+  html:where(.dark) .text-violet-800\/80,
+  html:where(.dark) .text-violet-800\/90,
+  html:where(.dark) .text-violet-900,
+  html:where(.dark) .text-violet-900\/90,
+  html:where(.dark) .text-violet-950,
+  html:where(.dark) .text-indigo-600,
+  html:where(.dark) .text-indigo-700,
+  html:where(.dark) .text-indigo-800,
+  html:where(.dark) .text-indigo-800\/80,
+  html:where(.dark) .text-indigo-900,
+  html:where(.dark) .text-indigo-900\/90,
+  html:where(.dark) .text-indigo-950,
+  html:where(.dark) .text-purple-600,
+  html:where(.dark) .text-purple-700,
+  html:where(.dark) .text-purple-800,
+  html:where(.dark) .text-purple-800\/80,
+  html:where(.dark) .text-purple-900,
+  html:where(.dark) .text-purple-900\/90,
+  html:where(.dark) .text-purple-950 {
+    color: #c4b5fd;
+  }
+  html:where(.dark) .hover\:text-violet-600:hover,
+  html:where(.dark) .hover\:text-violet-700:hover,
+  html:where(.dark) .hover\:text-violet-800:hover,
+  html:where(.dark) .hover\:text-violet-950:hover,
+  html:where(.dark) .hover\:text-indigo-600:hover,
+  html:where(.dark) .hover\:text-indigo-700:hover,
+  html:where(.dark) .hover\:text-indigo-800:hover,
+  html:where(.dark) .hover\:text-indigo-950:hover,
+  html:where(.dark) .hover\:text-purple-600:hover,
+  html:where(.dark) .hover\:text-purple-700:hover,
+  html:where(.dark) .hover\:text-purple-800:hover,
+  html:where(.dark) .hover\:text-purple-950:hover {
+    color: #ddd6fe;
+  }
 
-html.dark .bg-sky-50,
-html.dark .bg-sky-100,
-html.dark .bg-blue-50,
-html.dark .bg-blue-100 {
-  background-color: rgba(56, 189, 248, 0.14);
-}
-html.dark .border-sky-200,
-html.dark .border-blue-200 {
-  border-color: rgba(56, 189, 248, 0.30);
-}
-html.dark .text-sky-900,
-html.dark .text-sky-800,
-html.dark .text-sky-700,
-html.dark .text-blue-900,
-html.dark .text-blue-800,
-html.dark .text-blue-700 {
-  color: #7dd3fc;
+  html:where(.dark) .border-sky-200,
+  html:where(.dark) .border-sky-200\/60,
+  html:where(.dark) .border-sky-200\/70,
+  html:where(.dark) .border-sky-200\/80,
+  html:where(.dark) .border-sky-200\/90,
+  html:where(.dark) .border-sky-300,
+  html:where(.dark) .border-blue-200,
+  html:where(.dark) .border-blue-200\/60,
+  html:where(.dark) .border-blue-200\/70,
+  html:where(.dark) .border-blue-200\/80,
+  html:where(.dark) .border-blue-200\/90,
+  html:where(.dark) .border-blue-300 {
+    border-color: rgba(56, 189, 248, 0.34);
+  }
+  html:where(.dark) .text-sky-600,
+  html:where(.dark) .text-sky-700,
+  html:where(.dark) .text-sky-800,
+  html:where(.dark) .text-sky-800\/80,
+  html:where(.dark) .text-sky-900,
+  html:where(.dark) .text-sky-900\/90,
+  html:where(.dark) .text-sky-950,
+  html:where(.dark) .text-blue-600,
+  html:where(.dark) .text-blue-700,
+  html:where(.dark) .text-blue-800,
+  html:where(.dark) .text-blue-800\/80,
+  html:where(.dark) .text-blue-900,
+  html:where(.dark) .text-blue-900\/90,
+  html:where(.dark) .text-blue-950 {
+    color: #7dd3fc;
+  }
+  html:where(.dark) .hover\:text-sky-600:hover,
+  html:where(.dark) .hover\:text-sky-700:hover,
+  html:where(.dark) .hover\:text-sky-800:hover,
+  html:where(.dark) .hover\:text-sky-950:hover,
+  html:where(.dark) .hover\:text-blue-600:hover,
+  html:where(.dark) .hover\:text-blue-700:hover,
+  html:where(.dark) .hover\:text-blue-800:hover,
+  html:where(.dark) .hover\:text-blue-950:hover {
+    color: #bae6fd;
+  }
+
+  html:where(.dark) .border-orange-200,
+  html:where(.dark) .border-orange-200\/60,
+  html:where(.dark) .border-orange-200\/70,
+  html:where(.dark) .border-orange-200\/80,
+  html:where(.dark) .border-orange-200\/90,
+  html:where(.dark) .border-orange-300 {
+    border-color: rgba(251, 146, 60, 0.34);
+  }
+  html:where(.dark) .text-orange-600,
+  html:where(.dark) .text-orange-700,
+  html:where(.dark) .text-orange-800,
+  html:where(.dark) .text-orange-800\/80,
+  html:where(.dark) .text-orange-900,
+  html:where(.dark) .text-orange-900\/90,
+  html:where(.dark) .text-orange-950 {
+    color: #fdba74;
+  }
+  html:where(.dark) .hover\:text-orange-600:hover,
+  html:where(.dark) .hover\:text-orange-700:hover,
+  html:where(.dark) .hover\:text-orange-800:hover,
+  html:where(.dark) .hover\:text-orange-950:hover {
+    color: #fed7aa;
+  }
 }
 
 /* Contrast Protection Guards on Bright Solid Badges / Avatars */
 html.dark .bg-\[\#f59e0b\],
+html.dark .bg-\[\#f59e0b\].text-amber-950,
 html.dark .bg-amber-400,
 html.dark .bg-amber-500 {
   color: #451a03;
 }
-html.dark .bg-nexo-spark {
+html.dark .bg-nexo-spark,
+html.dark .bg-nexo-spark.text-slate-950 {
   color: #0f172a;
 }
-html.dark .bg-nexo-sidebar-accent {
+html.dark .bg-nexo-sidebar-accent,
+html.dark .bg-nexo-sidebar-accent.text-nexo-sidebar {
   color: rgb(var(--nexo-sidebar-rgb));
 }
 html.dark .text-white {
@@ -852,6 +1090,13 @@ html.dark .text-white {
   color: #64748b;
   box-shadow: none;
   cursor: not-allowed;
+}
+
+html.dark button.nexo-ai-btn:disabled,
+html.dark .nexo-ai-btn:disabled.text-white {
+  background: rgb(var(--nexo-dark-muted));
+  color: #a6b4c9;
+  box-shadow: none;
 }
 
 @media (hover: hover) and (pointer: fine) {

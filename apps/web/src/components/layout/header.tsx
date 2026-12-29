@@ -125,7 +125,7 @@ export function Header() {
           aria-expanded={menuOpen}
           aria-haspopup="menu"
           aria-label="Menú de usuario y sesión"
-          className="flex items-center gap-2 min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-[transform,background-color,border-color] duration-150 ease-nexo-out active:scale-[0.97] touch-manipulation text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
+          className="flex items-center gap-2 min-h-[44px] px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition-[transform,background-color,border-color] duration-150 ease-nexo-out active:scale-[0.97] touch-manipulation text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring"
         >
           <span className="h-7 w-7 rounded-full bg-nexo-sidebar text-nexo-sidebar-accent text-[11px] font-bold flex items-center justify-center flex-shrink-0">
             {initials}

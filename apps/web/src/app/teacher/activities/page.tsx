@@ -537,7 +537,7 @@ function TeacherActivitiesWorkspace() {
                           <Button
                             size="sm"
                             onClick={() => handlePublish(act.id)}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold px-3 py-1 shadow-xs"
+                            className="bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold px-3 py-1 shadow-xs"
                           >
                             Publicar
                           </Button>
@@ -1595,7 +1595,7 @@ function ActivityResultsModal({
 
         {/* Modal Footer */}
         <div className="px-6 py-4 border-t border-slate-100 flex items-center justify-end">
-          <Button type="button" onClick={onClose} className="rounded-xl text-xs bg-slate-800 text-white font-semibold">
+          <Button type="button" onClick={onClose} className="rounded-xl text-xs bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold">
             Cerrar analítica
           </Button>
         </div>

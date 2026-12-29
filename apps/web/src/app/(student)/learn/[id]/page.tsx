@@ -684,7 +684,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                         ? "bg-white text-nexo-primary border border-teal-300 shadow-2xs"
                         : isPast
                           ? "text-emerald-800 hover:bg-emerald-50/70"
-                          : "text-slate-600 hover:bg-white/70 hover:text-slate-900"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                     )}
                   >
                     <span
@@ -841,7 +841,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
                 </h4>
               )}
               {analogyText && (
-                <p className="text-xs sm:text-sm leading-relaxed text-[#134e4a]/90">
+                <p className="text-xs sm:text-sm leading-relaxed text-brand-800">
                   {analogyText}
                 </p>
               )}

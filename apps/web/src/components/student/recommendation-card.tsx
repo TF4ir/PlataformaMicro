@@ -101,7 +101,7 @@ export function RecommendationCard({
               </Badge>
             )}
             {shortExpiry && (
-              <span className="text-[11px] text-teal-100/80 ml-auto">
+              <span className="text-[11px] text-white/80 ml-auto">
                 Disponible hasta {shortExpiry}
               </span>
             )}
@@ -113,12 +113,12 @@ export function RecommendationCard({
           </h3>
 
           {/* 3. Compact dot-separated meta line */}
-          <p className="text-xs text-teal-100/90 font-medium">
+          <p className="text-xs text-white/90 font-medium">
             {metaSegments.join(" · ")}
           </p>
 
           {/* 4. Short empathetic sentence + single primary CTA */}
-          <p className="text-xs sm:text-sm text-teal-50/90 leading-relaxed">
+          <p className="text-xs sm:text-sm text-white/90 leading-relaxed">
             {reasonInfo.shortDescription}
           </p>
 
@@ -128,7 +128,7 @@ export function RecommendationCard({
               size="lg"
               disabled={isStarting || disabled}
               onClick={() => onStart(recommendation.id)}
-              className="bg-nexo-sidebar-accent hover:bg-[#52c7b8] text-nexo-sidebar font-bold rounded-xl gap-2 min-h-[44px] shadow-sm"
+              className="bg-nexo-sidebar-accent hover:opacity-90 text-nexo-sidebar font-bold rounded-xl gap-2 min-h-[44px] shadow-sm"
             >
               {isStarting ? (
                 <>
@@ -146,7 +146,7 @@ export function RecommendationCard({
             {showDetailLink && (
               <Button asChild
                 variant="ghost"
-                className="rounded-xl text-teal-100 hover:bg-white/10 hover:text-white min-h-[44px] text-xs"
+                className="rounded-xl text-white/90 hover:bg-white/10 hover:text-white min-h-[44px] text-xs"
               >
                 <Link href={`/recommendations/${recommendation.id}`}>
                   Ver detalles

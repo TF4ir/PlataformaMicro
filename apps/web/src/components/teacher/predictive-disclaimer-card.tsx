@@ -40,7 +40,7 @@ export function PredictiveSummaryPanel({
   );
 
   return (
-    <Card className="rounded-2xl border-indigo-200/80 bg-gradient-to-br from-indigo-50/40 via-white to-slate-50/70 p-5 shadow-xs space-y-4">
+    <Card className="rounded-2xl border-indigo-200/80 bg-gradient-to-br from-indigo-50/40 via-nexo-card to-slate-50/70 p-5 shadow-xs space-y-4">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
           <div className="h-8 w-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center flex-shrink-0">

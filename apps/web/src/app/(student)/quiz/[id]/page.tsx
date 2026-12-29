@@ -631,7 +631,7 @@ export default function QuizActivePage() {
   // 3. Pre-Quiz Instructions Landing View
   if (!hasStarted && activity) {
     return (
-      <div className="min-h-screen bg-slate-50/40 flex flex-col py-8 px-4 sm:px-6">
+      <div className="min-h-screen bg-nexo-surface flex flex-col py-8 px-4 sm:px-6">
         <header className="max-w-2xl mx-auto w-full space-y-4 pb-6">
           <div className="flex items-center justify-between">
             <Link
@@ -861,7 +861,7 @@ export default function QuizActivePage() {
                     className={cn(
                       "w-full flex items-center justify-between p-4 rounded-2xl border text-left min-h-[56px] active:scale-[0.985] touch-manipulation transition-[border-color,background-color,box-shadow,transform] duration-150 ease-nexo-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                       isSelected
-                        ? "border-nexo-primary bg-[#f0fdfa] shadow-xs ring-1 ring-nexo-primary"
+                        ? "border-nexo-primary bg-brand-50 shadow-xs ring-1 ring-nexo-primary"
                         : "border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50/50"
                     )}
                   >

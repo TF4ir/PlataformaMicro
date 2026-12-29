@@ -64,7 +64,7 @@ export default function PasswordRecoveryPage() {
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               Recuperar acceso
             </h1>
-            <p className="text-xs text-slate-500 leading-relaxed">
+            <p className="text-xs text-slate-600 leading-relaxed">
               Esta pantalla no restablece contraseñas automáticamente. Para
               proteger tu cuenta, el cambio de acceso se coordina con tu
               institución educativa.
