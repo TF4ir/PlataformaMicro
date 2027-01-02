@@ -732,14 +732,14 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight leading-tight">
               {sections.length > 1
                 ? currentSection.heading || resolveContentTitle(microcontent)
                 : resolveContentTitle(microcontent)}
             </h1>
 
             {(currentSection.lead || reasonInfo?.shortDescription) && (
-              <p className="text-sm text-slate-600 leading-relaxed">
+              <p className="text-sm text-slate-600 leading-relaxed max-w-[65ch]">
                 {currentSection.lead || reasonInfo?.shortDescription}
               </p>
             )}
@@ -825,7 +825,7 @@ export default function MicrolearningLessonPage({ params }: LearnPageProps) {
 
         {/* Body paragraphs */}
         {currentSection.body && (
-          <div className="prose prose-teal max-w-none text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line">
+          <div className="prose prose-teal max-w-[65ch] text-slate-700 text-sm sm:text-base leading-relaxed whitespace-pre-line">
             <p>{currentSection.body}</p>
           </div>
         )}

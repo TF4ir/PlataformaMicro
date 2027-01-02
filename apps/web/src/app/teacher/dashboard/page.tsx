@@ -136,7 +136,7 @@ export default function TeacherDashboardPage() {
       {/* Compact Header with Section Filter & Primary Navigation Action */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Hola, {teacherName}
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
@@ -259,12 +259,12 @@ export default function TeacherDashboardPage() {
 
       {/* Compact 4-KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-slate-500">Estudiantes</p>
             <Users className="w-4 h-4 text-teal-700" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
             {data ? data.total_students : "—"}
           </p>
           <p className="text-[11px] text-slate-500">
@@ -274,12 +274,12 @@ export default function TeacherDashboardPage() {
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-slate-500">Cuestionarios</p>
             <BookOpen className="w-4 h-4 text-purple-700" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
             {data ? data.published_activities : "—"}
           </p>
           <p className="text-[11px] text-slate-500">
@@ -287,30 +287,30 @@ export default function TeacherDashboardPage() {
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-slate-500">Precisión observada</p>
             <Award className="w-4 h-4 text-emerald-700" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
             {averageAccuracyText}
           </p>
-          <p className="text-[11px] text-emerald-700 font-medium">
+          <p className="text-[11px] text-emerald-700 font-medium tabular-nums">
             {data
               ? `${data.total_attempts} intentos · ${observedAnswersCount} resp.`
               : "No disponible"}
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <div className="flex items-center justify-between">
             <p className="text-xs font-semibold text-slate-500">Repasos cerrados</p>
             <TrendingUp className="w-4 h-4 text-amber-700" aria-hidden="true" />
           </div>
-          <p className="text-2xl font-extrabold text-slate-900">
+          <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
             {data ? data.completed_reviews_count : "—"}
           </p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-[11px] text-slate-500 tabular-nums">
             {data
               ? `${data.active_recommendations_count} activo(s)`
               : "No disponible"}

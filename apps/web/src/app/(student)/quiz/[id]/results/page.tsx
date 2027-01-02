@@ -277,7 +277,7 @@ export default function QuizResultsFeedbackPage() {
                     ? "Buen avance"
                     : "Refuerzo sugerido"}
                 </Badge>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
                   {isHighMastery
                     ? `¡Excelente trabajo, ${results.student_name.split(" ")[0]}!`
                     : isMediumMastery

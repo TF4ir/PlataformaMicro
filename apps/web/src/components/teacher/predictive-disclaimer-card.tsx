@@ -40,13 +40,16 @@ export function PredictiveSummaryPanel({
   );
 
   return (
-    <Card className="rounded-2xl border-indigo-200/80 bg-gradient-to-br from-indigo-50/40 via-nexo-card to-slate-50/70 p-5 shadow-xs space-y-4">
+    <Card className="rounded-xl nexo-estimated-card border-dashed border-indigo-300/90 p-5 shadow-none space-y-4">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="h-8 w-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center flex-shrink-0">
+          <div className="h-8 w-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center flex-shrink-0">
             <Brain className="h-4 w-4" aria-hidden="true" />
           </div>
           <h2 className="text-base font-bold text-slate-900">{title}</h2>
+          <Badge variant="outline" className="text-[10px] gap-1 bg-indigo-100/80 border-indigo-300 text-indigo-900 font-semibold">
+            Estimado
+          </Badge>
           <Badge variant="outline" className="text-[10px] gap-1 bg-white border-indigo-200 text-indigo-800">
             <Lock className="h-3 w-3" aria-hidden="true" />
             Solo lectura
@@ -73,21 +76,21 @@ export function PredictiveSummaryPanel({
 
       {/* Read-only predictive metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="rounded-xl bg-white border border-indigo-100 px-4 py-3 space-y-0.5">
+        <div className="rounded-lg bg-white border border-indigo-100 px-4 py-3 space-y-0.5">
           <p className="text-[11px] font-semibold text-slate-500">
             Dominio estimado promedio
           </p>
-          <p className="text-2xl font-extrabold text-indigo-950">{avgMastery}</p>
-          <p className="text-[11px] text-slate-500">
+          <p className="text-2xl font-extrabold text-indigo-950 tabular-nums">{avgMastery}</p>
+          <p className="text-[11px] text-slate-500 tabular-nums">
             {studentsWithEstimates} alumno(s) · {kcsWithEstimates} tema(s)
           </p>
         </div>
 
-        <div className="rounded-xl bg-white border border-indigo-100 px-4 py-3 space-y-0.5">
+        <div className="rounded-lg bg-white border border-indigo-100 px-4 py-3 space-y-0.5">
           <p className="text-[11px] font-semibold text-slate-500">
             Retención proyectada promedio
           </p>
-          <p className="text-2xl font-extrabold text-indigo-950">{avgRetention}</p>
+          <p className="text-2xl font-extrabold text-indigo-950 tabular-nums">{avgRetention}</p>
           <p className="text-[11px] text-slate-500">
             Estimación probabilística
           </p>

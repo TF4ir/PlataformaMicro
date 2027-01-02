@@ -5,7 +5,8 @@
 @layer base {
   :root,
   [data-nexo-theme="sinapsis"] {
-    --background: 220 100% 99%;
+    color-scheme: light;
+    --background: 45 25% 97%;
     --foreground: 222.2 84% 4.9%;
 
     --card: 0 0% 100%;
@@ -33,9 +34,9 @@
     --input: 221 43% 92%;
     --ring: 245 58% 51%;
 
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
-    /* Default Nexo Theme — Dirección A: Sinapsis Viva (Indigo + Coral Spark) */
+    /* Default Nexo Theme — Dirección A: Sinapsis Viva (Indigo + Coral Spark on Editorial Paper) */
     --nexo-primary-rgb: 67 56 202;
     --nexo-primary-hover-rgb: 49 46 129;
     --nexo-primary-text-rgb: 67 56 202;
@@ -44,7 +45,7 @@
     --nexo-sidebar-border-rgb: 40 46 84;
     --nexo-sidebar-deep-rgb: 12 14 30;
     --nexo-sidebar-accent-rgb: 165 180 252;
-    --nexo-surface-rgb: 248 250 255;
+    --nexo-surface-rgb: 250 249 246;
     --nexo-card-rgb: 255 255 255;
     --nexo-elevated-rgb: 248 250 252;
     --nexo-muted-rgb: 241 245 249;
@@ -112,12 +113,13 @@
     --nexo-lavender-text: #6d28d9;
 
     /* Motion tokens (GPU-composited, crisp dashboard feel) */
-    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
     --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     --duration-press: 150ms;
     --duration-ui: 200ms;
     --duration-modal: 220ms;
+    accent-color: rgb(var(--nexo-primary-rgb));
   }
 
   /* Theme B: Editorial Cálido (Warm Ivory + Terracotta + Sage) */
@@ -243,10 +245,24 @@
   * {
     @apply border-border;
   }
+  html {
+    scroll-padding-top: 4.5rem;
+    scrollbar-gutter: stable;
+    scrollbar-color: var(--nexo-scrollbar-thumb) transparent;
+    scrollbar-width: thin;
+  }
   body {
-    @apply bg-nexo-surface text-foreground antialiased min-h-screen selection:bg-brand-100 selection:text-brand-900;
-    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    @apply bg-nexo-surface font-sans text-foreground antialiased min-h-screen selection:bg-brand-100 selection:text-brand-900;
     font-feature-settings: "rlig" 1, "calt" 1;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  blockquote {
+    text-wrap: pretty;
   }
   html.dark * {
     --tw-ring-offset-color: rgb(var(--nexo-dark-card));
@@ -263,20 +279,68 @@
   }
 }
 
-/* Custom scrollbar for clean UX */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+/* Custom scrollbar fallback for engines without standard scrollbar-color */
+@supports not (scrollbar-color: auto) {
+  html {
+    scrollbar-width: auto;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--nexo-scrollbar-thumb);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--nexo-scrollbar-thumb-hover);
+  }
 }
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-::-webkit-scrollbar-thumb {
-  background: var(--nexo-scrollbar-thumb);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--nexo-scrollbar-thumb-hover);
+
+/* ==========================================================================
+   Swiss Academic Hybrid System Components
+   - Selective Atmospheric Glass on sticky header & specular dark edge
+   - Explicit Observed (solid 1px) vs Estimated (dashed tinted) surfaces
+   ========================================================================== */
+@layer components {
+  .nexo-glass-header {
+    background-color: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 1px 0 rgb(15 23 42 / 0.04);
+  }
+  html.dark .nexo-glass-header {
+    background-color: rgb(var(--nexo-dark-card) / 0.8);
+    border-bottom-color: rgb(var(--nexo-dark-border) / 0.22);
+    box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.04);
+  }
+
+  .nexo-specular-surface {
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+  }
+  html.dark .nexo-specular-surface {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 14px 36px -12px rgb(0 0 0 / 0.55);
+  }
+
+  .nexo-observed-card {
+    border-style: solid;
+    border-width: 1px;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  }
+
+  .nexo-estimated-card {
+    border-style: dashed;
+    border-width: 1px;
+    background-color: rgb(var(--nexo-tint-indigo-50) / 0.55);
+  }
+  html.dark .nexo-estimated-card {
+    background-color: rgb(var(--nexo-tint-indigo-50) / 0.65);
+    border-color: rgba(165, 180, 252, 0.42);
+  }
 }
 
 /* ==========================================================================
@@ -285,6 +349,7 @@
    ========================================================================== */
 html.dark {
   color-scheme: dark;
+  accent-color: rgb(var(--nexo-ring-rgb));
   --background: 228 41% 7%;
   --foreground: 210 40% 96%;
   --card: 228 39% 12%;

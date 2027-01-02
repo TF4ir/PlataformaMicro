@@ -39,6 +39,10 @@ const config: Config = {
       },
     },
     extend: {
+      fontFamily: {
+        sans: ["var(--font-sans)", "system-ui", "-apple-system", "sans-serif"],
+        display: ["var(--font-display)", "Georgia", "serif"],
+      },
       colors: {
         nexo: {
           primary: "rgb(var(--nexo-primary-rgb) / <alpha-value>)",
@@ -114,9 +118,12 @@ const config: Config = {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+        control: "0.5rem",
+        card: "0.75rem",
+        hero: "1rem",
       },
       transitionTimingFunction: {
-        "nexo-out": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "nexo-out": "cubic-bezier(0.22, 1, 0.36, 1)",
         "nexo-drawer": "cubic-bezier(0.32, 0.72, 0, 1)",
       },
     },

@@ -109,7 +109,7 @@ export default function StudentProgressPage() {
     return (
       <div className="space-y-6 pb-12 max-w-2xl mx-auto">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900">
             Mi progreso y consolidación
           </h1>
           <p className="text-slate-500 text-sm mt-1">
@@ -240,7 +240,7 @@ export default function StudentProgressPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Mi progreso
           </h1>
           <p className="text-slate-600 text-sm">
@@ -295,7 +295,7 @@ export default function StudentProgressPage() {
 
       {/* 4 Compact Observed Summary Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <p className="text-xs font-medium text-slate-500">
             Evaluaciones completadas
           </p>
@@ -308,7 +308,7 @@ export default function StudentProgressPage() {
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <p className="text-xs font-medium text-slate-500">
             Precisión observada
           </p>
@@ -322,7 +322,7 @@ export default function StudentProgressPage() {
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <p className="text-xs font-medium text-slate-500">
             Temas consolidados
           </p>
@@ -345,7 +345,7 @@ export default function StudentProgressPage() {
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <p className="text-xs font-medium text-slate-500">
             Tiempo semanal
           </p>
@@ -389,7 +389,7 @@ export default function StudentProgressPage() {
       )}
 
       {/* Evolution Chart */}
-      <Card className="rounded-3xl border-slate-200/80 p-5 sm:p-6 shadow-2xs bg-white space-y-4">
+      <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-5 sm:p-6 bg-white space-y-4">
         <div>
           <h2 className="text-base font-bold text-slate-900">
             Evolución en cuestionarios
@@ -572,11 +572,19 @@ export default function StudentProgressPage() {
 
                     {/* Columna 2: Estimación de consolidación (solo Grupo Experimental) */}
                     {!isControlGroup && (
-                      <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-3.5 flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-[11px] font-bold uppercase tracking-wider text-teal-900">
-                            Estimación de consolidación (modelo predictivo)
-                          </h4>
+                      <div className="rounded-xl nexo-estimated-card border-dashed border-indigo-300/90 p-3.5 flex flex-col justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <h4 className="text-[11px] font-bold uppercase tracking-wider text-indigo-900">
+                              Estimación de consolidación (modelo predictivo)
+                            </h4>
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] border-indigo-300 bg-indigo-100/70 text-indigo-900 font-semibold shrink-0"
+                            >
+                              Estimado
+                            </Badge>
+                          </div>
                           <Badge
                             variant={bandInfo.variant}
                             className="text-[10px] shrink-0"

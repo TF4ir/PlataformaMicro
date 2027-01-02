@@ -213,7 +213,7 @@ export default function TeacherStudentDetailPage() {
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                   {detail.full_name}
                 </h1>
                 <Badge variant={statusBadge.variant} className="text-[11px]">
@@ -471,16 +471,21 @@ export default function TeacherStudentDetailPage() {
                         </p>
                       </div>
 
-                      <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">
-                            Estimación del modelo (solo lectura)
-                          </p>
+                      <div className="rounded-lg nexo-estimated-card border-dashed border-indigo-300/90 p-3.5 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">
+                              Estimación del modelo (solo lectura)
+                            </p>
+                            <Badge variant="outline" className="text-[10px] border-indigo-300 bg-indigo-100/70 text-indigo-900 font-semibold">
+                              Estimado
+                            </Badge>
+                          </div>
                           <Badge variant={kcBand.variant} className="text-[10px]">
                             {kcBand.badgeLabel}
                           </Badge>
                         </div>
-                        <div className="flex flex-wrap gap-4 text-xs text-slate-700">
+                        <div className="flex flex-wrap gap-4 text-xs text-slate-700 tabular-nums">
                           <span>
                             Dominio est.:{" "}
                             <strong>

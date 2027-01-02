@@ -297,7 +297,7 @@ export function LearningPlanSection({
                   </span>
                 )}
               </div>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900">
+              <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900">
                 {planView.title}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
@@ -335,7 +335,7 @@ export function LearningPlanSection({
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {planView.badgeLabel}
               </Badge>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900">
+              <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900">
                 {planView.title}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
@@ -367,7 +367,7 @@ export function LearningPlanSection({
 
       {planView.state === "cold_start_diagnostic" && (
         <div
-          className="relative overflow-hidden rounded-3xl p-6 sm:p-7 text-white shadow-md"
+          className="relative overflow-hidden rounded-2xl p-6 sm:p-7 text-white shadow-md nexo-specular-surface"
           style={{
             background:
               "radial-gradient(circle at 85% 45%, rgb(var(--nexo-sidebar-accent-rgb) / 0.24), transparent 45%), linear-gradient(145deg, rgb(var(--nexo-sidebar-rgb)) 0%, rgb(var(--nexo-sidebar-hover-rgb)) 55%, rgb(var(--nexo-primary-rgb)) 100%)",
@@ -381,7 +381,7 @@ export function LearningPlanSection({
               <Sparkles className="w-3.5 h-3.5" />
               {planView.badgeLabel}
             </Badge>
-            <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
               {planView.diagnosticTitle}
             </h3>
             <p className="text-xs sm:text-sm text-white/90">
@@ -410,7 +410,7 @@ export function LearningPlanSection({
                 <Sparkles className="w-3.5 h-3.5" />
                 {planView.badgeLabel}
               </Badge>
-              <h3 className="text-xl font-bold text-slate-900">
+              <h3 className="font-display text-xl font-bold tracking-tight text-slate-900">
                 {planView.initialMicrocontentTitle}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
@@ -438,7 +438,7 @@ export function LearningPlanSection({
                 <Compass className="w-3.5 h-3.5 text-teal-700" />
                 {planView.badgeLabel}
               </Badge>
-              <h3 className="text-xl font-bold text-slate-900">
+              <h3 className="font-display text-xl font-bold tracking-tight text-slate-900">
                 {planView.title}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">

@@ -107,7 +107,7 @@ export default function TeacherStudentsPage() {
       {/* Compact Header */}
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Estudiantes
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">

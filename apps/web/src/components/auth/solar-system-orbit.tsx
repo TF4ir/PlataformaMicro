@@ -49,7 +49,7 @@ export function SolarSystemOrbit() {
 
       {/* Orbit Ring 4 (Outermost - 540px) */}
       <div
-        className="absolute w-[340px] h-[340px] sm:w-[460px] sm:h-[460px] lg:w-[540px] lg:h-[540px] rounded-full border border-nexo-sidebar-accent/20 animate-orbit-outer"
+        className="absolute w-[356px] h-[356px] sm:w-[460px] sm:h-[460px] lg:w-[540px] lg:h-[540px] rounded-full border border-nexo-sidebar-accent/20 animate-orbit-outer"
         style={{ animationDelay: `-${delays.ring4}s` }}
       >
         {/* Badge: 8 min al día */}
@@ -73,7 +73,7 @@ export function SolarSystemOrbit() {
 
       {/* Orbit Ring 3 (420px) */}
       <div
-        className="absolute w-[260px] h-[260px] sm:w-[360px] sm:h-[360px] lg:w-[420px] lg:h-[420px] rounded-full border border-nexo-sidebar-accent/25 animate-orbit-slow"
+        className="absolute w-[294px] h-[294px] sm:w-[360px] sm:h-[360px] lg:w-[420px] lg:h-[420px] rounded-full border border-nexo-sidebar-accent/25 animate-orbit-slow"
         style={{ animationDelay: `-${delays.ring3}s` }}
       >
         {/* Badge: Progreso */}
@@ -97,7 +97,7 @@ export function SolarSystemOrbit() {
 
       {/* Orbit Ring 2 (300px) */}
       <div
-        className="absolute w-[185px] h-[185px] sm:w-[260px] sm:h-[260px] lg:w-[300px] lg:h-[300px] rounded-full border border-nexo-sidebar-accent/30 animate-orbit-medium"
+        className="absolute w-[228px] h-[228px] sm:w-[260px] sm:h-[260px] lg:w-[300px] lg:h-[300px] rounded-full border border-nexo-sidebar-accent/30 animate-orbit-medium"
         style={{ animationDelay: `-${delays.ring2}s` }}
       >
         {/* Badge: Microlecciones */}
@@ -131,13 +131,13 @@ export function SolarSystemOrbit() {
       </div>
 
       {/* Central Sun / Nexo Nodal Core */}
-      <div className="relative flex items-center justify-center">
+      <div className="relative z-10 flex items-center justify-center">
         {/* Outer glowing radial halo */}
-        <div className="absolute w-28 h-28 rounded-full bg-nexo-primary/35 blur-xl animate-pulse-glow" />
+        <div className="absolute w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-nexo-primary/35 blur-xl animate-pulse-glow" />
 
         {/* Intermediate aura */}
-        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-nexo-sidebar-hover/80 border border-nexo-sidebar-accent/40 flex items-center justify-center shadow-2xl">
-          <NexoLogo size="lg" />
+        <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl bg-nexo-sidebar-hover/80 border border-nexo-sidebar-accent/40 flex items-center justify-center shadow-2xl">
+          <NexoLogo size="lg" className="h-11 w-11 sm:h-16 sm:w-16" />
         </div>
       </div>
     </div>

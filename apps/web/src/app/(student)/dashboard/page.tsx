@@ -115,7 +115,7 @@ export default function StudentDashboardPage() {
           <p className="text-xs font-semibold capitalize text-nexo-primary">
             {todayStr}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 mt-1">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900 mt-1">
             Mi espacio de aprendizaje
           </h1>
         </div>
@@ -202,7 +202,7 @@ export default function StudentDashboardPage() {
             {todayStr}
             {primaryCourseContext ? ` · ${primaryCourseContext}` : ""}
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-0.5">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-0.5">
             Hola, {studentName.split(" ")[0]}
           </h1>
         </div>
@@ -336,7 +336,7 @@ export default function StudentDashboardPage() {
       {/* ZONA 2: Tira compacta de progreso */}
       <section aria-label="Resumen de tu progreso" className="space-y-2.5">
         <div
-          className={`rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs grid grid-cols-1 ${
+          className={`rounded-xl border border-slate-200/90 nexo-observed-card bg-white px-4 py-3.5 grid grid-cols-1 ${
             isControlGroup ? "sm:grid-cols-2" : "sm:grid-cols-3"
           } divide-y sm:divide-y-0 sm:divide-x divide-slate-100 gap-3 sm:gap-0`}
         >

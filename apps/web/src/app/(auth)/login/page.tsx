@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, Suspense } from "react";
+import React, { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -46,6 +46,26 @@ function LoginFormContent() {
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!helpOpen) return;
+    function handleOutside(event: MouseEvent) {
+      if (helpRef.current && !helpRef.current.contains(event.target as Node)) {
+        setHelpOpen(false);
+      }
+    }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setHelpOpen(false);
+    }
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, [helpOpen]);
 
   // If redirect query was pointing to /teacher, set default tab to teacher
   useEffect(() => {
@@ -164,7 +184,7 @@ function LoginFormContent() {
           <div className="flex items-center gap-2.5">
             <NexoLogo size="sm" />
             <div>
-              <span className="text-sm font-extrabold tracking-tight text-white block leading-none">
+              <span className="font-display text-sm font-bold tracking-tight text-white block leading-none">
                 Nexo
               </span>
               <span className="text-[10px] text-nexo-sidebar-accent/90 block mt-0.5">
@@ -233,7 +253,7 @@ function LoginFormContent() {
         <div className="hidden lg:flex items-center gap-3 relative z-20">
           <NexoLogo size="md" />
           <div>
-            <h1 className="text-xl font-bold tracking-tight text-white leading-none">
+            <h1 className="font-display text-xl font-bold tracking-tight text-white leading-none">
               Nexo
             </h1>
             <p className="text-[11px] text-nexo-sidebar-accent/90 mt-1">
@@ -256,7 +276,7 @@ function LoginFormContent() {
           </div>
 
           {/* Unbreakable 3-Line Title */}
-          <h2 className="text-2xl sm:text-3xl md:text-4xl lg:text-[40px] xl:text-[48px] 2xl:text-[54px] font-extrabold tracking-tight text-white leading-[1.12]">
+          <h2 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-[40px] xl:text-[46px] 2xl:text-[52px] font-bold tracking-tight text-white leading-[1.12]">
             <span className="whitespace-nowrap">Lo importante no es</span> <br />
             <span className="whitespace-nowrap">estudiar más.</span> <br />
             <span className="whitespace-nowrap text-nexo-sidebar-accent">
@@ -273,14 +293,14 @@ function LoginFormContent() {
 
         {/* Bottom Social Proof / Community Evidence */}
         <div className="flex items-center gap-3 pt-6 relative z-20 border-t border-nexo-sidebar-border/80">
-          <div className="flex -space-x-2">
-            <div className="h-7 w-7 rounded-full bg-[#f59e0b] text-amber-950 font-bold text-[10px] flex items-center justify-center ring-2 ring-nexo-sidebar">
+          <div className="flex -space-x-2 flex-shrink-0">
+            <div className="h-7 w-7 flex-shrink-0 rounded-full bg-[#f59e0b] text-amber-950 font-bold text-[10px] flex items-center justify-center ring-2 ring-nexo-sidebar">
               LM
             </div>
-            <div className="h-7 w-7 rounded-full bg-nexo-sidebar-accent text-nexo-sidebar font-bold text-[10px] flex items-center justify-center ring-2 ring-nexo-sidebar">
+            <div className="h-7 w-7 flex-shrink-0 rounded-full bg-nexo-sidebar-accent text-nexo-sidebar font-bold text-[10px] flex items-center justify-center ring-2 ring-nexo-sidebar">
               DS
             </div>
-            <div className="h-7 w-7 rounded-full bg-nexo-spark text-slate-950 font-bold text-[10px] flex items-center justify-center ring-2 ring-nexo-sidebar">
+            <div className="h-7 w-7 flex-shrink-0 rounded-full bg-nexo-spark text-slate-950 font-bold text-[10px] flex items-center justify-center ring-2 ring-nexo-sidebar">
               AG
             </div>
           </div>
@@ -310,7 +330,7 @@ function LoginFormContent() {
       {/* RIGHT PANEL: Login Form (6 cols on lg) */}
       <div
         className={cn(
-          "lg:col-span-6 xl:col-span-6 flex flex-col justify-center items-center p-6 sm:p-10 lg:p-16 bg-white relative min-h-[calc(100vh-120px)] lg:min-h-screen",
+          "lg:col-span-6 xl:col-span-6 flex flex-col justify-center items-center p-6 sm:p-10 lg:p-16 bg-nexo-surface relative min-h-[calc(100vh-120px)] lg:min-h-screen pb-20 lg:pb-16",
           mobileTab === "login" ? "flex" : "hidden lg:flex"
         )}
       >
@@ -320,7 +340,7 @@ function LoginFormContent() {
             <p className="text-xs font-bold uppercase tracking-wider text-nexo-primary">
               TE DAMOS LA BIENVENIDA
             </p>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
               Ingresa a tu espacio
             </h2>
             <p className="text-xs sm:text-sm text-slate-500">
@@ -328,43 +348,46 @@ function LoginFormContent() {
             </p>
           </div>
 
-          {/* Role Cards: Estudiante vs Docente (Matching 11-Login-animation.png) */}
-          <div className="grid grid-cols-2 gap-3">
-            {/* Estudiante Card */}
-            <div
+          {/* Role Selector Buttons: Estudiante vs Docente */}
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3" role="group" aria-label="Selecciona tu perfil">
+            {/* Estudiante Button */}
+            <button
+              type="button"
+              aria-pressed={selectedRole === "student"}
               onClick={() => handleRoleTabChange("student")}
               className={cn(
-                "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between",
+                "w-full text-left p-3 sm:p-3.5 rounded-xl border-2 transition-[border-color,background-color,box-shadow,transform] duration-150 ease-nexo-out active:scale-[0.98] touch-manipulation flex items-center justify-between gap-2 min-h-[64px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring focus-visible:ring-offset-2",
                 selectedRole === "student"
                   ? "border-nexo-primary bg-brand-50/70 shadow-xs"
                   : "border-slate-200/90 bg-white hover:border-slate-300"
               )}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div
                   className={cn(
-                    "h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors",
+                    "hidden sm:flex h-9 w-9 rounded-lg items-center justify-center flex-shrink-0 transition-colors",
                     selectedRole === "student"
                       ? "bg-teal-100/80 text-nexo-primary"
                       : "bg-slate-100 text-slate-500"
                   )}
                 >
-                  <BookOpen className="w-4 h-4" />
+                  <BookOpen className="w-4 h-4" aria-hidden="true" />
                 </div>
-                <div className="truncate">
-                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
+                <div className="min-w-0">
+                  <span className="block text-xs sm:text-sm font-bold text-slate-900 leading-tight">
                     Estudiante
-                  </h3>
-                  <p className="text-[11px] text-slate-500 truncate">
+                  </span>
+                  <span className="block text-[11px] text-slate-500 leading-tight mt-0.5 sm:truncate">
                     Aprender y repasar
-                  </p>
+                  </span>
                 </div>
               </div>
 
               {/* Selection Check Circle */}
               <div
+                aria-hidden="true"
                 className={cn(
-                  "h-5 w-5 rounded-full flex items-center justify-center flex-shrink-0 ml-1 transition-colors",
+                  "h-5 w-5 rounded-full flex items-center justify-center flex-shrink-0 transition-colors",
                   selectedRole === "student"
                     ? "bg-nexo-primary text-white"
                     : "border-2 border-slate-300"
@@ -372,43 +395,46 @@ function LoginFormContent() {
               >
                 {selectedRole === "student" && <Check className="w-3 h-3 stroke-[3]" />}
               </div>
-            </div>
+            </button>
 
-            {/* Docente Card */}
-            <div
+            {/* Docente Button */}
+            <button
+              type="button"
+              aria-pressed={selectedRole === "teacher"}
               onClick={() => handleRoleTabChange("teacher")}
               className={cn(
-                "p-3.5 rounded-2xl border-2 transition-all cursor-pointer flex items-center justify-between",
+                "w-full text-left p-3 sm:p-3.5 rounded-xl border-2 transition-[border-color,background-color,box-shadow,transform] duration-150 ease-nexo-out active:scale-[0.98] touch-manipulation flex items-center justify-between gap-2 min-h-[64px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring focus-visible:ring-offset-2",
                 selectedRole === "teacher"
                   ? "border-nexo-primary bg-brand-50/70 shadow-xs"
                   : "border-slate-200/90 bg-white hover:border-slate-300"
               )}
             >
-              <div className="flex items-center gap-2.5 min-w-0">
+              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                 <div
                   className={cn(
-                    "h-9 w-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors",
+                    "hidden sm:flex h-9 w-9 rounded-lg items-center justify-center flex-shrink-0 transition-colors",
                     selectedRole === "teacher"
                       ? "bg-teal-100/80 text-nexo-primary"
                       : "bg-slate-100 text-slate-500"
                   )}
                 >
-                  <Users className="w-4 h-4" />
+                  <Users className="w-4 h-4" aria-hidden="true" />
                 </div>
-                <div className="truncate">
-                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
+                <div className="min-w-0">
+                  <span className="block text-xs sm:text-sm font-bold text-slate-900 leading-tight">
                     Docente
-                  </h3>
-                  <p className="text-[11px] text-slate-500 truncate">
+                  </span>
+                  <span className="block text-[11px] text-slate-500 leading-tight mt-0.5 sm:truncate">
                     Gestionar y analizar
-                  </p>
+                  </span>
                 </div>
               </div>
 
               {/* Selection Check Circle */}
               <div
+                aria-hidden="true"
                 className={cn(
-                  "h-5 w-5 rounded-full flex items-center justify-center flex-shrink-0 ml-1 transition-colors",
+                  "h-5 w-5 rounded-full flex items-center justify-center flex-shrink-0 transition-colors",
                   selectedRole === "teacher"
                     ? "bg-nexo-primary text-white"
                     : "border-2 border-slate-300"
@@ -416,7 +442,7 @@ function LoginFormContent() {
               >
                 {selectedRole === "teacher" && <Check className="w-3 h-3 stroke-[3]" />}
               </div>
-            </div>
+            </button>
           </div>
 
           {/* Quick Demo Pre-fill helper (Strictly hidden in production or when demo auth is disabled) */}
@@ -494,7 +520,7 @@ function LoginFormContent() {
                       ? "lucia@nexo.edu"
                       : "ana@nexo.edu"
                   }
-                  className="w-full h-11 pl-10 pr-4 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus:border-teal-600 text-slate-800 transition-all placeholder:text-slate-500 shadow-2xs"
+                  className="w-full h-11 pl-10 pr-4 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus:border-teal-600 text-slate-800 transition-colors placeholder:text-slate-500 shadow-2xs"
                 />
               </div>
             </div>
@@ -521,7 +547,7 @@ function LoginFormContent() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   placeholder="••••••••"
-                  className="w-full h-11 pl-10 pr-10 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus:border-teal-600 text-slate-800 transition-all shadow-2xs"
+                  className="w-full h-11 pl-10 pr-10 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary focus:border-teal-600 text-slate-800 transition-colors shadow-2xs"
                 />
                 <button
                   type="button"
@@ -563,7 +589,7 @@ function LoginFormContent() {
               type="submit"
               disabled={isLoading || !identifier || !password}
               size="lg"
-              className="w-full bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl h-12 gap-2 shadow-sm transition-all text-sm mt-2"
+              className="w-full bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-lg h-12 gap-2 shadow-sm text-sm mt-2"
             >
               {isLoading ? (
                 "Validando credenciales..."
@@ -603,22 +629,66 @@ function LoginFormContent() {
             <button
               type="button"
               onClick={() => setMobileTab("about")}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-nexo-primary hover:text-nexo-primary-hover transition-colors py-1.5 px-3 rounded-lg hover:bg-teal-50"
+              className="inline-flex flex-col items-center gap-0.5 text-xs font-medium text-slate-600 hover:text-nexo-primary transition-colors py-2 px-4 rounded-lg hover:bg-teal-50 min-h-[44px]"
             >
               <span>¿Cómo funciona el repaso adaptativo?</span>
-              <span className="text-nexo-primary font-bold">Ver presentación →</span>
+              <span className="text-nexo-primary font-semibold whitespace-nowrap">
+                Ver presentación →
+              </span>
             </button>
           </div>
         </div>
 
-        {/* Floating help question button (bottom right) */}
-        <button
-          type="button"
-          aria-label="Ayuda"
-          className="fixed bottom-5 right-5 h-9 w-9 rounded-full bg-nexo-primary text-white flex items-center justify-center shadow-lg hover:bg-nexo-primary-hover border border-white/15 transition-colors z-30 text-xs font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring focus-visible:ring-offset-2"
-        >
-          ?
-        </button>
+        {/* Floating help question button & accessible popover (bottom right) */}
+        <div ref={helpRef} className="fixed bottom-4 right-4 z-30">
+          {helpOpen && (
+            <div
+              role="dialog"
+              aria-label="Ayuda de acceso institucional"
+              className="absolute bottom-14 right-0 lg:bottom-0 lg:right-14 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-slate-200 bg-white p-4 shadow-xl nexo-specular-surface nexo-popover-enter space-y-2.5 text-left"
+            >
+              <div className="flex items-center gap-2">
+                <HelpCircle className="w-4 h-4 text-nexo-primary flex-shrink-0" aria-hidden="true" />
+                <p className="text-xs font-bold text-slate-900">
+                  ¿Necesitas ayuda para ingresar?
+                </p>
+              </div>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Usa tu correo institucional completo (ej.{" "}
+                <span className="font-mono text-[11px] text-slate-800">
+                  nombre@nexo.edu.pe
+                </span>
+                ) o tu usuario asignado y selecciona tu perfil correcto.
+              </p>
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                <Link
+                  href="/recovery"
+                  onClick={() => setHelpOpen(false)}
+                  className="font-semibold text-nexo-primary hover:text-nexo-primary-hover hover:underline"
+                >
+                  Recuperar contraseña
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => setHelpOpen(false)}
+                  className="text-slate-600 hover:text-slate-900 font-medium px-2 py-1 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          )}
+          <button
+            type="button"
+            aria-label="Ayuda de acceso"
+            aria-expanded={helpOpen}
+            aria-haspopup="dialog"
+            onClick={() => setHelpOpen((prev) => !prev)}
+            className="h-11 w-11 rounded-full bg-nexo-primary text-white flex items-center justify-center shadow-lg hover:bg-nexo-primary-hover border border-white/15 transition-colors text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-ring focus-visible:ring-offset-2 active:scale-[0.96] touch-manipulation"
+          >
+            ?
+          </button>
+        </div>
       </div>
     </div>
   );

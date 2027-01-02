@@ -133,7 +133,7 @@ export function AccessibleModal({
         aria-describedby={describedBy}
         tabIndex={-1}
         className={cn(
-          "bg-white rounded-2xl shadow-2xl border border-slate-200 focus:outline-none overscroll-contain nexo-modal-enter",
+          "bg-white rounded-2xl shadow-2xl border border-slate-200 nexo-specular-surface focus:outline-none overscroll-contain nexo-modal-enter",
           panelClassName
         )}
       >

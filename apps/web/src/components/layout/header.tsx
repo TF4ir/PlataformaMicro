@@ -75,7 +75,7 @@ export function Header() {
       : resolveStudentBreadcrumb(pathname);
 
   return (
-    <header className="h-16 border-b border-slate-200/80 bg-white/95 backdrop-blur-md px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 gap-3">
+    <header className="h-16 border-b border-slate-200/80 nexo-glass-header px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 gap-3">
       {/* Mobile Hamburger & Brand */}
       <div className="flex items-center gap-2.5 lg:hidden min-w-0">
         <button
@@ -89,7 +89,7 @@ export function Header() {
 
         <Link href={homeHref} className="flex items-center gap-2 min-w-0">
           <NexoLogo size="sm" />
-          <span className="font-bold text-slate-900 text-base tracking-tight truncate">
+          <span className="font-display font-bold text-slate-900 text-base tracking-tight truncate">
             Nexo
           </span>
         </Link>
@@ -142,7 +142,7 @@ export function Header() {
         {menuOpen && (
           <div
             role="menu"
-            className="absolute right-0 top-14 w-64 rounded-2xl border border-slate-200 bg-white shadow-lg p-3 space-y-2 z-50 origin-top-right nexo-popover-enter"
+            className="absolute right-0 top-14 w-64 rounded-2xl border border-slate-200 bg-white shadow-lg nexo-specular-surface p-3 space-y-2 z-50 origin-top-right nexo-popover-enter"
           >
             <div className="px-2 py-1.5 border-b border-slate-100 space-y-0.5">
               <p className="text-xs font-bold text-slate-900 truncate flex items-center gap-1.5">

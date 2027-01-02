@@ -286,7 +286,7 @@ export default function TeacherReportsPage() {
       {/* Compact Header & Controls */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Reportes
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">

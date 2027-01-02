@@ -219,7 +219,7 @@ export default function StudentRecommendationsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Mis repasos sugeridos
           </h1>
           <p className="text-slate-600 text-sm">

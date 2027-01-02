@@ -1,8 +1,23 @@
 import type { Metadata, Viewport } from "next";
+import { Fraunces, Inter } from "next/font/google";
 import "./globals.css";
 import { RoleProvider } from "@/lib/role-context";
 import { ThemeProvider } from "@/lib/theme/theme-context";
 import { AppShell } from "@/components/layout/app-shell";
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  variable: "--font-display",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Nexo — Plataforma de Microaprendizaje Adaptativo",
@@ -12,6 +27,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#13162B",
+  colorScheme: "light dark",
 };
 
 export default function RootLayout({
@@ -23,7 +39,7 @@ export default function RootLayout({
     <html
       lang="es"
       data-nexo-theme="sinapsis"
-      className="h-full"
+      className={`h-full ${inter.variable} ${fraunces.variable}`}
       suppressHydrationWarning
     >
       <head>

@@ -104,7 +104,7 @@ function EditorialCitationCard({
       </div>
 
       <blockquote
-        className={`font-serif italic text-xs text-slate-700 leading-relaxed ${
+        className={`font-display italic text-xs text-slate-700 leading-relaxed ${
           expanded ? "" : "line-clamp-2"
         }`}
       >
@@ -685,7 +685,7 @@ function TeacherQuestionsWorkspace() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Preguntas
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5 flex flex-wrap items-center gap-1.5">

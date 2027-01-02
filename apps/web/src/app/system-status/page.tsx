@@ -100,7 +100,7 @@ export default function SystemStatusPage() {
           <p className="text-xs font-bold uppercase tracking-wider text-teal-700">
             TELEMETRÍA & ARQUITECTURA
           </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 mt-1">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900 mt-1">
             Estado del sistema
           </h1>
           <p className="text-slate-600 text-sm mt-1">

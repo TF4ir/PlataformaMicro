@@ -41,21 +41,27 @@ export function Sidebar() {
   }, [isMobileMenuOpen, setIsMobileMenuOpen]);
 
   const studentNavItems = [
-    { label: "Inicio / Mi plan", href: "/dashboard", icon: Home, group: "MI APRENDIZAJE" },
-    { label: "Mis cursos", href: "/courses", icon: BookOpen, group: "MI APRENDIZAJE" },
+    { label: "Inicio / Mi plan", href: "/dashboard", icon: Home, group: "MI APRENDIZAJE", indexLabel: "01" },
+    { label: "Mis cursos", href: "/courses", icon: BookOpen, group: "MI APRENDIZAJE", indexLabel: "02" },
     ...(!isControlGroup
-      ? [{ label: "Mis repasos", href: "/recommendations", icon: Sparkles, group: "MI APRENDIZAJE" }]
+      ? [{ label: "Mis repasos", href: "/recommendations", icon: Sparkles, group: "MI APRENDIZAJE", indexLabel: "03" }]
       : []),
-    { label: "Mi progreso", href: "/progress", icon: BarChart2, group: "MI APRENDIZAJE" },
+    {
+      label: "Mi progreso",
+      href: "/progress",
+      icon: BarChart2,
+      group: "MI APRENDIZAJE",
+      indexLabel: isControlGroup ? "03" : "04",
+    },
     { label: "Estados del sistema", href: "/system-status", icon: Layers, group: "SOPORTE" },
   ];
 
   const teacherNavItems = [
     { label: "Inicio", href: "/teacher/dashboard", icon: Home, group: "RESUMEN" },
-    { label: "1. Cursos", href: "/teacher/courses", icon: BookOpen, group: "DISEÑO DE CLASE" },
-    { label: "2. Microcontenidos", href: "/teacher/microcontents", icon: FileText, group: "DISEÑO DE CLASE" },
-    { label: "3. Preguntas", href: "/teacher/questions", icon: FileQuestion, group: "DISEÑO DE CLASE" },
-    { label: "4. Cuestionarios", href: "/teacher/activities", icon: ClipboardCheck, group: "DISEÑO DE CLASE" },
+    { label: "1. Cursos", href: "/teacher/courses", icon: BookOpen, group: "DISEÑO DE CLASE", indexLabel: "01" },
+    { label: "2. Microcontenidos", href: "/teacher/microcontents", icon: FileText, group: "DISEÑO DE CLASE", indexLabel: "02" },
+    { label: "3. Preguntas", href: "/teacher/questions", icon: FileQuestion, group: "DISEÑO DE CLASE", indexLabel: "03" },
+    { label: "4. Cuestionarios", href: "/teacher/activities", icon: ClipboardCheck, group: "DISEÑO DE CLASE", indexLabel: "04" },
     { label: "Estudiantes", href: "/teacher/students", icon: Users, group: "SEGUIMIENTO" },
     { label: "Reportes", href: "/teacher/reports", icon: TrendingUp, group: "SEGUIMIENTO" },
     { label: "Estados del sistema", href: "/system-status", icon: Layers, group: "UTILIDAD" },
@@ -113,7 +119,7 @@ export function Sidebar() {
             <div className="flex items-center gap-3">
               <NexoLogo size="md" />
               <div>
-                <p className="text-xl font-bold tracking-tight text-white leading-none">
+                <p className="font-display text-xl font-bold tracking-tight text-white leading-none">
                   Nexo
                 </p>
                 <p className="text-[11px] text-nexo-sidebar-accent mt-1">
@@ -194,7 +200,7 @@ export function Sidebar() {
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => setIsMobileMenuOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-[background-color,color,transform] duration-150 ease-nexo-out active:scale-[0.98] touch-manipulation min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-sidebar-accent focus-visible:ring-offset-2 focus-visible:ring-offset-nexo-sidebar",
+                      "relative flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-[background-color,color,transform] duration-150 ease-nexo-out active:scale-[0.98] touch-manipulation min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-sidebar-accent focus-visible:ring-offset-2 focus-visible:ring-offset-nexo-sidebar",
                       isActive
                         ? "bg-nexo-primary text-white shadow-inner font-semibold"
                         : isUtilityGroup
@@ -202,6 +208,12 @@ export function Sidebar() {
                           : "text-slate-200 hover:bg-nexo-sidebar-hover/80 hover:text-white"
                     )}
                   >
+                    {isActive && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-nexo-spark"
+                      />
+                    )}
                     <Icon
                       aria-hidden="true"
                       className={cn(
@@ -210,17 +222,31 @@ export function Sidebar() {
                         isActive ? "text-white" : "text-slate-300"
                       )}
                     />
-                    <span className="flex-1 truncate">{item.label}</span>
+                    <span className="flex-1 truncate">
+                      {effectiveRole === "teacher" && "indexLabel" in item && item.indexLabel
+                        ? item.label.replace(/^\d+\.\s*/, "")
+                        : item.label}
+                    </span>
                     {effectiveRole === "student" &&
-                      item.href === "/recommendations" &&
-                      activeCount > 0 && (
-                        <span
-                          aria-label={`${activeCount} repasos activos`}
-                          className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums bg-nexo-spark text-slate-950 shadow-2xs"
-                        >
-                          {activeCount > 99 ? "99+" : activeCount}
-                        </span>
-                      )}
+                    item.href === "/recommendations" &&
+                    activeCount > 0 ? (
+                      <span
+                        aria-label={`${activeCount} repasos activos`}
+                        className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums bg-nexo-spark text-slate-950 shadow-2xs"
+                      >
+                        {activeCount > 99 ? "99+" : activeCount}
+                      </span>
+                    ) : "indexLabel" in item && item.indexLabel ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "ml-auto text-[11px] font-medium tabular-nums tracking-tight",
+                          isActive ? "text-white/85" : "text-slate-300/80"
+                        )}
+                      >
+                        {item.indexLabel}
+                      </span>
+                    ) : null}
                   </Link>
                 </React.Fragment>
               );
