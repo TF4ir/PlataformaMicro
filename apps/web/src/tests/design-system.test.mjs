@@ -113,3 +113,28 @@ test("Zero clashing semantic-plus-brand gradients remain in TSX", () => {
     );
   }
 });
+
+test("Teacher and student primary screens exclude thesis/research jargon", () => {
+  const forbiddenRe =
+    /SampleRigorBanner|SampleRigorCompactBadge|Muestra observada|Muestra pequeña|Muestra del reporte|HE1,\s*HE2|O₀\s*\/\s*O₁\s*\/\s*O₂|Ley N\.°\s*29733|rigor muestral/;
+  const views = [
+    "app/(student)/dashboard/page.tsx",
+    "app/(student)/progress/page.tsx",
+    "app/(student)/courses/page.tsx",
+    "app/(student)/recommendations/page.tsx",
+    "app/teacher/dashboard/page.tsx",
+    "app/teacher/students/page.tsx",
+    "app/teacher/students/[id]/page.tsx",
+    "app/teacher/reports/page.tsx",
+    "app/teacher/activities/page.tsx",
+    "app/teacher/courses/page.tsx",
+  ];
+  for (const rel of views) {
+    const content = fs.readFileSync(path.join(srcRoot, rel), "utf8");
+    assert.doesNotMatch(
+      content,
+      forbiddenRe,
+      `Found thesis/research jargon in ${rel}`
+    );
+  }
+});

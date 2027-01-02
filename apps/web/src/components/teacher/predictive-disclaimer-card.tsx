@@ -17,7 +17,7 @@ interface PredictiveSummaryPanelProps {
 
 export function PredictiveSummaryPanel({
   predictive,
-  title = "Estimación de consolidación (modelo predictivo)",
+  title = "Estimación de consolidación",
 }: PredictiveSummaryPanelProps) {
   const dist = predictive?.retention_band_distribution;
   const studentsWithEstimates = predictive?.students_with_estimates ?? 0;
@@ -26,7 +26,6 @@ export function PredictiveSummaryPanel({
   const avgRetention = formatPredictiveProbability(
     predictive?.average_estimated_retention
   );
-  const modelVersion = predictive?.latest_model_version || null;
   const lastEstimatedAt = predictive?.last_estimated_at
     ? new Intl.DateTimeFormat("es-PE", {
         day: "2-digit",
@@ -57,15 +56,6 @@ export function PredictiveSummaryPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
-          {modelVersion ? (
-            <Badge variant="secondary" className="text-[10px] font-mono">
-              Modelo: {modelVersion}
-            </Badge>
-          ) : (
-            <Badge variant="secondary" className="text-[10px]">
-              Sin modelo activo
-            </Badge>
-          )}
           {lastEstimatedAt && (
             <span className="text-[11px] text-slate-500">
               Actualizado: {lastEstimatedAt}

@@ -32,10 +32,6 @@ import { Card } from "@/components/ui/card";
 import { AdaptiveCyclePanel } from "@/components/teacher/adaptive-cycle-panel";
 import { PredictiveSummaryPanel } from "@/components/teacher/predictive-disclaimer-card";
 import {
-  SampleRigorBanner,
-  SampleRigorCompactBadge,
-} from "@/components/teacher/sample-rigor-banner";
-import {
   getTeacherDashboard,
   getTeacherReports,
   type TeacherReportsResponse,
@@ -290,7 +286,7 @@ export default function TeacherReportsPage() {
             Reportes
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-            Telemetría observada por tema, propósito evaluativo y cohorte seudonimizada.
+            Resumen de desempeño por tema, cuestionarios y repasos.
           </p>
         </div>
 
@@ -386,66 +382,63 @@ export default function TeacherReportsPage() {
         </div>
       )}
 
-      {/* Compact Sample Rigor Pill */}
-      {reports && (
-        <SampleRigorBanner
-          sample={reports}
-          contextLabel="Muestra del reporte"
-        />
-      )}
-
       {/* Compact 4-KPI Summary Strip */}
       {observedSummary && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-          <Card className="rounded-2xl border-slate-200/80 p-4 bg-white shadow-xs space-y-0.5">
+          <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-0.5">
             <p className="text-[11px] font-semibold text-slate-500">
-              Estudiantes observados
+              Estudiantes activos
             </p>
-            <p className="text-2xl font-extrabold text-slate-900">
+            <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
               {observedSummary.participating_students ?? 0}
             </p>
-            <p className="text-[11px] text-slate-500">Con evidencia</p>
+            <p className="text-[11px] text-slate-500">Con respuestas</p>
           </Card>
 
-          <Card className="rounded-2xl border-slate-200/80 p-4 bg-white shadow-xs space-y-0.5">
+          <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-0.5">
             <p className="text-[11px] font-semibold text-slate-500">
-              Precisión observada
+              Precisión promedio
             </p>
-            <p className="text-2xl font-extrabold text-teal-800">
-              {formatObservedMetric(observedSummary.average_accuracy)}
+            <p className="text-2xl font-extrabold text-teal-800 tabular-nums">
+              {formatObservedMetric(observedSummary.average_accuracy, {
+                emptyText: "Sin respuestas aún",
+              })}
             </p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 tabular-nums">
               {observedSummary.correct_answers ?? 0} /{" "}
               {observedSummary.total_answers ?? 0} resp.
             </p>
           </Card>
 
-          <Card className="rounded-2xl border-slate-200/80 p-4 bg-white shadow-xs space-y-0.5">
+          <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-0.5">
             <p className="text-[11px] font-semibold text-slate-500">
               Puntaje promedio
             </p>
-            <p className="text-2xl font-extrabold text-slate-900">
+            <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
               {formatObservedMetric(observedSummary.average_score, {
                 unit: "/100",
                 decimals: 1,
+                emptyText: "Sin respuestas aún",
               })}
             </p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-[11px] text-slate-500 tabular-nums">
               {observedSummary.completed_attempts ?? 0} de{" "}
               {observedSummary.total_attempts ?? 0} intentos
             </p>
           </Card>
 
-          <Card className="rounded-2xl border-slate-200/80 p-4 bg-white shadow-xs space-y-0.5">
+          <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-0.5">
             <p className="text-[11px] font-semibold text-slate-500">
-              Exportación ética
+              Repasos cerrados
             </p>
-            <p className="text-sm font-bold text-slate-900 flex items-center gap-1.5 pt-1">
-              <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
-              Códigos seudónimos
+            <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
+              {sectionsSummary.reduce(
+                (acc, sec) => acc + (sec.reviews_completed ?? 0),
+                0
+              )}
             </p>
             <p className="text-[11px] text-slate-500">
-              Sin nombres ni correos
+              En secciones filtradas
             </p>
           </Card>
         </div>
@@ -529,7 +522,7 @@ export default function TeacherReportsPage() {
             <div className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-3 flex items-center gap-2.5 text-xs text-slate-600">
               <Brain className="w-4 h-4 text-slate-600 flex-shrink-0" aria-hidden="true" />
               <span>
-                Sin síntesis automatizada disponible aún por tamaño muestral; revisa las métricas observadas a continuación.
+                Aún no hay suficientes respuestas para generar un resumen automático.
               </span>
             </div>
           ) : null}
@@ -569,16 +562,18 @@ export default function TeacherReportsPage() {
                     </div>
                     <div>
                       <p className="text-[10px] uppercase font-bold text-slate-600">
-                        Precisión obs.
+                        Precisión
                       </p>
-                      <p className="text-lg font-extrabold text-teal-800">
-                        {formatObservedMetric(sec.average_accuracy)}
+                      <p className="text-lg font-extrabold text-teal-800 tabular-nums">
+                        {formatObservedMetric(sec.average_accuracy, {
+                          emptyText: "Sin datos",
+                        })}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[11px] text-slate-500">
-                    <SampleRigorCompactBadge sample={sec} />
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[11px] text-slate-500 tabular-nums">
+                    <span>{sec.sample_size_events ?? 0} resp.</span>
                     <span className="text-teal-700 font-semibold">
                       {sec.reviews_completed} repasos
                     </span>
@@ -593,10 +588,10 @@ export default function TeacherReportsPage() {
             <Card className="rounded-2xl border-slate-200/80 p-5 bg-white shadow-xs space-y-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Precisión observada por componente (KC)
+                  Precisión por tema
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Porcentaje directo de aciertos en eventos registrados.
+                  Porcentaje de aciertos en cuestionarios.
                 </p>
               </div>
 
@@ -637,8 +632,8 @@ export default function TeacherReportsPage() {
                         labelStyle={{ color: "var(--nexo-chart-tooltip-text)", fontWeight: 600 }}
                         itemStyle={{ color: "var(--nexo-chart-tooltip-text)" }}
                         formatter={(val: unknown) => [
-                          typeof val === "number" ? `${val.toFixed(1)}%` : "Sin evidencia aún",
-                          "Precisión observada",
+                          typeof val === "number" ? `${val.toFixed(1)}%` : "Sin respuestas aún",
+                          "Precisión",
                         ]}
                       />
                       <Bar
@@ -652,7 +647,7 @@ export default function TeacherReportsPage() {
                   <div className="h-full flex flex-col items-center justify-center text-center gap-2 rounded-xl bg-slate-50 border border-dashed border-slate-200 px-6">
                     <BarChart3 className="w-7 h-7 text-slate-600" aria-hidden="true" />
                     <p className="text-xs font-semibold text-slate-700">
-                      {dataUnavailable ? "Consulta no disponible" : "Sin evidencia aún"}
+                      {dataUnavailable ? "Consulta no disponible" : "Sin respuestas aún"}
                     </p>
                   </div>
                 )}
@@ -662,10 +657,10 @@ export default function TeacherReportsPage() {
             <Card className="rounded-2xl border-slate-200/80 p-5 bg-white shadow-xs space-y-4">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  Distribución de puntajes observados
+                  Distribución de puntajes
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Conteo real de intentos completados por rango (0–100).
+                  Intentos completados por rango (0–100).
                 </p>
               </div>
 
@@ -728,10 +723,10 @@ export default function TeacherReportsPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">
-                    Comparativa por propósito evaluativo
+                    Comparativa por tipo de evaluación
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Desglose separado entre diagnóstico, práctica y evaluaciones inmediatas o diferidas.
+                    Resultados separados por tipo de cuestionario.
                   </p>
                 </div>
                 <Badge variant="outline" className="text-[10px] w-fit">
@@ -779,9 +774,9 @@ export default function TeacherReportsPage() {
                           </p>
                         </div>
                       </div>
-                      <div className="pt-1 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-600">
+                      <div className="pt-1 border-t border-slate-200/70 flex items-center justify-between text-[11px] text-slate-600 tabular-nums">
                         <span>{item.completed_attempts} intentos</span>
-                        <SampleRigorCompactBadge sample={item} />
+                        <span>{item.sample_size_events ?? 0} resp.</span>
                       </div>
                     </div>
                   );
@@ -794,7 +789,7 @@ export default function TeacherReportsPage() {
           <Card className="rounded-2xl border-slate-200/80 p-5 bg-white shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900">
-                Desglose por componente: observación vs. estimación predictiva
+                Desglose por tema
               </h2>
               <Badge variant="outline" className="text-[10px] w-fit">
                 {kcOverview.length} temas
@@ -805,7 +800,7 @@ export default function TeacherReportsPage() {
               <summary className="cursor-pointer list-none flex items-center justify-between gap-2 font-medium text-[11px] text-indigo-900">
                 <span className="inline-flex items-center gap-1.5">
                   <Info className="h-3.5 w-3.5 text-indigo-700" aria-hidden="true" />
-                  ¿Cómo interpretar la separación observado vs. predictivo?
+                  ¿Cómo interpretar la estimación de repaso?
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-indigo-700" aria-hidden="true" />
               </summary>
@@ -816,19 +811,18 @@ export default function TeacherReportsPage() {
 
             {kcOverview.length === 0 ? (
               <p className="text-xs text-slate-500 py-5 text-center">
-                No hay componentes de conocimiento con métricas en este alcance.
+                No hay temas con métricas en este filtro.
               </p>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px] font-bold">
-                      <th className="py-2.5 px-3">Componente (KC)</th>
-                      <th className="py-2.5 px-3">Muestra</th>
-                      <th className="py-2.5 px-3">Precisión observada</th>
-                      <th className="py-2.5 px-3">Dominio est. (solo lectura)</th>
+                      <th className="py-2.5 px-3">Tema</th>
+                      <th className="py-2.5 px-3">Precisión</th>
+                      <th className="py-2.5 px-3">Dominio est.</th>
                       <th className="py-2.5 px-3">Retención est.</th>
-                      <th className="py-2.5 px-3">Banda</th>
+                      <th className="py-2.5 px-3">Estado sugerido</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -855,12 +849,11 @@ export default function TeacherReportsPage() {
                               </p>
                             )}
                           </td>
-                          <td className="py-3 px-3">
-                            <SampleRigorCompactBadge sample={kc} />
-                          </td>
-                          <td className="py-3 px-3">
+                          <td className="py-3 px-3 tabular-nums">
                             <p className="font-bold text-teal-800">
-                              {formatObservedMetric(observedAcc)}
+                              {formatObservedMetric(observedAcc, {
+                                emptyText: "Sin respuestas aún",
+                              })}
                             </p>
                             <p className="text-[11px] text-slate-500">
                               {correctAnswers}/{totalAnswers} aciertos
@@ -905,10 +898,10 @@ export default function TeacherReportsPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <HelpCircle className="h-4 w-4 text-amber-600" aria-hidden="true" />
-                Reactivos con mayor tasa de error observada
+                Preguntas con mayor tasa de error
               </h2>
               <Badge variant="outline" className="text-[10px] w-fit">
-                {topErrorQuestions.length} reactivos
+                {topErrorQuestions.length} preguntas
               </Badge>
             </div>
 
@@ -942,17 +935,10 @@ export default function TeacherReportsPage() {
                       </p>
                     )}
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-[11px] text-slate-600">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-[11px] text-slate-600 tabular-nums">
                       <span>
                         {q.incorrectAnswers} errores de {q.totalAnswers} resp.
                       </span>
-                      <SampleRigorCompactBadge
-                        sample={{
-                          sample_size_students: q.sampleSizeStudents,
-                          sample_size_events: q.sampleSizeEvents,
-                          low_sample_warning: q.lowSampleWarning,
-                        }}
-                      />
                     </div>
                   </div>
                 ))}
@@ -963,10 +949,10 @@ export default function TeacherReportsPage() {
           <Card className="rounded-2xl border-slate-200/80 p-5 bg-white shadow-xs space-y-4">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                Trayectoria semanal de precisión observada
+                Evolución semanal de precisión
               </h2>
               <p className="text-xs text-slate-500">
-                Precisión semanal directa con tamaño muestral por ventana.
+                Porcentaje promedio de aciertos semana a semana.
               </p>
             </div>
 
@@ -974,7 +960,7 @@ export default function TeacherReportsPage() {
               <div className="h-52 flex flex-col items-center justify-center text-center gap-2 rounded-xl bg-slate-50 border border-dashed border-slate-200 px-6">
                 <BarChart3 className="w-7 h-7 text-slate-600" aria-hidden="true" />
                 <p className="text-xs font-semibold text-slate-700">
-                  {dataUnavailable ? "No se pudo consultar la trayectoria" : "Aún no hay evidencia semanal"}
+                  {dataUnavailable ? "No se pudo consultar la evolución" : "Aún no hay respuestas semanales"}
                 </p>
               </div>
             ) : (
@@ -1006,29 +992,17 @@ export default function TeacherReportsPage() {
                       }}
                       labelStyle={{ color: "var(--nexo-chart-tooltip-text)", fontWeight: 600 }}
                       itemStyle={{ color: "var(--nexo-chart-tooltip-text)" }}
-                      formatter={(value: unknown, _name, item) => {
-                        const row = item?.payload as
-                          | {
-                              sample_size_events?: number;
-                              sample_size_students?: number;
-                              low_sample_warning?: boolean;
-                            }
-                          | undefined;
-                        const suffix = row
-                          ? ` (n=${row.sample_size_students ?? 0} est., m=${row.sample_size_events ?? 0} evts${row.low_sample_warning ? ", muestra pequeña" : ""})`
-                          : "";
-                        return [
-                          value === null || value === undefined
-                            ? "Sin datos"
-                            : `${value}%${suffix}`,
-                          "Precisión observada",
-                        ];
-                      }}
+                      formatter={(value: unknown) => [
+                        value === null || value === undefined
+                          ? "Sin datos"
+                          : `${value}%`,
+                        "Precisión",
+                      ]}
                     />
                     <Line
                       type="monotone"
                       dataKey="historical_observed"
-                      name="Precisión observada"
+                      name="Precisión"
                       stroke="rgb(var(--nexo-primary-text-rgb))"
                       strokeWidth={2.5}
                       dot={{ r: 4 }}
@@ -1147,81 +1121,86 @@ export default function TeacherReportsPage() {
         </div>
       )}
 
-      {/* Research Exports (Zero PII — Ley N.° 29733) */}
-      <Card className="rounded-3xl border-slate-200/80 p-5 sm:p-6 shadow-2xs bg-white space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="space-y-0.5">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-nexo-primary" aria-hidden="true" />
-              <h2 className="text-base font-bold text-slate-900">
-                Exportaciones de investigación (Sin PII — Ley N.° 29733)
-              </h2>
-            </div>
-            <p className="text-xs text-slate-500">
-              Datasets seudonimizados (<code>student_id_pseudo</code>) listos para HE1, HE2 y HE3.
-            </p>
-          </div>
-          {researchNotice && (
-            <Badge variant="outline" className="text-[11px] bg-teal-50 text-teal-900 border-teal-200">
-              {researchNotice}
-            </Badge>
-          )}
-        </div>
+      {/* Collapsed Advanced Pseudonymous Exports (Zero PII) */}
+      <details className="group rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
+        <summary className="cursor-pointer list-none flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded-lg">
+          <span className="inline-flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-nexo-primary" aria-hidden="true" />
+            <span>Descarga avanzada de registros (CSV / JSON)</span>
+          </span>
+          <ChevronDown
+            className="w-4 h-4 text-slate-500 nexo-chevron group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {[
-            {
-              kind: "interaction-logs" as ResearchExportKind,
-              title: "Bitácora de interacciones",
-              desc: "Eventos por pregunta, tiempos y predicciones (HE1).",
-            },
-            {
-              kind: "retention-summary" as ResearchExportKind,
-              title: "Resumen O₀ / O₁ / O₂ y HE3",
-              desc: "Pérdida de retención y esfuerzo de reaprendizaje.",
-            },
-            {
-              kind: "recommendations-audit" as ResearchExportKind,
-              title: "Auditoría adaptativa",
-              desc: "Snapshot p_now, p_168h, umbral y método.",
-            },
-          ].map((item) => (
-            <div
-              key={item.kind}
-              className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 flex flex-col justify-between gap-3"
-            >
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-slate-900">{item.title}</p>
-                <p className="text-[11px] text-slate-600">{item.desc}</p>
+        <div className="mt-4 pt-4 border-t border-slate-100 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-500">
+              Archivos con códigos de estudiante sin nombres ni correos.
+            </p>
+            {researchNotice && (
+              <Badge variant="outline" className="text-[11px] bg-teal-50 text-teal-900 border-teal-200">
+                {researchNotice}
+              </Badge>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {[
+              {
+                kind: "interaction-logs" as ResearchExportKind,
+                title: "Registro de respuestas",
+                desc: "Historial por pregunta y tiempos de respuesta.",
+              },
+              {
+                kind: "retention-summary" as ResearchExportKind,
+                title: "Resumen de avance y retención",
+                desc: "Consolidado de resultados por tema y periodo.",
+              },
+              {
+                kind: "recommendations-audit" as ResearchExportKind,
+                title: "Historial de recomendaciones",
+                desc: "Detalle de sugerencias de repaso generadas.",
+              },
+            ].map((item) => (
+              <div
+                key={item.kind}
+                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <p className="text-xs font-bold text-slate-900">{item.title}</p>
+                  <p className="text-[11px] text-slate-600">{item.desc}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={researchBusy !== null}
+                    onClick={() => void handleResearchExport(item.kind, "csv")}
+                    className="flex-1 rounded-lg text-xs bg-white gap-1 min-h-[36px]"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    {researchBusy === `${item.kind}:csv` ? "..." : "CSV"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={researchBusy !== null}
+                    onClick={() => void handleResearchExport(item.kind, "json")}
+                    className="flex-1 rounded-lg text-xs bg-white gap-1 min-h-[36px]"
+                  >
+                    <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                    {researchBusy === `${item.kind}:json` ? "..." : "JSON"}
+                  </Button>
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={researchBusy !== null}
-                  onClick={() => void handleResearchExport(item.kind, "csv")}
-                  className="flex-1 rounded-xl text-xs bg-white gap-1 min-h-[36px]"
-                >
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  {researchBusy === `${item.kind}:csv` ? "..." : "CSV"}
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={researchBusy !== null}
-                  onClick={() => void handleResearchExport(item.kind, "json")}
-                  className="flex-1 rounded-xl text-xs bg-white gap-1 min-h-[36px]"
-                >
-                  <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                  {researchBusy === `${item.kind}:json` ? "..." : "JSON"}
-                </Button>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </Card>
+      </details>
     </div>
   );
 }

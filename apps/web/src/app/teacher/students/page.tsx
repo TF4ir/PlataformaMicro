@@ -28,7 +28,6 @@ import {
   mapTeacherRetentionBand,
   mapTeacherStudentStatusBadge,
 } from "@/lib/teacher-analytics";
-import { SampleRigorCompactBadge } from "@/components/teacher/sample-rigor-banner";
 
 export default function TeacherStudentsPage() {
   const [students, setStudents] = useState<TeacherStudentRecord[]>([]);
@@ -111,7 +110,7 @@ export default function TeacherStudentsPage() {
             Estudiantes
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-            Rendimiento observado, rigor muestral y seguimiento individual por sección.
+            Seguimiento individual y progreso por sección.
           </p>
         </div>
 
@@ -180,11 +179,11 @@ export default function TeacherStudentsPage() {
         </Card>
 
         <Card className="rounded-2xl border-slate-200/80 p-4 bg-white shadow-xs space-y-0.5">
-          <p className="text-xs font-semibold text-slate-500">Sin evidencia aún</p>
+          <p className="text-xs font-semibold text-slate-500">Sin respuestas aún</p>
           <p className="text-2xl font-extrabold text-slate-700">
             {countText(insufficientCount)}
           </p>
-          <p className="text-[11px] text-slate-500">0 eventos registrados</p>
+          <p className="text-[11px] text-slate-500">Aún sin cuestionarios</p>
         </Card>
       </div>
 
@@ -297,24 +296,20 @@ export default function TeacherStudentsPage() {
 
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span>
-                        Observado:{" "}
-                        <strong className="text-slate-900">
-                          {formatObservedMetric(student.observed_accuracy)}
+                        Precisión:{" "}
+                        <strong className="text-slate-900 tabular-nums">
+                          {formatObservedMetric(student.observed_accuracy, {
+                            emptyText: "Sin respuestas aún",
+                          })}
                         </strong>
+                        <span className="text-[11px] text-slate-500 ml-1.5 tabular-nums">
+                          ({student.sample_size_events ?? student.total_answers ?? 0} resp.)
+                        </span>
                       </span>
                       <Badge variant={bandMeta.variant} className="text-[10px]">
-                        Modelo: {bandMeta.badgeLabel}
+                        Repaso: {bandMeta.badgeLabel}
                       </Badge>
                     </div>
-
-                    <SampleRigorCompactBadge
-                      sample={{
-                        sample_size_students: 1,
-                        sample_size_events:
-                          student.sample_size_events ?? student.total_answers,
-                        low_sample_warning: student.low_sample_warning,
-                      }}
-                    />
 
                     <Button asChild
                       variant="outline"
@@ -337,10 +332,10 @@ export default function TeacherStudentsPage() {
                 <thead>
                   <tr className="border-b border-slate-100 text-slate-500 uppercase font-bold tracking-wider text-[10px] bg-slate-50/70">
                     <th className="py-3.5 pl-5 pr-3 font-semibold">Estudiante</th>
-                    <th className="py-3.5 px-3 font-semibold">Precisión observada</th>
-                    <th className="py-3.5 px-3 font-semibold">Muestra</th>
+                    <th className="py-3.5 px-3 font-semibold">Precisión</th>
+                    <th className="py-3.5 px-3 font-semibold">Respuestas</th>
                     <th className="py-3.5 px-3 font-semibold">Estado</th>
-                    <th className="py-3.5 px-3 font-semibold">Modelo (solo lectura)</th>
+                    <th className="py-3.5 px-3 font-semibold">Sugerencia de repaso</th>
                     <th className="py-3.5 pr-5 pl-3 text-right font-semibold">Seguimiento</th>
                   </tr>
                 </thead>
@@ -397,21 +392,13 @@ export default function TeacherStudentsPage() {
                             </div>
                           ) : (
                             <span className="text-[11px] text-slate-500">
-                              Sin evidencia aún
+                              Sin respuestas aún
                             </span>
                           )}
                         </td>
 
-                        <td className="py-3.5 px-3">
-                          <SampleRigorCompactBadge
-                            sample={{
-                              sample_size_students: 1,
-                              sample_size_events:
-                                student.sample_size_events ??
-                                student.total_answers,
-                              low_sample_warning: student.low_sample_warning,
-                            }}
-                          />
+                        <td className="py-3.5 px-3 text-xs text-slate-600 tabular-nums">
+                          {student.sample_size_events ?? student.total_answers ?? 0} resp.
                         </td>
 
                         <td className="py-3.5 px-3">

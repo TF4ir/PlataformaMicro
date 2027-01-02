@@ -543,12 +543,12 @@ export function GenerateQuestionsModal({
       labelledBy={`${uid}-dialog-title`}
       closeDisabled={isSubmitting}
       backdropClassName="p-3 sm:p-5 overflow-y-auto"
-      panelClassName="rounded-3xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden my-auto"
+      panelClassName="rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden my-auto"
     >
       {/* Modern Editorial Header */}
       <div className="shrink-0 px-5 sm:px-6 py-4 bg-slate-50/70 border-b border-slate-200/80 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-nexo-sidebar to-nexo-primary flex items-center justify-center shadow-xs shrink-0">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-nexo-sidebar to-nexo-primary flex items-center justify-center shadow-xs shrink-0">
             <Sparkles className="w-5 h-5 text-nexo-sidebar-accent" aria-hidden="true" />
           </div>
           <div className="min-w-0">
@@ -559,7 +559,7 @@ export function GenerateQuestionsModal({
               Generar preguntas con IA
             </h2>
             <p className="text-[11px] sm:text-xs text-slate-600 mt-0.5 truncate">
-              Extracción segura en memoria · Revisión docente obligatoria
+              Sube un documento o pega texto para generar borradores revisables
             </p>
           </div>
         </div>
@@ -578,7 +578,7 @@ export function GenerateQuestionsModal({
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-5">
           {/* Source Mode Segmented Switch (uses aria-pressed buttons) */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/70">
+          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
             <button
               type="button"
               aria-pressed={inputMode === "file"}
@@ -588,7 +588,7 @@ export function GenerateQuestionsModal({
                 setErrorMsg(null);
                 setShowTextFallbackCta(false);
               }}
-              className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
+              className={`min-h-[38px] py-1.5 px-3 rounded-lg text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 inputMode === "file"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -611,7 +611,7 @@ export function GenerateQuestionsModal({
                 setErrorMsg(null);
                 setShowTextFallbackCta(false);
               }}
-              className={`min-h-[40px] py-2 px-3 rounded-xl text-xs font-bold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
+              className={`min-h-[38px] py-1.5 px-3 rounded-lg text-xs font-semibold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] touch-manipulation flex items-center justify-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                 inputMode === "text"
                   ? "bg-white text-slate-900 shadow-xs"
                   : "text-slate-600 hover:text-slate-900"
@@ -694,21 +694,21 @@ export function GenerateQuestionsModal({
             </div>
           )}
 
-          {/* Course + Knowledge Component Selectors */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          {/* Course + Knowledge Component Selectors (pixel-aligned labels & selects) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 items-start">
             <div className="space-y-1.5">
               <label
-                className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                className="flex items-center gap-1.5 min-h-[20px] text-xs font-semibold text-slate-700"
                 htmlFor={`${uid}-course`}
               >
-                Curso
+                <span>Curso</span>
               </label>
               <select
                 id={`${uid}-course`}
                 value={targetCourseId}
                 disabled={isSubmitting || isLoadingCourses || courses.length === 0}
                 onChange={(e) => setTargetCourseId(e.target.value)}
-                className="w-full h-10 px-3 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 disabled:bg-slate-50 disabled:text-slate-500"
+                className="w-full h-10 px-3 text-xs font-medium bg-white border border-slate-300/90 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 disabled:bg-slate-50 disabled:text-slate-500"
               >
                 {courses.length === 0 ? (
                   <option value="">
@@ -728,11 +728,11 @@ export function GenerateQuestionsModal({
 
             <div className="space-y-1.5">
               <label
-                className="text-[11px] font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1"
+                className="flex items-center gap-1.5 min-h-[20px] text-xs font-semibold text-slate-700"
                 htmlFor={`${uid}-kc`}
               >
-                <BookOpen className="w-3 h-3 text-nexo-primary" aria-hidden="true" />
-                <span>Componente (KC)</span>
+                <BookOpen className="w-3.5 h-3.5 text-nexo-primary shrink-0" aria-hidden="true" />
+                <span>Tema (KC)</span>
               </label>
               <select
                 id={`${uid}-kc`}
@@ -742,16 +742,16 @@ export function GenerateQuestionsModal({
                 }
                 onChange={(e) => setSelectedKcId(e.target.value)}
                 required
-                className="w-full h-10 px-3 text-xs font-medium bg-white border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 disabled:bg-slate-50 disabled:text-slate-500"
+                className="w-full h-10 px-3 text-xs font-medium bg-white border border-slate-300/90 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 disabled:bg-slate-50 disabled:text-slate-500"
               >
                 <option value="">
                   {isLoadingKcs
-                    ? "Cargando temas (KC)..."
+                    ? "Cargando temas..."
                     : courseKcs.length === 0
                       ? courses.length === 0
                         ? "Primero carga un curso"
-                        : "Sin KCs activos en el curso"
-                      : "-- Seleccionar KC --"}
+                        : "Sin temas activos en el curso"
+                      : "-- Seleccionar tema --"}
                 </option>
                 {courseKcs.map((kc) => (
                   <option key={kc.id} value={kc.id}>
@@ -766,10 +766,10 @@ export function GenerateQuestionsModal({
           {inputMode === "file" ? (
             <div className="space-y-1.5">
               <label
-                className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                className="block text-xs font-semibold text-slate-700"
                 htmlFor={`${uid}-file`}
               >
-                Documento base (.pdf o .pptx, máx. 10 MB)
+                Documento base
               </label>
               <input
                 id={`${uid}-file`}
@@ -786,21 +786,21 @@ export function GenerateQuestionsModal({
                 onDragOver={handleDragOver}
                 onDragLeave={handleDragLeave}
                 onDrop={handleDrop}
-                className={`nexo-dropzone rounded-2xl border-2 border-dashed p-5 sm:p-6 ${
+                className={`nexo-dropzone rounded-xl border-2 border-dashed p-4 ${
                   isDragging
                     ? "nexo-dropzone-dragging border-nexo-primary bg-teal-50/70"
                     : selectedFile
                       ? "border-teal-500/80 bg-teal-50/30"
-                      : "border-slate-200 bg-slate-50/50 hover:border-teal-400/80 hover:bg-teal-50/20"
+                      : "border-slate-300/80 bg-slate-50/50 hover:border-teal-400/80 hover:bg-teal-50/20"
                 } ${isSubmitting ? "opacity-75 pointer-events-none" : ""}`}
               >
                 {isDragging ? (
                   <div className="text-center py-2 space-y-2 pointer-events-none">
-                    <div className="w-12 h-12 rounded-2xl bg-nexo-primary text-white flex items-center justify-center mx-auto shadow-sm nexo-dropzone-icon-float">
-                      <UploadCloud className="w-6 h-6" aria-hidden="true" />
+                    <div className="w-10 h-10 rounded-xl bg-nexo-primary text-white flex items-center justify-center mx-auto shadow-sm nexo-dropzone-icon-float">
+                      <UploadCloud className="w-5 h-5" aria-hidden="true" />
                     </div>
                     <p className="text-sm font-bold text-slate-900">
-                      ¡Suelta tu documento aquí!
+                      Suelta tu documento aquí
                     </p>
                     <p className="text-[11px] text-teal-800 font-medium">
                       Lo validaremos al instante sin almacenar el archivo
@@ -809,7 +809,7 @@ export function GenerateQuestionsModal({
                 ) : selectedFile ? (
                   <div className="nexo-file-chip-enter flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-nexo-sidebar to-nexo-primary text-white flex flex-col items-center justify-center shrink-0 shadow-2xs">
+                      <div className="w-11 h-11 rounded-lg bg-gradient-to-br from-nexo-sidebar to-nexo-primary text-white flex flex-col items-center justify-center shrink-0 shadow-2xs">
                         <FileText className="w-4 h-4 text-nexo-sidebar-accent" aria-hidden="true" />
                         <span className="text-[9px] font-extrabold tracking-wide leading-none mt-0.5">
                           {fileExtBadge}
@@ -842,7 +842,7 @@ export function GenerateQuestionsModal({
                         size="sm"
                         disabled={isSubmitting}
                         onClick={() => fileInputRef.current?.click()}
-                        className="rounded-xl text-xs h-9 border-slate-200 bg-white hover:bg-slate-50 font-semibold"
+                        className="rounded-lg text-xs h-9 border-slate-200 bg-white hover:bg-slate-50 font-semibold"
                       >
                         Cambiar
                       </Button>
@@ -851,7 +851,7 @@ export function GenerateQuestionsModal({
                         disabled={isSubmitting}
                         onClick={clearSelectedFile}
                         aria-label="Quitar archivo seleccionado"
-                        className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
+                        className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-rose-700 hover:border-rose-200 hover:bg-rose-50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
                         title="Quitar archivo"
                       >
                         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -859,39 +859,29 @@ export function GenerateQuestionsModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="text-center space-y-3">
-                    <div className="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-100 text-nexo-primary flex items-center justify-center mx-auto">
-                      <UploadCloud className="w-6 h-6" aria-hidden="true" />
+                  <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+                    <div className="flex flex-col sm:flex-row items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-teal-50 border border-teal-200/70 text-nexo-primary flex items-center justify-center shrink-0">
+                        <UploadCloud className="w-5 h-5" aria-hidden="true" />
+                      </div>
+                      <div className="space-y-0.5 min-w-0">
+                        <p className="text-xs sm:text-sm font-bold text-slate-900">
+                          Arrastra tu PDF o PPTX aquí
+                        </p>
+                        <p className="text-[11px] text-slate-600">
+                          PDF o PPTX · máx. 10 MB · hasta 30 págs.
+                        </p>
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <p className="text-xs sm:text-sm font-bold text-slate-900">
-                        Arrastra tu PDF o PPTX aquí
-                      </p>
-                      <p className="text-[11px] text-slate-600">
-                        O selecciona un archivo desde tu equipo (no se almacena en el servidor)
-                      </p>
-                    </div>
-                    <div>
-                      <button
-                        type="button"
-                        disabled={isSubmitting}
-                        onClick={() => fileInputRef.current?.click()}
-                        className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white border border-teal-300 px-4 min-h-[38px] text-xs font-bold text-nexo-primary hover:bg-teal-50 hover:border-nexo-primary active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 touch-manipulation shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
-                      >
-                        <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
-                        Explorar archivos
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
-                      {["PDF · PPTX", "Máx. 10 MB", "Hasta 30 págs."].map((chip) => (
-                        <span
-                          key={chip}
-                          className="rounded-full bg-white border border-slate-200 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600"
-                        >
-                          {chip}
-                        </span>
-                      ))}
-                    </div>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-white border border-slate-300 px-3.5 min-h-[38px] text-xs font-semibold text-slate-800 hover:bg-teal-50 hover:border-nexo-primary hover:text-nexo-primary active:scale-[0.98] transition-[background-color,border-color,color,transform] duration-150 touch-manipulation shadow-2xs shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
+                    >
+                      <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
+                      Explorar archivos
+                    </button>
                   </div>
                 )}
               </div>
@@ -929,16 +919,16 @@ export function GenerateQuestionsModal({
             </div>
           )}
 
-          {/* Tactile Controls: Question Count (1-10) + Difficulty + Bloom */}
+          {/* Tactile Controls: Question Count (1-10) + Difficulty (aligned baseline) + Bloom */}
           <div className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+              <div className="space-y-1.5">
+                <div className="min-h-[30px] flex items-center justify-between gap-2">
                   <p
                     id={`${uid}-count-label`}
-                    className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                    className="text-xs font-semibold text-slate-700"
                   >
-                    Cantidad de reactivos
+                    Cantidad de preguntas
                   </p>
                   <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white overflow-hidden">
                     <button
@@ -952,7 +942,7 @@ export function GenerateQuestionsModal({
                     >
                       <Minus className="w-3 h-3" aria-hidden="true" />
                     </button>
-                    <span className="min-w-[28px] text-center text-xs font-extrabold text-slate-900 tabular-nums">
+                    <span className="min-w-[28px] text-center text-xs font-bold text-slate-900 tabular-nums">
                       {questionCount}
                     </span>
                     <button
@@ -971,7 +961,7 @@ export function GenerateQuestionsModal({
                 <div
                   role="group"
                   aria-labelledby={`${uid}-count-label`}
-                  className="grid grid-cols-4 gap-1.5"
+                  className="grid grid-cols-4 gap-1.5 h-10"
                 >
                   {QUESTION_COUNT_OPTIONS.map((opt) => {
                     const isActive = questionCount === opt.value;
@@ -982,7 +972,7 @@ export function GenerateQuestionsModal({
                         aria-pressed={isActive}
                         disabled={isSubmitting}
                         onClick={() => setQuestionCount(opt.value)}
-                        className={`min-h-[40px] rounded-xl border px-2 py-1.5 text-xs font-bold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation flex flex-col items-center justify-center leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
+                        className={`h-10 rounded-lg border px-2 text-xs font-bold tabular-nums transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation flex flex-col items-center justify-center leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                           isActive
                             ? "bg-nexo-primary border-nexo-primary text-white shadow-xs"
                             : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
@@ -1002,54 +992,63 @@ export function GenerateQuestionsModal({
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-500">
-                  Elige cualquier cantidad del 1 al 10 con los botones rápidos o el contador.
-                </p>
               </div>
 
-              <div className="space-y-2">
-                <p
-                  id={`${uid}-diff-label`}
-                  className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
-                >
-                  Dificultad sugerida
-                </p>
+              <div className="space-y-1.5">
+                <div className="min-h-[30px] flex items-center justify-between gap-2">
+                  <p
+                    id={`${uid}-diff-label`}
+                    className="text-xs font-semibold text-slate-700"
+                  >
+                    Dificultad
+                  </p>
+                  <span className="text-[11px] text-slate-500 font-medium truncate">
+                    {activeDifficultyMeta.label}
+                  </span>
+                </div>
                 <div
                   role="group"
                   aria-labelledby={`${uid}-diff-label`}
-                  className="grid grid-cols-2 gap-1.5"
+                  className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200/80 h-10"
                 >
                   {DIFFICULTY_OPTIONS.map((opt) => {
                     const isActive = difficultyOption === opt.value;
+                    const shortLabel =
+                      opt.value === ""
+                        ? "Auto"
+                        : opt.value === "0.5"
+                          ? "Media"
+                          : opt.value === "0.8"
+                            ? "Alta"
+                            : opt.label;
                     return (
                       <button
                         key={opt.value || "auto"}
                         type="button"
+                        aria-label={opt.label}
                         aria-pressed={isActive}
+                        title={opt.description}
                         disabled={isSubmitting}
                         onClick={() => setDifficultyOption(opt.value)}
-                        className={`min-h-[38px] rounded-xl border px-2.5 text-[11px] font-bold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
+                        className={`h-full rounded-md px-1.5 text-[11px] font-semibold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                           isActive
-                            ? "bg-nexo-primary border-nexo-primary text-white shadow-2xs"
-                            : "bg-white border-slate-200 text-slate-700 hover:border-teal-300 hover:bg-teal-50/40"
+                            ? "bg-nexo-primary text-white shadow-2xs"
+                            : "text-slate-700 hover:text-slate-900"
                         }`}
                       >
-                        {opt.label}
+                        {shortLabel}
                       </button>
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-500">
-                  {activeDifficultyMeta.description}
-                </p>
               </div>
             </div>
 
             {/* Cognitive level (Bloom Taxonomy) */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <p
                 id={`${uid}-bloom-label`}
-                className="text-[11px] font-bold uppercase tracking-wider text-slate-700"
+                className="text-xs font-semibold text-slate-700"
               >
                 Nivel cognitivo (Taxonomía de Bloom)
               </p>
@@ -1067,7 +1066,7 @@ export function GenerateQuestionsModal({
                       aria-pressed={isActive}
                       disabled={isSubmitting}
                       onClick={() => setBloomLevel(opt.value)}
-                      className={`min-h-[34px] rounded-full border px-3 text-[11px] font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
+                      className={`min-h-[34px] rounded-lg border px-3 text-xs font-semibold transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary ${
                         isActive
                           ? "bg-teal-50 border-nexo-primary text-teal-900 shadow-2xs"
                           : "bg-white border-slate-200 text-slate-600 hover:border-teal-300 hover:text-slate-900"
@@ -1082,7 +1081,7 @@ export function GenerateQuestionsModal({
           </div>
 
           {/* Collapsible Rich Pedagogical Customization */}
-          <details className="group rounded-2xl border border-slate-200/90 bg-slate-50/70 px-4 py-3">
+          <details className="group rounded-xl border border-slate-200/90 bg-slate-50/70 px-4 py-3">
             <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-bold text-slate-800 select-none py-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded">
               <span className="flex flex-wrap items-center gap-2 min-w-0">
                 <SlidersHorizontal

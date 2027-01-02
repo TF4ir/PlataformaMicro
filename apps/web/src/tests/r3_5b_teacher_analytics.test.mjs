@@ -352,28 +352,32 @@ describe("TASK R3.5B: Teacher Analytics, Sample-Size Rigor & Minor PII Protectio
       }
     });
 
-    test("4.3. Todas las vistas analíticas muestran rigor de muestra y la estimación predictiva es solo lectura", () => {
-      assert.match(dashboardSrc, /SampleRigorBanner/);
+    test("4.3. Las vistas analíticas omiten banners de muestra de tesis y mantienen estimaciones solo lectura", () => {
+      for (const viewSrc of [
+        dashboardSrc,
+        studentsSrc,
+        studentDetailSrc,
+        reportsSrc,
+        activitiesSrc,
+      ]) {
+        assert.doesNotMatch(viewSrc, /SampleRigorBanner/);
+        assert.doesNotMatch(viewSrc, /SampleRigorCompactBadge/);
+      }
+
       assert.match(dashboardSrc, /PredictiveSummaryPanel/);
       assert.match(dashboardSrc, /AdaptiveCyclePanel/);
 
-      assert.match(studentsSrc, /SampleRigorCompactBadge/);
       assert.match(
         studentsSrc,
         /\/teacher\/students\/\$\{encodeURIComponent\(\s*student\.student_id/
       );
 
-      assert.match(studentDetailSrc, /SampleRigorBanner/);
       assert.match(studentDetailSrc, /getTeacherStudentDetail/);
       assert.match(studentDetailSrc, /mapTeacherPredictiveDisclaimer/);
 
-      assert.match(reportsSrc, /SampleRigorBanner/);
       assert.match(reportsSrc, /extractTopErrorQuestions/);
       assert.match(reportsSrc, /buildPseudonymousHeatmapCsv/);
       assert.match(reportsSrc, /PredictiveSummaryPanel/);
-
-      assert.match(activitiesSrc, /SampleRigorBanner/);
-      assert.match(activitiesSrc, /SampleRigorCompactBadge/);
 
       // PredictiveSummaryPanel is strictly read-only (no input/slider/PATCH/POST)
       assert.doesNotMatch(predictivePanelSrc, /<input\b|<select\b|method:\s*["'](POST|PATCH|PUT)["']/);

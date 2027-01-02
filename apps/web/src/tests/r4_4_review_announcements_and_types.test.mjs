@@ -234,6 +234,6 @@ describe("R4.4: Etiquetado experimental de evaluaciones y reportes", () => {
     assert.match(actSrc, /Propósito y tipo de evaluación/);
     assert.doesNotMatch(actSrc, /activity_type:\s*"formative"/);
     assert.match(repSrc, /activityTypeBreakdown/);
-    assert.match(repSrc, /Comparativa por propósito evaluativo/);
+    assert.match(repSrc, /Comparativa por tipo de evaluación/);
   });
 });

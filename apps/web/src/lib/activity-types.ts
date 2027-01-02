@@ -31,50 +31,50 @@ export interface ActivityTypeMeta {
 export const EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS: readonly ActivityTypeMeta[] = [
   {
     value: "practice",
-    label: "Práctica de repaso adaptativo",
+    label: "Práctica de repaso",
     shortLabel: "Práctica",
     description:
-      "Cuestionario formativo vinculado automáticamente como comprobación de los repasos del modelo predictivo.",
+      "Cuestionario de práctica vinculado a los repasos sugeridos.",
     badgeClassName: "bg-teal-50 text-teal-800 border-teal-200",
     isExperimentalInstrument: false,
     isReviewEligible: true,
   },
   {
     value: "diagnostic",
-    label: "Diagnóstico inicial (Pre-test)",
+    label: "Diagnóstico inicial",
     shortLabel: "Diagnóstico",
     description:
-      "Evaluación diagnóstica base al inicio del curso o unidad. Aislada de los cuestionarios de repaso adaptativo.",
+      "Evaluación inicial al comenzar el curso o unidad.",
     badgeClassName: "bg-indigo-50 text-indigo-800 border-indigo-200",
     isExperimentalInstrument: true,
     isReviewEligible: false,
   },
   {
     value: "immediate_assessment",
-    label: "Evaluación inmediata (Post-test 0 días)",
-    shortLabel: "Post-test inmediato",
+    label: "Evaluación de cierre",
+    shortLabel: "Cierre",
     description:
-      "Instrumento de medición inmediata al cierre del bloque. Nunca es modificado por la política adaptativa.",
+      "Evaluación al terminar una unidad o bloque.",
     badgeClassName: "bg-sky-50 text-sky-800 border-sky-200",
     isExperimentalInstrument: true,
     isReviewEligible: false,
   },
   {
     value: "delayed_assessment",
-    label: "Evaluación diferida (Post-test ≥ 7 días)",
-    shortLabel: "Post-test diferido",
+    label: "Evaluación de seguimiento (7 días)",
+    shortLabel: "Seguimiento",
     description:
-      "Instrumento cuasiexperimental de retención diferida (>= 7 días). Estrictamente excluido del ciclo de repasos.",
+      "Evaluación posterior para verificar qué se recuerda tras una semana.",
     badgeClassName: "bg-violet-50 text-violet-800 border-violet-200",
     isExperimentalInstrument: true,
     isReviewEligible: false,
   },
   {
     value: "relearning",
-    label: "Reaprendizaje hasta dominio (≥ 80 %, HE3)",
-    shortLabel: "Reaprendizaje",
+    label: "Práctica de refuerzo",
+    shortLabel: "Refuerzo",
     description:
-      "Actividad de reaprendizaje posterior a la evaluación diferida hasta alcanzar el criterio de dominio configurado (por defecto 80 %).",
+      "Actividad de refuerzo hasta alcanzar el dominio esperado (por defecto 80 %).",
     badgeClassName: "bg-emerald-50 text-emerald-800 border-emerald-200",
     isExperimentalInstrument: true,
     isReviewEligible: false,
