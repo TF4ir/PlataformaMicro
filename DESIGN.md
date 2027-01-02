@@ -1,36 +1,39 @@
 ---
 version: alpha
-name: "Nexo — Suizo Académico"
-description: "Sistema de diseño reutilizable de Nexo: arquitectura editorial suiza de alta legibilidad, separación estricta Observado vs Estimado y vidrio atmosférico selectivo en modo oscuro, agnóstico a la asignatura y calibrado WCAG 2.1 AA en 4 temas × claro/oscuro."
+name: "Nexo — Cuaderno Sináptico"
+description: "Sistema de diseño reutilizable de Nexo basado en Opción 1 (Cuaderno Sináptico): lienzo blanco-azul cristalino #F8FAFF, tipografía geométrica Plus Jakarta Sans + Inter, separación estricta Observado vs Estimado y armonía cromática WCAG 2.1 AA en 4 temas × claro/oscuro."
 ---
 
-# Nexo — Sistema de Diseño «Suizo Académico»
+# Nexo — Sistema de Diseño «Cuaderno Sináptico»
 
-Dirección visual oficial de **Nexo**, plataforma web de microaprendizaje adaptativo para estudiantes de 5.° de secundaria (16–17 años) y sus docentes. Combina una base **Suizo Académico** (papel editorial `#FAF9F6`, tipografía dual `Fraunces` + `Inter`, líneas arquitectónicas de `1px`, radios contenidos e índice numérico tabular) con el contrato de evidencia de **Cuaderno Sináptico** (`Observado ≠ Estimado`) y el **vidrio atmosférico selectivo** de **Atelier Cristalino** en la cabecera fija y los bordes especulares de modo oscuro.
+Dirección visual oficial de **Nexo**, plataforma web de microaprendizaje adaptativo para estudiantes de 5.° de secundaria (16–17 años) y sus docentes. Adopta **Opción 1 — Cuaderno Sináptico**: lienzo frío cristalino `#F8FAFF`, tarjetas blancas puras con filetes de `1px`, tipografía geométrica **`Plus Jakarta Sans` + `Inter`** alineada con el logotipo nodal `N`, y el contrato de evidencia **`Observado ≠ Estimado`** (borde sólido vs borde discontinuo `border-dashed`).
 
 ---
 
-## 1. Filosofía Visual y Reglas Anti-Plantilla
+## 1. Teoría del Color y Reglas de Armonía Cromática
 
-- **Editorial antes que decorativo:** La jerarquía nace de la proporción tipográfica, el espacio negativo y los divisores de `1px`, no de sombras pesadas ni cajas anidadas dentro de cajas.
-- **Agnóstico a la asignatura:** Ningún color, icono, ilustración ni texto debe acoplar el sistema a una materia específica (como Ciencias). Los tokens y componentes sirven para cualquier curso.
-- **Tono empático para menores de edad:** Prohibida la gamificación infantil, las rachas agresivas o el lenguaje alarmista. Se priorizan mensajes calmos: *"Momento ideal para repasar"*, *"Refuerzo sugerido"*, *"Concepto por consolidar"*.
-- **Superficies de lectura opacas:** El vidrio translúcido (`backdrop-blur`) se reserva exclusivamente para la barra superior fija (`header`) y el velo de fondo de los diálogos modales. Las tarjetas de estudio, preguntas, formularios y tablas docentes permanecen 100 % opacas para proteger el contraste WCAG 2.1 AA y el rendimiento en móviles.
-- **Cero plantillas de IA:** Sin banners de marketing en dashboards (se abre directo en la tarea), sin héroes divididos `50/50` innecesarios, sin etiquetas decorativas sobre títulos y sin indicadores sintéticos tipo `"LIVE"`.
+- **Regla 60-30-10:**
+  - **60 %** superficies neutras limpias (lienzo + tarjetas opacas) con subtono idéntico al tema activo.
+  - **30 %** cromo estructural (sidebar oscuro sereno, bordes de `1px`, tipografía secundaria).
+  - **10 %** acento primario (`primary`) + micro-destello (`spark`) estrictamente aislado en el nodo del logo y contadores de notificación.
+- **Coherencia de temperatura (cero choque de subtonos):** Nunca combinar un lienzo crema cálido (`~85°`) con cromo y neutros azul-índigo fríos (`~250°`). Cada uno de los 4 temas define sus propios `surface`, `elevated` y `muted` con subtono coherente.
+- **Prevención de vibración cromática (chromostereopsis):** Prohibido pegar `spark` coral directamente sobre la píldora activa `primary` índigo. El estado activo en navegación se comunica mediante fondo sólido limpio `bg-nexo-primary text-white ring-1 ring-white/15`.
+- **Cero gradientes bicolores semántico + marca:** Prohibido mezclar tonos semánticos (`emerald`, `sky`, `amber`, `rose`) con `teal-*` (alias del color de marca) en gradientes `from-*-50 to-teal-50`, ya que se vuelven incoherentes al cambiar de tema. Usar superficies opacas `bg-white` con un acento lateral sólido de `4px`.
+- **Contraste figura-fondo en alertas y errores (WCAG 1.4.11):** Las tarjetas de estado/error usan fondo blanco opaco (`bg-white`), borde neutro de `1px` y acento superior `border-t-[3px] border-t-amber-500` con icono ámbar contenido, en lugar de grandes áreas amarillas lavadas.
 
 ---
 
 ## 2. Arquitectura de Marca y Matriz de 4 Temas × Claro/Oscuro
 
-El tema predeterminado es **Sinapsis Viva (`sinapsis`)** en modo **Claro**. El usuario puede alternar entre 4 temas curados y 3 modos de luminosidad (`Claro`, `Oscuro`, `Sistema`) desde el selector `Tema` ubicado exclusivamente en la cabecera (`Header`).
+El tema predeterminado es **Sinapsis Viva (`sinapsis`)** en modo **Claro**. El selector `Tema` en la cabecera (`Header`) alterna entre 4 temas curados y 3 modos de luminosidad (`Claro`, `Oscuro`, `Sistema`).
 
 ```yaml
 colors:
   sinapsis-light:
-    surface: "#FAF9F6"
+    surface: "#F8FAFF"
     card: "#FFFFFF"
-    elevated: "#F8FAFC"
-    muted: "#F1F5F9"
+    elevated: "#F3F6FC"
+    muted: "#EEF2F9"
     border: "#E2E8F0"
     ink-primary: "#0F172A"
     ink-secondary: "#475569"
@@ -65,6 +68,8 @@ colors:
   editorial-light:
     surface: "#FAF7F2"
     card: "#FFFFFF"
+    elevated: "#F7F3EC"
+    muted: "#F1EBE2"
     primary: "#B94A2C"
     primary-hover: "#92371E"
     primary-text: "#9A3A21"
@@ -85,6 +90,8 @@ colors:
   botanico-light:
     surface: "#F4FAF7"
     card: "#FFFFFF"
+    elevated: "#F0F8F4"
+    muted: "#E6F3EC"
     primary: "#047857"
     primary-hover: "#065F46"
     primary-text: "#047857"
@@ -105,6 +112,8 @@ colors:
   prisma-light:
     surface: "#F9F8FC"
     card: "#FFFFFF"
+    elevated: "#F5F3FA"
+    muted: "#EDEAF6"
     primary: "#7C3AED"
     primary-hover: "#5B21B6"
     primary-text: "#7C3AED"
@@ -150,37 +159,35 @@ colors:
     violet-ink: "#C4B5FD"
 ```
 
-| Tema | Carácter | Lienzo Claro | Superficie Oscura | Acento Primario | Destello (`spark`) |
+| Tema | Subtono | Lienzo Claro | Superficie Oscura | Acento Primario | Destello (`spark`) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Sinapsis Viva** *(predeterminado)* | Foco editorial moderno | `#FAF9F6` | `#0B0E1A` | `#4338CA` | `#FF7A59` |
-| **Editorial Cálido** | Lectura serena, baja fatiga | `#FAF7F2` | `#131110` | `#B94A2C` | `#E07A2B` |
-| **Pulso Botánico** | Energía natural equilibrada | `#F4FAF7` | `#091310` | `#047857` | `#A3E635` |
-| **Prisma Cinético** | Contraste técnico contemporáneo | `#F9F8FC` | `#0E0B16` | `#7C3AED` | `#F59E0B` |
+| **Sinapsis Viva** *(predeterminado)* | Frío cristalino | `#F8FAFF` | `#0B0E1A` | `#4338CA` | `#FF7A59` |
+| **Editorial Cálido** | Marfil cálido | `#FAF7F2` | `#131110` | `#B94A2C` | `#E07A2B` |
+| **Pulso Botánico** | Salvia fresca | `#F4FAF7` | `#091310` | `#047857` | `#A3E635` |
+| **Prisma Cinético** | Lavanda grafito | `#F9F8FC` | `#0E0B16` | `#7C3AED` | `#F59E0B` |
 
 ---
 
-## 3. Tipografía Estricta (2 Familias: `Fraunces` + `Inter`)
+## 3. Tipografía Geométrica Estricta (2 Familias: `Plus Jakarta Sans` + `Inter`)
 
-- **`Fraunces` (`--font-display` / `font-display`)** se reserva **exclusivamente** para:
-  1. Títulos principales `<h1>` de página (saludo de estudiante/docente, encabezados de módulo).
+- **`Plus Jakarta Sans` (`--font-display` / `font-display`)** aporta claridad contemporánea alineada al logotipo nodal `N`. Se aplica en:
+  1. Títulos principales `<h1>` de página y wordmark `Nexo`.
   2. Títulos de la tarjeta adaptativa destacada (`Hero` de repaso o diagnóstico).
   3. Título de la microlección en `/learn/[id]`.
-  4. Titular principal de la pantalla de inicio de sesión (`/login`) y el wordmark `Nexo`.
-  5. Citas literales de evidencia documental (`EditorialCitationCard`).
-- **`Inter` (`--font-sans` / `font-sans`)** gobierna el 100 % de la interfaz operativa: párrafos, botones, pestañas, etiquetas, formularios, tablas docentes y métricas (`tabular-nums`).
-- **Prohibiciones:** Nunca aplicar `Fraunces` en botones, tablas, inputs, badges ni microetiquetas. No introducir una tercera familia tipográfica decorativa.
+  4. Titular principal de la pantalla de inicio de sesión (`/login`).
+- **`Inter` (`--font-sans` / `font-sans`)** gobierna el resto de la interfaz: párrafos, botones, pestañas, etiquetas, formularios, citas documentales (en cursiva con borde izquierdo de acento), tablas docentes y métricas (`tabular-nums`).
 - **Composición moderna:** `text-wrap: balance` en `h1`, `h2`, `h3`; `text-wrap: pretty` en `p` y `blockquote`; ancho de lectura de microlecciones acotado a `<= 65ch`.
 
 ```yaml
 typography:
   display-hero:
-    fontFamily: "Fraunces, Georgia, serif"
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
     fontSize: 32px
     fontWeight: 700
     lineHeight: 1.15
     letterSpacing: -0.025em
   display-page:
-    fontFamily: "Fraunces, Georgia, serif"
+    fontFamily: "Plus Jakarta Sans, system-ui, sans-serif"
     fontSize: 28px
     fontWeight: 700
     lineHeight: 1.2
@@ -217,7 +224,7 @@ typography:
     letterSpacing: -0.02em
     fontFeature: '"tnum" 1, "cv02" 1'
   quote-editorial:
-    fontFamily: "Fraunces, Georgia, serif"
+    fontFamily: "Inter, system-ui, sans-serif"
     fontSize: 13px
     fontWeight: 400
     lineHeight: 1.55
@@ -226,9 +233,7 @@ typography:
 
 ---
 
-## 4. Geometría Suiza, Radios y Espaciado
-
-Los radios se mantienen contenidos para transmitir rigor editorial y facilitar el encaje limpio de tablas, controles y tarjetas. La escala espacial sigue múltiplos de `4px`.
+## 4. Geometría, Radios y Espaciado
 
 ```yaml
 rounded:
@@ -255,40 +260,19 @@ spacing:
 
 ## 5. Contrato Visual `Observado ≠ Estimado`
 
-La integridad científica de Nexo exige que ninguna estimación probabilística pueda confundirse con una medición empírica registrada en `answer_events`.
-
 | Naturaleza del dato | Borde | Superficie | Etiqueta obligatoria | Ejemplos |
 | :--- | :--- | :--- | :--- | :--- |
 | **Observado** (hecho empírico) | Sólido `1px` (`border-slate-200/90`) | Opaca neutra (`bg-white` / `bg-nexo-card`) | `Observado` + muestra `n` (`resp.` / `intentos`) | Precisión observada, cuestionarios completados, distribución de cohorte |
-| **Estimado** (inferencia probabilística) | Discontinuo `1px dashed` (`border-dashed`) | Levemente tintada (`indigo-50/45` claro · `indigo` tenue oscuro) | `Estimado` + aviso de solo lectura | Probabilidad de recuperación, retención proyectada, bandas del modelo |
+| **Estimado** (inferencia probabilística) | Discontinuo `1px dashed` (`border-dashed`) | Levemente tintada (`indigo-50/55` claro · `indigo` tenue oscuro) | `Estimado` + aviso de solo lectura | Probabilidad de recuperación, retención proyectada, bandas del modelo |
 
 ---
 
-## 6. Densidad Diferenciada por Rol
+## 6. Movimiento GPU y Accesibilidad (WCAG 2.1 AA)
 
-- **Estudiante (5.° de secundaria, 16–17 años):** Foco único por pantalla, máximo una acción primaria destacada en la vista de inicio (`Comenzar repaso` / `Continuar repaso`), microlecciones enfocadas con lectura `<= 65ch` y progresión por pasos con barras GPU (`scaleX`).
-- **Docente:** Mayor densidad escaneable con filtros claros, índice secuencial de diseño de clase (`01` Cursos → `02` Microcontenidos → `03` Preguntas → `04` Cuestionarios), KPIs observados alineados con `tabular-nums`, filas compactas para borradores descartados y tablas con fallback de tarjetas en móvil (`< md`).
-
----
-
-## 7. Vidrio Atmosférico Selectivo en Modo Oscuro
-
-- **Barra superior (`Header` sticky `.nexo-glass-header`):** Fondo semitranslúcido (`bg-white/85` en claro, `rgb(var(--nexo-dark-card) / 0.80)` en oscuro) con `backdrop-filter: blur(12px)` y borde inferior de `1px`.
-- **Superficies elevadas (`.nexo-specular-surface`):** En modo oscuro, los diálogos modales, popovers y el héroe adaptativo añaden un reflejo superior interno sutil (`inset 0 1px 0 rgb(255 255 255 / 0.08)`).
-- **Lectura y datos:** Cero desenfoque ni transparencia en tarjetas de lectura, cuestionarios, formularios o tablas analíticas.
-
----
-
-## 8. Movimiento GPU y Accesibilidad (WCAG 2.1 AA)
-
-- **Solo propiedades compuestas:** `transform`, `opacity` y `box-shadow`/`border-color` sutiles. Prohibido `transition: all` en nuevos componentes interactivos.
-- **Hover condicionado:** Las elevaciones al pasar el cursor viven dentro de `@media (hover: hover) and (pointer: fine)` para evitar estados pegajosos en pantallas táctiles.
-- **Reducción de movimiento:** Todo efecto animado respeta `@media (prefers-reduced-motion: reduce)`.
-- **Estándares de accesibilidad verificados:**
-  - Contraste de texto `>= 4.5:1` y controles/anillos de foco `>= 3.0:1` (SC 1.4.11) en los 8 pares tema × modo.
-  - Objetivos táctiles `>= 44px` en navegación, acciones principales y controles flotantes.
-  - `scroll-padding-top: 4.5rem` en `html` (WCAG 2.4.11 Focus Not Obscured bajo la cabecera fija `h-16`).
-  - Navegación por teclado completa (`role="dialog"`, focus trap, Escape, roving `tabIndex` en `role="tablist"`).
+- Solo propiedades compuestas (`transform`, `opacity`, `box-shadow`/`border-color`), hover condicionado a `@media (hover: hover) and (pointer: fine)` y respeto total a `@media (prefers-reduced-motion: reduce)`.
+- Contraste de texto `>= 4.5:1` y controles/bordes/foco `>= 3.0:1` (SC 1.4.11) en los 8 pares tema × modo.
+- Objetivos táctiles `>= 44px` en navegación, acciones principales y controles flotantes.
+- `scroll-padding-top: 4.5rem` en `html` (WCAG 2.4.11 Focus Not Obscured bajo cabecera fija `h-16`).
 
 ```yaml
 motion:
@@ -312,7 +296,7 @@ motion:
 
 ---
 
-## 9. Especificación de Componentes Clave
+## 7. Especificación de Componentes Clave
 
 ```yaml
 components:
@@ -323,7 +307,7 @@ components:
     typography: "{typography.body-sm}"
     width: "256px"
   header-glass:
-    backgroundColor: "rgba(255, 255, 255, 0.85)"
+    backgroundColor: "rgba(255, 255, 255, 0.90)"
     textColor: "{colors.sinapsis-light.ink-primary}"
     height: "64px"
     padding: "{spacing.xl}"
@@ -378,18 +362,18 @@ components:
 
 ---
 
-## 10. Checklist Do / Don't para Futuros PRs
+## 8. Checklist Do / Don't
 
 **Hacer (Do):**
-- Usar `font-display` (`Fraunces`) únicamente en `<h1>`, títulos Hero, microlección, login y citas de evidencia.
-- Mantener `tabular-nums` en todo conteo, porcentaje, puntaje, índice de navegación y tabla.
-- Marcar visualmente los bloques predictivos con `.nexo-estimated-card` (`border-dashed`) y etiqueta explícita `Estimado`.
-- Usar tokens CSS adaptativos (`bg-nexo-*`, `text-slate-*`, `bg-*-50/100`) y validar `theme-contrast-wcag.test.mjs`.
-- Diseñar y verificar vistas nuevas tanto en escritorio (`1440×900`) como en móvil (`390×844`).
+- Mantener el lienzo `#F8FAFF` en Sinapsis Claro y los subtonos armonizados `surface` / `elevated` / `muted` en los 4 temas.
+- Usar `Plus Jakarta Sans` (`font-display`) en encabezados `<h1>`, wordmark y héroes; `Inter` (`font-sans tabular-nums`) en UI, citas y tablas.
+- Reemplazar gradientes bicolores y alertas amarillas lavadas por tarjetas blancas opacas con acento de borde sólido (`border-l-[4px]` o `border-t-[3px]`).
+- Diferenciar datos **Observados** (sólidos) de **Estimados** (`border-dashed` + etiqueta `Estimado`).
+- Reservar `bg-nexo-spark` únicamente para el nodo del logo y el contador aislado de repasos.
 
 **Evitar (Don't):**
-- Nunca usar `Fraunces` en botones, pestañas, inputs, etiquetas de estado o celdas de tabla.
-- Nunca aplicar `focus:bg-white`, `text-slate-400`, `from-brand-900`, `bg-teal-600` ni hexes heredados fuera de `globals.css`.
-- Nunca aplicar `backdrop-blur` sobre contenedores largos de lectura ni sobre tablas de datos.
+- Nunca pegar `spark` coral directamente sobre la píldora activa `primary`.
+- Nunca usar `bg-amber-950` ni `bg-rose-950` como cromo permanente sobre un sidebar índigo frío.
+- Nunca mezclar `from-emerald-50` / `from-sky-50` con `to-teal-50` en gradientes.
+- Nunca usar `focus:bg-white`, `text-slate-400`, `from-brand-900`, `bg-teal-600` ni hexes heredados fuera de `globals.css`.
 - Nunca presentar `P(R=1)` o una estimación del modelo como certeza de olvido.
-- Nunca hardcodear copy ni iconos de una sola asignatura en componentes compartidos.

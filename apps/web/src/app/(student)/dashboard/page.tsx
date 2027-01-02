@@ -120,9 +120,9 @@ export default function StudentDashboardPage() {
           </h1>
         </div>
 
-        <Card className="rounded-3xl border border-amber-200 bg-amber-50/50 p-6 space-y-4">
+        <Card className="rounded-2xl border border-slate-200/90 border-t-[3px] border-t-amber-500 bg-white p-6 space-y-4 shadow-xs">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-xl bg-white border border-amber-200 text-amber-700 flex items-center justify-center flex-shrink-0">
+            <div className="h-10 w-10 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center flex-shrink-0">
               <AlertCircle className="w-5 h-5" />
             </div>
             <div className="space-y-1">
@@ -413,7 +413,7 @@ export default function StudentDashboardPage() {
           <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                <Badge variant="default" className="text-[10px]">
+                <Badge variant="secondary" className="text-[11px] border border-slate-200/80">
                   Última lectura
                 </Badge>
                 {lastMicroDate && <span>{lastMicroDate}</span>}
@@ -453,7 +453,7 @@ export default function StudentDashboardPage() {
           <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                <Badge variant="lavender" className="text-[10px]">
+                <Badge variant="secondary" className="text-[11px] border border-slate-200/80">
                   Último cuestionario
                 </Badge>
                 {lastQuizAdaptation && (

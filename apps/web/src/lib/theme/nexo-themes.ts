@@ -44,7 +44,7 @@ export const NEXO_THEMES: readonly NexoThemeDefinition[] = [
       sidebar: "#13162B",
       primary: "#4338CA",
       spark: "#FF7A59",
-      surface: "#FAF9F6",
+      surface: "#F8FAFF",
     },
     darkSwatches: {
       sidebar: "#080B14",

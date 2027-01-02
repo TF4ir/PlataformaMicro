@@ -117,9 +117,9 @@ export default function StudentProgressPage() {
           </p>
         </div>
 
-        <Card className="rounded-3xl border border-amber-200 bg-amber-50/50 p-6 sm:p-8 space-y-4">
+        <Card className="rounded-2xl border border-slate-200/90 border-t-[3px] border-t-amber-500 bg-white p-6 sm:p-8 shadow-xs space-y-4">
           <div className="flex items-start gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-white border border-amber-200 text-amber-700 flex items-center justify-center flex-shrink-0">
+            <div className="h-11 w-11 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center flex-shrink-0">
               <AlertCircle className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">

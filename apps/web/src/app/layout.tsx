@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Inter } from "next/font/google";
+import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { RoleProvider } from "@/lib/role-context";
 import { ThemeProvider } from "@/lib/theme/theme-context";
@@ -12,9 +12,9 @@ const inter = Inter({
   display: "swap",
 });
 
-const fraunces = Fraunces({
+const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["600", "700", "800"],
   variable: "--font-display",
   display: "swap",
 });
@@ -39,7 +39,7 @@ export default function RootLayout({
     <html
       lang="es"
       data-nexo-theme="sinapsis"
-      className={`h-full ${inter.variable} ${fraunces.variable}`}
+      className={`h-full ${inter.variable} ${plusJakartaSans.variable}`}
       suppressHydrationWarning
     >
       <head>

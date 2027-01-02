@@ -115,7 +115,7 @@ export function Header() {
       <div className="flex items-center gap-2 sm:gap-2.5 flex-shrink-0 relative" ref={menuRef}>
         <ThemeSwitcherPopover />
 
-        <span className="hidden sm:inline-flex text-[11px] font-semibold uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
+        <span className="hidden sm:inline-flex items-center text-xs font-semibold text-nexo-primary-text bg-brand-50 px-3 py-1 rounded-full border border-brand-200/70">
           {effectiveRole === "student" ? "5.° Secundaria" : "Docente"}
         </span>
 

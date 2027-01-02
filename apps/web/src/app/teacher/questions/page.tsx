@@ -104,7 +104,7 @@ function EditorialCitationCard({
       </div>
 
       <blockquote
-        className={`font-display italic text-xs text-slate-700 leading-relaxed ${
+        className={`italic text-xs text-slate-700 leading-relaxed ${
           expanded ? "" : "line-clamp-2"
         }`}
       >
