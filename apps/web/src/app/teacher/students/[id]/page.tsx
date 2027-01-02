@@ -52,10 +52,6 @@ import {
   getTabElementIds,
   resolveTabKeyboardNavigation,
 } from "@/lib/a11y";
-import {
-  SampleRigorBanner,
-  SampleRigorCompactBadge,
-} from "@/components/teacher/sample-rigor-banner";
 
 type StudentDetailTab = (typeof TEACHER_STUDENT_DETAIL_TABS)[number]["id"];
 
@@ -213,7 +209,7 @@ export default function TeacherStudentDetailPage() {
             </div>
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+                <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
                   {detail.full_name}
                 </h1>
                 <Badge variant={statusBadge.variant} className="text-[11px]">
@@ -245,18 +241,6 @@ export default function TeacherStudentDetailPage() {
               )}
             </div>
           </div>
-
-          <SampleRigorBanner
-            compact
-            sample={{
-              sample_size_students: detail.sample_size_students,
-              sample_size_events: detail.sample_size_events,
-              period_start: detail.period_start,
-              period_end: detail.period_end,
-              low_sample_warning: detail.low_sample_warning,
-            }}
-            contextLabel="Muestra del estudiante"
-          />
         </Card>
       </div>
 
@@ -265,10 +249,12 @@ export default function TeacherStudentDetailPage() {
         <Card className="rounded-2xl border-slate-200/80 bg-white p-4 space-y-0.5">
           <p className="text-xs font-semibold text-slate-500 flex items-center gap-1.5">
             <Award className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
-            Precisión observada
+            Precisión promedio
           </p>
-          <p className="text-2xl font-extrabold text-slate-900">
-            {formatObservedMetric(obs?.observed_accuracy)}
+          <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
+            {formatObservedMetric(obs?.observed_accuracy, {
+              emptyText: "Sin respuestas aún",
+            })}
           </p>
           <p className="text-[11px] text-slate-500">
             {obs?.correct_answers ?? 0} / {obs?.total_answers ?? 0} aciertos
@@ -372,7 +358,7 @@ export default function TeacherStudentDetailPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <Brain className="w-4 h-4 text-indigo-700" aria-hidden="true" />
                 <span className="text-sm font-bold text-slate-900">
-                  Resumen predictivo del estudiante
+                  Resumen de consolidación
                 </span>
                 <Badge variant={overallPredBand.variant} className="text-[10px]">
                   {overallPredBand.badgeLabel}
@@ -382,9 +368,9 @@ export default function TeacherStudentDetailPage() {
                   Solo lectura
                 </Badge>
               </div>
-              <div className="text-[11px] text-slate-600 flex flex-wrap gap-3">
+              <div className="text-[11px] text-slate-600 flex flex-wrap gap-3 tabular-nums">
                 <span>
-                  p_mastery:{" "}
+                  Dominio estimado:{" "}
                   <strong>{formatPredictiveProbability(pred?.average_p_mastery)}</strong>
                 </span>
                 <span>
@@ -393,9 +379,6 @@ export default function TeacherStudentDetailPage() {
                     {formatPredictiveProbability(pred?.average_estimated_retention)}
                   </strong>
                 </span>
-                {pred?.latest_model_version && (
-                  <span className="font-mono">Modelo: {pred.latest_model_version}</span>
-                )}
               </div>
             </div>
 
@@ -443,44 +426,47 @@ export default function TeacherStudentDetailPage() {
                           {kc.course_name || "Curso"} · {kc.unit_title}
                         </p>
                       </div>
-                      <SampleRigorCompactBadge
-                        sample={{
-                          sample_size_students: kc.sample_size_students,
-                          sample_size_events: kc.sample_size_events,
-                          low_sample_warning: kc.low_sample_warning,
-                        }}
-                      />
+                      <span className="text-[11px] text-slate-500 tabular-nums">
+                        {totalAns} resp.
+                      </span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1.5">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
-                          Rendimiento observado
+                          Resultados en cuestionarios
                         </p>
                         <div className="flex items-baseline justify-between">
-                          <span className="text-lg font-extrabold text-slate-900">
-                            {formatObservedMetric(obsPct)}
+                          <span className="text-lg font-extrabold text-slate-900 tabular-nums">
+                            {formatObservedMetric(obsPct, {
+                              emptyText: "Sin respuestas aún",
+                            })}
                           </span>
-                          <span className="text-[11px] text-slate-600">
+                          <span className="text-[11px] text-slate-600 tabular-nums">
                             {kc.observed_metrics.correct_answers ?? 0} / {totalAns} aciertos
                           </span>
                         </div>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-[11px] text-slate-500 tabular-nums">
                           {kc.observed_metrics.attempts_count ?? 0} intento(s) ·{" "}
                           {kc.observed_metrics.completed_reviews ?? 0} repaso(s)
                         </p>
                       </div>
 
-                      <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3.5 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">
-                            Estimación del modelo (solo lectura)
-                          </p>
+                      <div className="rounded-lg nexo-estimated-card border-dashed border-indigo-300/90 p-3.5 space-y-1.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-800">
+                              Estimación de repaso
+                            </p>
+                            <Badge variant="outline" className="text-[10px] border-indigo-300 bg-indigo-100/70 text-indigo-900 font-semibold">
+                              Estimado
+                            </Badge>
+                          </div>
                           <Badge variant={kcBand.variant} className="text-[10px]">
                             {kcBand.badgeLabel}
                           </Badge>
                         </div>
-                        <div className="flex flex-wrap gap-4 text-xs text-slate-700">
+                        <div className="flex flex-wrap gap-4 text-xs text-slate-700 tabular-nums">
                           <span>
                             Dominio est.:{" "}
                             <strong>
@@ -500,8 +486,8 @@ export default function TeacherStudentDetailPage() {
                         </div>
                         <p className="text-[11px] text-slate-500">
                           {kc.predictive_estimate.model_version
-                            ? `Modelo: ${kc.predictive_estimate.model_version}`
-                            : "Fase de exploración inicial"}
+                            ? "Calculado según práctica reciente"
+                            : "En exploración inicial"}
                         </p>
                       </div>
                     </div>
@@ -526,7 +512,7 @@ export default function TeacherStudentDetailPage() {
             <Card className="rounded-2xl border-slate-200/80 bg-white p-5 space-y-3">
               <div>
                 <h3 className="text-sm font-bold text-slate-900">
-                  Evolución observada de puntajes
+                  Evolución de puntajes
                 </h3>
                 <p className="text-xs text-slate-500">
                   Puntajes obtenidos en evaluaciones completadas.
@@ -547,7 +533,7 @@ export default function TeacherStudentDetailPage() {
                       }}
                       labelStyle={{ color: "var(--nexo-chart-tooltip-text)", fontWeight: 600 }}
                       itemStyle={{ color: "var(--nexo-chart-tooltip-text)" }}
-                      formatter={(val: unknown) => [`${val}%`, "Puntaje observado"]}
+                      formatter={(val: unknown) => [`${val}%`, "Puntaje"]}
                     />
                     <Line
                       type="monotone"
@@ -579,7 +565,7 @@ export default function TeacherStudentDetailPage() {
                       <th className="py-2.5 pr-4">Actividad</th>
                       <th className="py-2.5 px-3">Sección</th>
                       <th className="py-2.5 px-3">Origen</th>
-                      <th className="py-2.5 px-3">Puntaje observado</th>
+                      <th className="py-2.5 px-3">Puntaje</th>
                       <th className="py-2.5 px-3">Estado</th>
                       <th className="py-2.5 pl-3 text-right">Fecha</th>
                     </tr>

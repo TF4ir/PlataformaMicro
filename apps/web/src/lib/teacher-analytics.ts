@@ -190,7 +190,7 @@ export function mapTeacherPredictiveDisclaimer(
   switch ((disclaimerCode || "").trim().toUpperCase()) {
     case "ESTIMATE_NOT_DIRECT_FORGETTING_MEASURE":
     default:
-      return "Estimación probabilística de consolidación generada por el motor adaptativo (solo lectura). No constituye una medición directa del olvido ni reemplaza la evaluación observada.";
+      return "Estimación orientativa generada según la práctica reciente (solo lectura). No constituye una medición directa del olvido ni reemplaza las evaluaciones del curso.";
   }
 }
 
@@ -508,7 +508,7 @@ export const TEACHER_DASHBOARD_TABS: readonly TeacherWorkflowTabItem<
 >[] = [
   { id: "summary", label: "Resumen" },
   { id: "adaptive", label: "Ciclo adaptativo" },
-  { id: "predictive", label: "Estado predictivo" },
+  { id: "predictive", label: "Estimación de repaso" },
 ] as const;
 
 export const TEACHER_REPORTS_TABS: readonly TeacherWorkflowTabItem<

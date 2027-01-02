@@ -219,7 +219,7 @@ export default function StudentRecommendationsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Mis repasos sugeridos
           </h1>
           <p className="text-slate-600 text-sm">
@@ -288,7 +288,7 @@ export default function StudentRecommendationsPage() {
                 "inline-flex items-center gap-1.5 px-3.5 min-h-[40px] rounded-full text-xs font-semibold border transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary",
                 isSelected
                   ? tab.activeClass
-                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-50"
+                  : "bg-white text-slate-700 border-slate-300/90 hover:bg-slate-50"
               )}
             >
               <span>{tab.label}</span>
@@ -345,8 +345,10 @@ export default function StudentRecommendationsPage() {
 
       {/* Auth Error */}
       {!loading && error && isAuthError && (
-        <Card className="p-8 rounded-3xl border border-amber-200 bg-amber-50/50 text-center space-y-3">
-          <Lock className="w-10 h-10 text-amber-600 mx-auto" aria-hidden="true" />
+        <Card className="p-8 rounded-2xl border border-slate-200/90 border-t-[3px] border-t-amber-500 bg-white shadow-xs text-center space-y-3">
+          <div className="h-12 w-12 rounded-full bg-amber-50 border border-amber-200 text-amber-700 mx-auto flex items-center justify-center">
+            <Lock className="w-6 h-6" aria-hidden="true" />
+          </div>
           <h2 className="text-base font-bold text-slate-900">
             Sesión requerida para ver tus repasos
           </h2>
@@ -368,11 +370,10 @@ export default function StudentRecommendationsPage() {
 
       {/* General Error */}
       {!loading && error && !isAuthError && (
-        <Card className="p-8 rounded-3xl border border-amber-200 bg-amber-50/40 text-center space-y-3">
-          <AlertCircle
-            className="w-10 h-10 text-amber-600 mx-auto"
-            aria-hidden="true"
-          />
+        <Card className="p-8 rounded-2xl border border-slate-200/90 border-t-[3px] border-t-amber-500 bg-white shadow-xs text-center space-y-3">
+          <div className="h-12 w-12 rounded-full bg-amber-50 border border-amber-200 text-amber-700 mx-auto flex items-center justify-center">
+            <AlertCircle className="w-6 h-6" aria-hidden="true" />
+          </div>
           <h2 className="text-base font-bold text-slate-900">
             No pudimos cargar tu bandeja de repasos
           </h2>

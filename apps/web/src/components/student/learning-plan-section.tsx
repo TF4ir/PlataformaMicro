@@ -283,7 +283,7 @@ export function LearningPlanSection({
       )}
 
       {planView.state === "cooldown_all_active" && (
-        <Card className="rounded-3xl p-6 bg-gradient-to-r from-sky-50/80 to-teal-50/70 border border-sky-200/80">
+        <Card className="rounded-2xl p-6 bg-white border border-slate-200/90 border-l-[4px] border-l-sky-600 shadow-xs">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-2 max-w-xl">
               <div className="flex flex-wrap items-center gap-2">
@@ -297,7 +297,7 @@ export function LearningPlanSection({
                   </span>
                 )}
               </div>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900">
+              <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900">
                 {planView.title}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
@@ -328,14 +328,14 @@ export function LearningPlanSection({
       )}
 
       {planView.state === "all_up_to_date" && (
-        <Card className="rounded-3xl p-6 bg-gradient-to-r from-emerald-50/80 to-teal-50/70 border border-emerald-200/80">
+        <Card className="rounded-2xl p-6 bg-white border border-slate-200/90 border-l-[4px] border-l-emerald-600 shadow-xs">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-2 max-w-xl">
               <Badge variant="success" className="text-xs px-2.5 py-0.5 gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {planView.badgeLabel}
               </Badge>
-              <h3 className="text-lg sm:text-xl font-bold text-slate-900">
+              <h3 className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900">
                 {planView.title}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
@@ -354,10 +354,10 @@ export function LearningPlanSection({
 
             <Button asChild
               variant="outline"
-              className="rounded-xl border-emerald-300 bg-white text-emerald-900 hover:bg-emerald-50 font-semibold min-h-[44px] gap-2"
+              className="rounded-lg border-slate-300 bg-white text-slate-800 hover:bg-slate-50 font-semibold min-h-[44px] gap-2"
             >
               <Link href={planView.ctaHref} className="shrink-0">
-                <BookOpen className="w-4 h-4" />
+                <BookOpen className="w-4 h-4 text-nexo-primary-text" />
                 {planView.ctaLabel}
               </Link>
             </Button>
@@ -367,7 +367,7 @@ export function LearningPlanSection({
 
       {planView.state === "cold_start_diagnostic" && (
         <div
-          className="relative overflow-hidden rounded-3xl p-6 sm:p-7 text-white shadow-md"
+          className="relative overflow-hidden rounded-2xl p-6 sm:p-7 text-white shadow-md nexo-specular-surface"
           style={{
             background:
               "radial-gradient(circle at 85% 45%, rgb(var(--nexo-sidebar-accent-rgb) / 0.24), transparent 45%), linear-gradient(145deg, rgb(var(--nexo-sidebar-rgb)) 0%, rgb(var(--nexo-sidebar-hover-rgb)) 55%, rgb(var(--nexo-primary-rgb)) 100%)",
@@ -381,7 +381,7 @@ export function LearningPlanSection({
               <Sparkles className="w-3.5 h-3.5" />
               {planView.badgeLabel}
             </Badge>
-            <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+            <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white">
               {planView.diagnosticTitle}
             </h3>
             <p className="text-xs sm:text-sm text-white/90">
@@ -403,14 +403,14 @@ export function LearningPlanSection({
       )}
 
       {planView.state === "cold_start_teacher_path" && (
-        <Card className="rounded-3xl p-6 bg-gradient-to-r from-teal-50 to-slate-50 border border-teal-200">
+        <Card className="rounded-2xl p-6 bg-white border border-slate-200/90 border-l-[4px] border-l-nexo-primary shadow-xs">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5 max-w-xl">
               <Badge variant="default" className="text-xs px-2.5 py-0.5 gap-1">
                 <Sparkles className="w-3.5 h-3.5" />
                 {planView.badgeLabel}
               </Badge>
-              <h3 className="text-xl font-bold text-slate-900">
+              <h3 className="font-display text-xl font-bold tracking-tight text-slate-900">
                 {planView.initialMicrocontentTitle}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
@@ -431,14 +431,14 @@ export function LearningPlanSection({
       )}
 
       {planView.state === "cold_start_catalog" && (
-        <Card className="rounded-3xl p-6 bg-gradient-to-r from-slate-50 to-teal-50/70 border border-slate-200">
+        <Card className="rounded-2xl p-6 bg-white border border-slate-200/90 border-l-[4px] border-l-nexo-primary shadow-xs">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5 max-w-xl">
               <Badge variant="secondary" className="text-xs px-2.5 py-0.5 gap-1">
                 <Compass className="w-3.5 h-3.5 text-teal-700" />
                 {planView.badgeLabel}
               </Badge>
-              <h3 className="text-xl font-bold text-slate-900">
+              <h3 className="font-display text-xl font-bold tracking-tight text-slate-900">
                 {planView.title}
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">

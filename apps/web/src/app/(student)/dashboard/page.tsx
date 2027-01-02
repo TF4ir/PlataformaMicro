@@ -115,14 +115,14 @@ export default function StudentDashboardPage() {
           <p className="text-xs font-semibold capitalize text-nexo-primary">
             {todayStr}
           </p>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 mt-1">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900 mt-1">
             Mi espacio de aprendizaje
           </h1>
         </div>
 
-        <Card className="rounded-3xl border border-amber-200 bg-amber-50/50 p-6 space-y-4">
+        <Card className="rounded-2xl border border-slate-200/90 border-t-[3px] border-t-amber-500 bg-white p-6 space-y-4 shadow-xs">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-xl bg-white border border-amber-200 text-amber-700 flex items-center justify-center flex-shrink-0">
+            <div className="h-10 w-10 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center flex-shrink-0">
               <AlertCircle className="w-5 h-5" />
             </div>
             <div className="space-y-1">
@@ -202,7 +202,7 @@ export default function StudentDashboardPage() {
             {todayStr}
             {primaryCourseContext ? ` · ${primaryCourseContext}` : ""}
           </p>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-0.5">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 mt-0.5">
             Hola, {studentName.split(" ")[0]}
           </h1>
         </div>
@@ -336,7 +336,7 @@ export default function StudentDashboardPage() {
       {/* ZONA 2: Tira compacta de progreso */}
       <section aria-label="Resumen de tu progreso" className="space-y-2.5">
         <div
-          className={`rounded-2xl border border-slate-200/80 bg-white px-4 py-3.5 shadow-2xs grid grid-cols-1 ${
+          className={`rounded-xl border border-slate-200/90 nexo-observed-card bg-white px-4 py-3.5 grid grid-cols-1 ${
             isControlGroup ? "sm:grid-cols-2" : "sm:grid-cols-3"
           } divide-y sm:divide-y-0 sm:divide-x divide-slate-100 gap-3 sm:gap-0`}
         >
@@ -413,7 +413,7 @@ export default function StudentDashboardPage() {
           <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="min-w-0 space-y-0.5">
               <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                <Badge variant="default" className="text-[10px]">
+                <Badge variant="secondary" className="text-[11px] border border-slate-200/80">
                   Última lectura
                 </Badge>
                 {lastMicroDate && <span>{lastMicroDate}</span>}
@@ -453,7 +453,7 @@ export default function StudentDashboardPage() {
           <div className="px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <div className="min-w-0 space-y-0.5">
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                <Badge variant="lavender" className="text-[10px]">
+                <Badge variant="secondary" className="text-[11px] border border-slate-200/80">
                   Último cuestionario
                 </Badge>
                 {lastQuizAdaptation && (

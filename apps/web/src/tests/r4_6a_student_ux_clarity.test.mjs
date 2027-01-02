@@ -209,8 +209,8 @@ describe("R4.6A: Banner global acotado y micro-copy empático", () => {
 
     const progressSrc = source("../app/(student)/progress/page.tsx");
     assert.match(progressSrc, /¿Qué significa la estimación\?/);
-    assert.match(progressSrc, /Tu rendimiento observado/);
-    assert.match(progressSrc, /Estimación de consolidación \(modelo predictivo\)/);
+    assert.match(progressSrc, /Tu avance en cuestionarios/);
+    assert.match(progressSrc, /Estado de repaso/);
     // Disclaimer is shown once in header disclosure, never repeated per KC card
     assert.doesNotMatch(progressSrc, /kc\.predictive\.disclaimerText/);
   });

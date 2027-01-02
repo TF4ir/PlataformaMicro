@@ -32,7 +32,7 @@ describe("R4.6B: Pure tab helpers & compact sample pill formatting", () => {
       [
         ["summary", "Resumen"],
         ["adaptive", "Ciclo adaptativo"],
-        ["predictive", "Estado predictivo"],
+        ["predictive", "Estimación de repaso"],
       ]
     );
 
@@ -177,7 +177,7 @@ describe("R4.6B: Navegación intuitiva y vistas tabuladas sin pérdida funcional
     const reportsSrc = source("../app/teacher/reports/page.tsx");
     assert.match(reportsSrc, /role="tablist"/);
     assert.match(reportsSrc, /TEACHER_REPORTS_TABS/);
-    assert.match(reportsSrc, /Comparativa por propósito evaluativo/);
+    assert.match(reportsSrc, /Comparativa por tipo de evaluación/);
     assert.match(reportsSrc, /activityTypeBreakdown/);
     assert.match(reportsSrc, /buildPseudonymousHeatmapCsv/);
 

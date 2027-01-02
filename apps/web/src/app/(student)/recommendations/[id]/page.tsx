@@ -211,7 +211,7 @@ export default function RecommendationPrelaunchPage({ params }: Props) {
             </Badge>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             {title}
           </h1>
 

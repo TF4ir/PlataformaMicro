@@ -77,7 +77,7 @@ export function RecommendationCard({
   if (featured && statusInfo.isActive) {
     return (
       <div
-        className="relative overflow-hidden rounded-3xl p-6 sm:p-7 text-white shadow-md"
+        className="relative overflow-hidden rounded-2xl p-6 sm:p-7 text-white shadow-md nexo-specular-surface"
         style={{
           background:
             "radial-gradient(circle at 88% 45%, rgb(var(--nexo-primary-rgb) / 0.34), transparent 46%), linear-gradient(145deg, rgb(var(--nexo-sidebar-rgb)) 0%, rgb(var(--nexo-sidebar-hover-rgb)) 55%, rgb(var(--nexo-primary-rgb)) 100%)",
@@ -108,7 +108,7 @@ export function RecommendationCard({
           </div>
 
           {/* 2. Title */}
-          <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-snug">
+          <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-white leading-snug">
             {contentTitle}
           </h3>
 

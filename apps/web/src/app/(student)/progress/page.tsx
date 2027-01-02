@@ -109,17 +109,17 @@ export default function StudentProgressPage() {
     return (
       <div className="space-y-6 pb-12 max-w-2xl mx-auto">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-3xl font-bold tracking-tight text-slate-900">
             Mi progreso y consolidación
           </h1>
           <p className="text-slate-500 text-sm mt-1">
-            Rendimiento observado en tus evaluaciones y estimación de apoyo para tus repasos.
+            Tu avance en cuestionarios y sugerencias de repaso por tema.
           </p>
         </div>
 
-        <Card className="rounded-3xl border border-amber-200 bg-amber-50/50 p-6 sm:p-8 space-y-4">
+        <Card className="rounded-2xl border border-slate-200/90 border-t-[3px] border-t-amber-500 bg-white p-6 sm:p-8 shadow-xs space-y-4">
           <div className="flex items-start gap-3">
-            <div className="h-11 w-11 rounded-2xl bg-white border border-amber-200 text-amber-700 flex items-center justify-center flex-shrink-0">
+            <div className="h-11 w-11 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center flex-shrink-0">
               <AlertCircle className="w-6 h-6" />
             </div>
             <div className="space-y-1.5">
@@ -240,11 +240,11 @@ export default function StudentProgressPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Mi progreso
           </h1>
           <p className="text-slate-600 text-sm">
-            Tu rendimiento observado separado de las estimaciones de apoyo para planificar repasos.
+            Tu avance en cuestionarios y sugerencias de repaso por tema.
           </p>
         </div>
 
@@ -295,7 +295,7 @@ export default function StudentProgressPage() {
 
       {/* 4 Compact Observed Summary Metrics */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <p className="text-xs font-medium text-slate-500">
             Evaluaciones completadas
           </p>
@@ -304,13 +304,13 @@ export default function StudentProgressPage() {
           </p>
           <p className="text-[11px] font-medium text-emerald-700 flex items-center gap-1">
             <CheckCircle className="w-3 h-3" aria-hidden="true" />
-            Observado
+            Completadas
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <p className="text-xs font-medium text-slate-500">
-            Precisión observada
+            Precisión promedio
           </p>
           <p className="text-2xl font-extrabold text-slate-900 tabular-nums">
             {accuracyMetric.display}
@@ -322,7 +322,7 @@ export default function StudentProgressPage() {
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <p className="text-xs font-medium text-slate-500">
             Temas consolidados
           </p>
@@ -345,7 +345,7 @@ export default function StudentProgressPage() {
           </p>
         </Card>
 
-        <Card className="rounded-2xl border-slate-200/80 p-4 shadow-2xs bg-white space-y-1">
+        <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-4 bg-white space-y-1">
           <p className="text-xs font-medium text-slate-500">
             Tiempo semanal
           </p>
@@ -389,13 +389,13 @@ export default function StudentProgressPage() {
       )}
 
       {/* Evolution Chart */}
-      <Card className="rounded-3xl border-slate-200/80 p-5 sm:p-6 shadow-2xs bg-white space-y-4">
+      <Card className="rounded-xl border-slate-200/90 nexo-observed-card p-5 sm:p-6 bg-white space-y-4">
         <div>
           <h2 className="text-base font-bold text-slate-900">
             Evolución en cuestionarios
           </h2>
           <p className="text-xs text-slate-500">
-            Puntajes observados cronológicamente
+            Puntajes obtenidos en tus cuestionarios
           </p>
         </div>
 
@@ -436,7 +436,7 @@ export default function StudentProgressPage() {
                   }}
                   labelStyle={{ color: "var(--nexo-chart-tooltip-text)", fontWeight: 600 }}
                   itemStyle={{ color: "var(--nexo-chart-tooltip-text)" }}
-                  formatter={(val: unknown) => [`${val}%`, "Precisión observada"]}
+                  formatter={(val: unknown) => [`${val}%`, "Precisión"]}
                   labelFormatter={(_label, payload) =>
                     payload?.[0]?.payload?.activity_title || String(_label)
                   }
@@ -467,7 +467,7 @@ export default function StudentProgressPage() {
                 Progreso por tema
               </h2>
               <p className="text-xs text-slate-500">
-                Datos observados en tus prácticas frente a la estimación actual de repaso
+                Resultados de tus cuestionarios y estado de repaso sugerido
               </p>
             </div>
           </div>
@@ -518,16 +518,16 @@ export default function StudentProgressPage() {
 
                   {/* Two Visually Differentiated Columns for GE; Observed Only for GC */}
                   <div className={isControlGroup ? "grid grid-cols-1 gap-3" : "grid grid-cols-1 md:grid-cols-2 gap-3"}>
-                    {/* Columna 1: Tu rendimiento observado */}
+                    {/* Columna 1: Tu avance en cuestionarios */}
                     <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <h4 className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                          Tu rendimiento observado
+                          Tu avance en cuestionarios
                         </h4>
                         <span className="text-sm font-bold text-slate-900 tabular-nums">
                           {kc.observed.accuracyPercentage !== null
                             ? `${kc.observed.accuracyPercentage}%`
-                            : "Sin evidencia"}
+                            : "Sin respuestas"}
                         </span>
                       </div>
 
@@ -572,11 +572,19 @@ export default function StudentProgressPage() {
 
                     {/* Columna 2: Estimación de consolidación (solo Grupo Experimental) */}
                     {!isControlGroup && (
-                      <div className="rounded-xl border border-teal-200/80 bg-teal-50/50 p-3.5 flex flex-col justify-between gap-2">
-                        <div className="flex items-center justify-between gap-2">
-                          <h4 className="text-[11px] font-bold uppercase tracking-wider text-teal-900">
-                            Estimación de consolidación (modelo predictivo)
-                          </h4>
+                      <div className="rounded-xl nexo-estimated-card border-dashed border-indigo-300/90 p-3.5 flex flex-col justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                            <h4 className="text-[11px] font-bold uppercase tracking-wider text-indigo-900">
+                              Estado de repaso
+                            </h4>
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] border-indigo-300 bg-indigo-100/70 text-indigo-900 font-semibold shrink-0"
+                            >
+                              Estimado
+                            </Badge>
+                          </div>
                           <Badge
                             variant={bandInfo.variant}
                             className="text-[10px] shrink-0"

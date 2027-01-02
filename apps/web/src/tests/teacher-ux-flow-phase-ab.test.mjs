@@ -232,7 +232,7 @@ describe("Phase A & B: Motion system & UI contracts", () => {
     assert.match(courses, /TeacherFlowStepper/);
     assert.doesNotMatch(courses, /Microcontenidos de repaso/);
     assert.doesNotMatch(courses, /Tabla 1 VI/);
-    assert.match(courses, /Configuración avanzada del curso y piloto/);
+    assert.match(courses, /Configuración avanzada de secciones/);
 
     const micro = source("../app/teacher/microcontents/page.tsx");
     assert.match(micro, /TeacherFlowStepper/);

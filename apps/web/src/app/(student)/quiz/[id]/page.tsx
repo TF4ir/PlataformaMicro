@@ -661,7 +661,7 @@ export default function QuizActivePage() {
               >
                 {originBadgeLabel}
               </Badge>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+              <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
                 {activity.title}
               </h1>
               <p className="text-xs sm:text-sm text-slate-600">
@@ -837,7 +837,7 @@ export default function QuizActivePage() {
               <span className="text-[11px] font-semibold uppercase tracking-wider text-teal-700">
                 {originBadgeLabel}
               </span>
-              <h1 className="text-xl md:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
+              <h1 className="font-display text-xl md:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
                 {currentQuestion.question_text}
               </h1>
               <p className="text-xs text-slate-500">

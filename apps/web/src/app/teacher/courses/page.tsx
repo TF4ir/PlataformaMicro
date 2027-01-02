@@ -171,7 +171,7 @@ function TeacherCoursesWorkspace() {
       setSectionFeedback(
         err instanceof Error
           ? err.message
-          : "No se pudo guardar la configuración del piloto."
+          : "No se pudo guardar la configuración de la sección."
       );
     } finally {
       setSavingSection(false);
@@ -289,7 +289,7 @@ function TeacherCoursesWorkspace() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Cursos
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
@@ -595,7 +595,7 @@ function TeacherCoursesWorkspace() {
             <summary className="cursor-pointer list-none flex items-center justify-between gap-2 text-xs font-semibold text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded-lg">
               <span className="inline-flex items-center gap-2">
                 <Settings2 className="w-4 h-4 text-teal-700" aria-hidden="true" />
-                Configuración avanzada del curso y piloto
+                Configuración avanzada de secciones
               </span>
               <ChevronDown
                 className="w-4 h-4 text-slate-600 nexo-chevron group-open:rotate-180"
@@ -608,7 +608,7 @@ function TeacherCoursesWorkspace() {
               {(sectionsByCourse[activeCourse.course_id] ?? []).length > 0 && (
                 <div className="space-y-2">
                   <p className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
-                    Condición del piloto por sección
+                    Modo de práctica por sección
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {(sectionsByCourse[activeCourse.course_id] ?? []).map((sec) => {
@@ -637,7 +637,7 @@ function TeacherCoursesWorkspace() {
                             className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 hover:text-teal-950 ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary rounded"
                           >
                             <Settings2 className="w-3.5 h-3.5" aria-hidden="true" />
-                            Configurar piloto
+                            Configurar sección
                           </button>
                         </div>
                       );
@@ -668,7 +668,7 @@ function TeacherCoursesWorkspace() {
         </Card>
       )}
 
-      {/* Modal: Configurar Piloto por Sección */}
+      {/* Modal: Configurar Sección */}
       <AccessibleModal
         isOpen={Boolean(editingSection)}
         onClose={() => setEditingSection(null)}
@@ -683,15 +683,15 @@ function TeacherCoursesWorkspace() {
               id="section-pilot-dialog-title"
               className="text-lg font-bold text-slate-900"
             >
-              Configurar piloto — {editingSection?.name}
+              Configurar sección — {editingSection?.name}
             </h2>
             <p className="text-xs text-slate-500">
-              Asigna condición experimental y fechas de cuarentena parametrizables.
+              Configura el modo de repasos y las pausas de práctica de la sección.
             </p>
           </div>
           <button
             type="button"
-            aria-label="Cerrar configuración de piloto"
+            aria-label="Cerrar configuración de sección"
             onClick={() => setEditingSection(null)}
             className="h-9 w-9 rounded-full hover:bg-slate-100 flex items-center justify-center text-slate-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-primary"
           >

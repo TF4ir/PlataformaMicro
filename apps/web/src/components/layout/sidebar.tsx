@@ -23,6 +23,14 @@ import { useStudentReviewAnnouncements } from "@/components/student/review-annou
 import { NexoLogo } from "@/components/brand/nexo-logo";
 import { cn } from "@/lib/utils";
 
+interface NavItem {
+  label: string;
+  href: string;
+  icon: typeof Home;
+  group: string;
+  indexLabel?: string;
+}
+
 export function Sidebar() {
   const pathname = usePathname();
   const { role, isMobileMenuOpen, setIsMobileMenuOpen, logout, currentUser } =
@@ -40,7 +48,7 @@ export function Sidebar() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [isMobileMenuOpen, setIsMobileMenuOpen]);
 
-  const studentNavItems = [
+  const studentNavItems: NavItem[] = [
     { label: "Inicio / Mi plan", href: "/dashboard", icon: Home, group: "MI APRENDIZAJE" },
     { label: "Mis cursos", href: "/courses", icon: BookOpen, group: "MI APRENDIZAJE" },
     ...(!isControlGroup
@@ -50,12 +58,12 @@ export function Sidebar() {
     { label: "Estados del sistema", href: "/system-status", icon: Layers, group: "SOPORTE" },
   ];
 
-  const teacherNavItems = [
+  const teacherNavItems: NavItem[] = [
     { label: "Inicio", href: "/teacher/dashboard", icon: Home, group: "RESUMEN" },
-    { label: "1. Cursos", href: "/teacher/courses", icon: BookOpen, group: "DISEÑO DE CLASE" },
-    { label: "2. Microcontenidos", href: "/teacher/microcontents", icon: FileText, group: "DISEÑO DE CLASE" },
-    { label: "3. Preguntas", href: "/teacher/questions", icon: FileQuestion, group: "DISEÑO DE CLASE" },
-    { label: "4. Cuestionarios", href: "/teacher/activities", icon: ClipboardCheck, group: "DISEÑO DE CLASE" },
+    { label: "1. Cursos", href: "/teacher/courses", icon: BookOpen, group: "DISEÑO DE CLASE", indexLabel: "01" },
+    { label: "2. Microcontenidos", href: "/teacher/microcontents", icon: FileText, group: "DISEÑO DE CLASE", indexLabel: "02" },
+    { label: "3. Preguntas", href: "/teacher/questions", icon: FileQuestion, group: "DISEÑO DE CLASE", indexLabel: "03" },
+    { label: "4. Cuestionarios", href: "/teacher/activities", icon: ClipboardCheck, group: "DISEÑO DE CLASE", indexLabel: "04" },
     { label: "Estudiantes", href: "/teacher/students", icon: Users, group: "SEGUIMIENTO" },
     { label: "Reportes", href: "/teacher/reports", icon: TrendingUp, group: "SEGUIMIENTO" },
     { label: "Estados del sistema", href: "/system-status", icon: Layers, group: "UTILIDAD" },
@@ -113,7 +121,7 @@ export function Sidebar() {
             <div className="flex items-center gap-3">
               <NexoLogo size="md" />
               <div>
-                <p className="text-xl font-bold tracking-tight text-white leading-none">
+                <p className="font-display text-xl font-bold tracking-tight text-white leading-none">
                   Nexo
                 </p>
                 <p className="text-[11px] text-nexo-sidebar-accent mt-1">
@@ -140,10 +148,10 @@ export function Sidebar() {
             </span>
             <span
               className={cn(
-                "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider",
+                "text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border",
                 effectiveRole === "student"
-                  ? "bg-nexo-sidebar-deep text-nexo-sidebar-accent border border-nexo-sidebar-border"
-                  : "bg-amber-950/80 text-amber-300 border border-amber-800/80"
+                  ? "bg-white/[0.08] text-slate-100 border-white/15"
+                  : "bg-nexo-sidebar-accent/15 text-nexo-sidebar-accent border-nexo-sidebar-accent/35"
               )}
             >
               {effectiveRole === "student" ? "Alumno" : "Docente"}
@@ -194,9 +202,9 @@ export function Sidebar() {
                     aria-current={isActive ? "page" : undefined}
                     onClick={() => setIsMobileMenuOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-[background-color,color,transform] duration-150 ease-nexo-out active:scale-[0.98] touch-manipulation min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-sidebar-accent focus-visible:ring-offset-2 focus-visible:ring-offset-nexo-sidebar",
+                      "flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-[background-color,color,transform] duration-150 ease-nexo-out active:scale-[0.98] touch-manipulation min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-nexo-sidebar-accent focus-visible:ring-offset-2 focus-visible:ring-offset-nexo-sidebar",
                       isActive
-                        ? "bg-nexo-primary text-white shadow-inner font-semibold"
+                        ? "bg-nexo-primary text-white shadow-sm ring-1 ring-white/15 font-semibold"
                         : isUtilityGroup
                           ? "text-slate-300 hover:bg-nexo-sidebar-hover/80 hover:text-white text-xs"
                           : "text-slate-200 hover:bg-nexo-sidebar-hover/80 hover:text-white"
@@ -210,17 +218,31 @@ export function Sidebar() {
                         isActive ? "text-white" : "text-slate-300"
                       )}
                     />
-                    <span className="flex-1 truncate">{item.label}</span>
+                    <span className="flex-1 truncate">
+                      {effectiveRole === "teacher" && "indexLabel" in item && item.indexLabel
+                        ? item.label.replace(/^\d+\.\s*/, "")
+                        : item.label}
+                    </span>
                     {effectiveRole === "student" &&
-                      item.href === "/recommendations" &&
-                      activeCount > 0 && (
-                        <span
-                          aria-label={`${activeCount} repasos activos`}
-                          className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums bg-nexo-spark text-slate-950 shadow-2xs"
-                        >
-                          {activeCount > 99 ? "99+" : activeCount}
-                        </span>
-                      )}
+                    item.href === "/recommendations" &&
+                    activeCount > 0 ? (
+                      <span
+                        aria-label={`${activeCount} repasos activos`}
+                        className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[10px] font-bold tabular-nums bg-nexo-spark text-slate-950 shadow-2xs"
+                      >
+                        {activeCount > 99 ? "99+" : activeCount}
+                      </span>
+                    ) : "indexLabel" in item && item.indexLabel ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "ml-auto text-[11px] font-medium tabular-nums tracking-tight",
+                          isActive ? "text-white/85" : "text-slate-300/80"
+                        )}
+                      >
+                        {item.indexLabel}
+                      </span>
+                    ) : null}
                   </Link>
                 </React.Fragment>
               );
@@ -257,9 +279,9 @@ export function Sidebar() {
           </div>
 
           {/* Secure Institutional Badge */}
-          <div className="flex items-center justify-between px-1 text-[10px] text-nexo-sidebar-accent">
+          <div className="flex items-center justify-between px-1 text-[10px] text-slate-300/85">
             <span className="flex items-center gap-1">
-              <ShieldCheck className="h-3 w-3 text-nexo-sidebar-accent" aria-hidden="true" /> Sesión institucional
+              <ShieldCheck className="h-3 w-3 text-slate-300/85" aria-hidden="true" /> Sesión institucional
             </span>
             <span>5.° Secundaria</span>
           </div>
@@ -271,7 +293,7 @@ export function Sidebar() {
               setIsMobileMenuOpen(false);
               logout();
             }}
-            className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-semibold text-rose-200 bg-rose-950/40 border border-rose-900/50 hover:bg-rose-900/50 hover:text-white transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
+            className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-semibold text-slate-200 bg-white/[0.05] border border-white/15 hover:bg-rose-500/20 hover:border-rose-400/40 hover:text-rose-100 transition-colors min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-300"
             title="Cerrar sesión"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />

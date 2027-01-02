@@ -694,8 +694,8 @@ describe("R3.4B · 4. Separación Semántica en /progress y Lenguaje Pedagógico
     }
 
     const progressSrc = source("../app/(student)/progress/page.tsx");
-    assert.match(progressSrc, /Tu rendimiento observado/);
-    assert.match(progressSrc, /Estimación de consolidación \(modelo predictivo\)/);
+    assert.match(progressSrc, /Tu avance en cuestionarios/);
+    assert.match(progressSrc, /Estado de repaso/);
     assert.match(progressSrc, /Reintentar/);
     assert.match(progressSrc, /buildQuizResultsUrl/);
   });

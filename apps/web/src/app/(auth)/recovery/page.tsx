@@ -55,13 +55,13 @@ export default function PasswordRecoveryPage() {
         </div>
 
         {/* Card */}
-        <Card className="rounded-3xl border-slate-200/80 p-8 shadow-xs bg-white space-y-6">
+        <Card className="rounded-2xl border-slate-200/90 p-8 shadow-xs bg-white space-y-6">
           {/* Header */}
           <div className="space-y-2">
-            <div className="h-10 w-10 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
               <KeyRound className="w-5 h-5" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900">
               Recuperar acceso
             </h1>
             <p className="text-xs text-slate-600 leading-relaxed">
@@ -113,7 +113,7 @@ export default function PasswordRecoveryPage() {
           </div>
 
           <div className="pt-1">
-            <Button asChild className="w-full bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-xl text-xs h-11 transition-all">
+            <Button asChild className="w-full bg-nexo-primary hover:bg-nexo-primary-hover text-white font-semibold rounded-lg text-xs h-11">
               <Link href="/login">
                 Volver a iniciar sesión
               </Link>

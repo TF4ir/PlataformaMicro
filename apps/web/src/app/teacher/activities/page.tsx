@@ -34,10 +34,6 @@ import {
   CanonicalQuestionItem,
 } from "@/lib/api/content-generation";
 import {
-  SampleRigorBanner,
-  SampleRigorCompactBadge,
-} from "@/components/teacher/sample-rigor-banner";
-import {
   EXPERIMENTAL_ACTIVITY_TYPE_OPTIONS,
   mapActivityTypeMeta,
 } from "@/lib/activity-types";
@@ -217,7 +213,7 @@ function TeacherActivitiesWorkspace() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
+          <h1 className="font-display text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
             Cuestionarios
           </h1>
           <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
@@ -1358,7 +1354,7 @@ function ActivityResultsModal({
               </h2>
             </div>
             <p className="text-xs text-slate-500 mt-0.5">
-              Resultados observados en el historial de interacciones inmutables.
+              Resumen de resultados y desempeño por pregunta.
             </p>
           </div>
           <button
@@ -1373,12 +1369,6 @@ function ActivityResultsModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          <SampleRigorBanner
-            sample={data}
-            contextLabel="Alcance muestral de esta actividad"
-            compact
-          />
-
           {/* Top KPI Metrics Row */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-slate-50/50 space-y-1">
@@ -1391,12 +1381,12 @@ function ActivityResultsModal({
 
             <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-slate-50/50 space-y-1">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">PUNTAJE PROMEDIO</p>
-              <p className="text-2xl font-extrabold text-teal-800">
+              <p className="text-2xl font-extrabold text-teal-800 tabular-nums">
                 {data.completed_attempts > 0
                   ? `${data.average_score.toFixed(1)}/100`
-                  : "Sin evidencia aún"}
+                  : "Sin respuestas aún"}
               </p>
-              <p className="text-[11px] text-emerald-700 font-semibold">Calificación observada</p>
+              <p className="text-[11px] text-emerald-700 font-semibold">Promedio general</p>
             </Card>
 
             <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-slate-50/50 space-y-1">
@@ -1406,9 +1396,9 @@ function ActivityResultsModal({
             </Card>
 
             <Card className="rounded-2xl border-slate-200/80 p-4 shadow-xs bg-slate-50/50 space-y-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">KNOWLEDGE COMPONENTS</p>
-              <p className="text-2xl font-extrabold text-purple-800">{data.kc_breakdown.length}</p>
-              <p className="text-[11px] text-slate-500">Conceptos modelados</p>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">TEMAS EVALUADOS</p>
+              <p className="text-2xl font-extrabold text-purple-800 tabular-nums">{data.kc_breakdown.length}</p>
+              <p className="text-[11px] text-slate-500">Temas incluidos</p>
             </Card>
           </div>
 
@@ -1424,7 +1414,7 @@ function ActivityResultsModal({
                   : "border-transparent text-slate-600 hover:text-slate-900"
               }`}
             >
-              Dominio por Knowledge Component
+              Dominio por tema
             </button>
             <button
               type="button"
@@ -1436,7 +1426,7 @@ function ActivityResultsModal({
                   : "border-transparent text-slate-600 hover:text-slate-900"
               }`}
             >
-              Rendimiento por Reactivo
+              Resultados por pregunta
             </button>
             <button
               type="button"
@@ -1448,7 +1438,7 @@ function ActivityResultsModal({
                   : "border-transparent text-slate-600 hover:text-slate-900"
               }`}
             >
-              Desglose por Sección
+              Por sección
             </button>
             <button
               type="button"
@@ -1485,7 +1475,6 @@ function ActivityResultsModal({
                     <span>
                       {kc.correct_answers} respuestas correctas de {kc.total_answers} respuestas registradas
                     </span>
-                    <SampleRigorCompactBadge sample={kc} />
                   </div>
                 </div>
               ))}
@@ -1526,7 +1515,6 @@ function ActivityResultsModal({
                         {q.correct_answers} correctas de {q.total_answers} respuestas (
                         {q.total_answers > 0 ? `${q.accuracy_rate}% de precisión` : "Sin respuestas"})
                       </span>
-                      <SampleRigorCompactBadge sample={q} />
                     </div>
                   </div>
                 );
@@ -1551,7 +1539,6 @@ function ActivityResultsModal({
                     <span>
                       {sec.participating_students} estudiantes evaluados de {sec.enrolled_count} matriculados ({sec.completed_attempts} intentos completados)
                     </span>
-                    <SampleRigorCompactBadge sample={sec} />
                   </div>
                 </div>
               ))}
