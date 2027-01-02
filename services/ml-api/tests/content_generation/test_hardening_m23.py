@@ -640,17 +640,21 @@ async def test_draft_upsert_protects_intervened_draft_at_sql_engine_level(local_
     # Simulate teacher intervention directly in PostgreSQL: change status to 'edited',
     # and customize difficulty and question text
     async with local_pool.acquire() as conn:
-        await conn.execute(
+        updated_at_before = await conn.fetchval(
             """
             UPDATE question_drafts
             SET status = 'edited',
                 suggested_difficulty = 0.950,
-                question_text = 'Texto editado por el docente',
-                updated_at = '2026-01-01 00:00:00+00'::timestamptz
-            WHERE id = $1::uuid;
+                question_text = 'Texto editado por el docente'
+            WHERE id = $1::uuid
+            RETURNING updated_at;
             """,
             uuid.UUID(draft_id),
         )
+    assert updated_at_before is not None
+
+    # Advance clock slightly so an unintended trigger-driven UPDATE would change updated_at
+    await asyncio.sleep(0.02)
 
     # Now attempt a regeneration save: MUST FAIL with DraftAlreadyReviewedError
     with pytest.raises(DraftAlreadyReviewedError) as exc_info:
@@ -663,7 +667,7 @@ async def test_draft_upsert_protects_intervened_draft_at_sql_engine_level(local_
     assert draft_in_db.status == "edited"
     assert draft_in_db.question_text == "Texto editado por el docente"
     assert draft_in_db.suggested_difficulty == 0.950
-    assert draft_in_db.updated_at is not None and draft_in_db.updated_at.year == 2026
+    assert draft_in_db.updated_at is not None and draft_in_db.updated_at == updated_at_before
 
 
 @pytest.mark.asyncio
